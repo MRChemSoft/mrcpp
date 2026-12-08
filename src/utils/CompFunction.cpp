@@ -539,6 +539,7 @@ template <int D> void CopyToComplex(CompFunction<D> &out, const CompFunction<D> 
     if (inp.getNNodes() == 0) return;
     for (int i = 0; i < inp.Ncomp(); i++) {
         if (inp.isreal()) {
+            delete out.CompC[i];
             out.CompC[i] = inp.CompD[i]->CopyTreeToComplex();
         } else {
             inp.CompC[i]->deep_copy(out.CompC[i]);
@@ -1278,6 +1279,16 @@ void rotate(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVector 
 
     if (Phi[0].iscomplex()) {
         rotate_cplx(Phi, U, Psi, prec);
+        return;
+    }
+    if (not U.imag().isZero(MachineZero)) {
+        // real functions and a complex U: rotate complex copies
+        CompFunctionVector Phi_c(Phi.size());
+        Phi_c.vecMRA = Phi.vecMRA;
+        for (int i = 0; i < Phi.size(); i++) {
+            if (mpi::my_func(i)) CopyToComplex(Phi_c[i], Phi[i]);
+        }
+        rotate_cplx(Phi_c, U, Psi, prec);
         return;
     }
 

@@ -1,0 +1,89 @@
+/*
+ * MRCPP, a numerical library based on multiresolution analysis and
+ * the multiwavelet basis which provide low-scaling algorithms as well as
+ * rigorous error control in numerical computations.
+ * Copyright (C) 2021 Stig Rune Jensen, Jonas Juselius, Luca Frediani and contributors.
+ *
+ * This file is part of MRCPP.
+ *
+ * MRCPP is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * MRCPP is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with MRCPP.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * For information on the complete list of contributors to MRCPP, see:
+ * <https://mrcpp.readthedocs.io/>
+ */
+
+#include "catch2/catch_all.hpp"
+
+#include "core/LegendreBasis.h"
+#include "operators/ABGVOperator.h"
+#include "treebuilders/apply.h"
+#include "trees/BoundingBox.h"
+#include "trees/MultiResolutionAnalysis.h"
+#include "utils/CompFunction.h"
+
+using namespace mrcpp;
+
+namespace comp_function {
+
+SCENARIO("Complex values in CompFunction operations", "[comp_function]") {
+    const double prec = 1.0e-6;
+    BoundingBox<3> world(-3, {-1, -1, -1}, {2, 2, 2});
+    MultiResolutionAnalysis<3> mra(world, LegendreBasis(7));
+    SetdefaultMRA(&mra);
+
+    auto g0 = [](const Coord<3> &r) { return std::exp(-(r[0] * r[0] + r[1] * r[1] + r[2] * r[2])); };
+    auto g1 = [g0](const Coord<3> &r) { return r[0] * g0(r); };
+
+    CompFunctionVector Phi(2);
+    project_real(Phi[0], g0, prec);
+    project_real(Phi[1], g1, prec);
+    const double n0 = Phi[0].getSquareNorm();
+    const double n1 = Phi[1].getSquareNorm();
+
+    GIVEN("Real functions rotated by a complex matrix") {
+        const double c = std::cos(0.3), s = std::sin(0.3);
+        ComplexMatrix U(2, 2);
+        U << c, ComplexDouble(0.0, s), ComplexDouble(0.0, s), c;
+        CompFunctionVector Psi(2);
+        rotate(Phi, U, Psi, prec);
+        THEN("the result is complex and keeps Im(U)") {
+            REQUIRE(Psi[0].iscomplex());
+            REQUIRE(Psi[0].getSquareNorm() == Catch::Approx(c * c * n0 + s * s * n1).epsilon(prec));
+            std::unique_ptr<FunctionTree<3, double>> im(Psi[0].complex().Imag());
+            REQUIRE(im->getSquareNorm() == Catch::Approx(s * s * n1).epsilon(prec));
+        }
+    }
+    GIVEN("A real function and a metric with negative imaginary part") {
+        ABGVOperator<3> D(mra, 0.5, 0.5);
+        ComplexDouble metric[4][4] = {};
+        for (int i = 0; i < 4; i++) metric[i][i] = {0.0, -1.0};
+        CompFunction<3> dg0;
+        apply(dg0, D, Phi[0], 0, metric);
+        THEN("the result is -i d/dx g0 = 2i g1") {
+            ComplexDouble dg0_dot = dot(Phi[1], dg0);
+            REQUIRE(std::real(dg0_dot) == Catch::Approx(0.0).margin(prec));
+            REQUIRE(std::imag(dg0_dot) == Catch::Approx(2.0 * n1).epsilon(prec));
+        }
+    }
+    GIVEN("A real function copied to complex") {
+        CompFunction<3> z;
+        CopyToComplex(z, Phi[1]);
+        THEN("the copy is complex with the same norm") {
+            REQUIRE(z.iscomplex());
+            REQUIRE(z.getSquareNorm() == Catch::Approx(n1).epsilon(prec));
+        }
+    }
+}
+
+} // namespace comp_function

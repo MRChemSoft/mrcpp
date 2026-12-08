@@ -13,8 +13,8 @@ multiwavelet basis which provide low-scaling algorithms as well as rigorous
 error control in numerical computations.
 
 The code is being developed at the `Hylleraas Centre for Quantum Molecular
-Sciences <http://www.ctcc.no/>`_ at
-`UiT - The Arctic University of Norway <http://en.uit.no>`_.
+Sciences <https://www.mn.uio.no/hylleraas/english/>`_ at
+`UiT - The Arctic University of Norway <https://en.uit.no>`_.
 
 --------------------------------------------------------------------------------
 
@@ -34,6 +34,7 @@ The code can be found on `GitHub <https://github.com/MRChemSoft/mrcpp>`_.
    mrcpp_api/introduction
    mrcpp_api/mwfunctions
    mrcpp_api/mwoperators
+   mrcpp_api/complex
    mrcpp_api/gaussians
    mrcpp_api/parallel
    mrcpp_api/printer

@@ -61,11 +61,11 @@ namespace mrcpp {
  * by zero, overflow, etc...)
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */
-template <int D, typename T> void treeMap(double prec, FunctionTree<D, T> &out, FunctionTree<D, T> &inp, FMap<T, T> fmap, int maxIter, bool absPrec) {
+template <int D, typename T> void treeMap(double prec, FunctionTree<D, T> &out, FunctionTree<D, T> &inp, details::type_identity_t<FMap<T, T>> fmap, int maxIter, bool absPrec) {
 
     int maxScale = out.getMRA().getMaxScale();
     TreeBuilder<D, T> builder;

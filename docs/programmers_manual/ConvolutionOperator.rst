@@ -2,8 +2,10 @@
 ConvolutionOperator
 ---------------------
 
-This is an introduction to the ConvolutionOperator class. We write a small overarching summary of the class where we define the 
-algorithm/equation/structure reasoning for having this class or where it fits with the rest of the code.
+ConvolutionOperator is the base class of the Poisson, Helmholtz and heat operators, among others, which
+differ only in the Gaussian expansion of their kernel. Each Gaussian gives an OperatorTree, built from its
+projection and the cross-correlation of the scaling basis. The TimeEvolutionOperator derives from it too,
+but builds its single tree from a power-integral series.
 
 .. doxygenclass:: mrcpp::ConvolutionOperator
    :members:

@@ -2,8 +2,9 @@
 ConvolutionCalculator
 ---------------------
 
-This is an introduction to the ConvolutionCalculator class. We write a small overarching summary of the class where we define the 
-algorithm/equation/structure reasoning for having this class or where it fits with the rest of the code.
+The ConvolutionCalculator computes the nodes of the output tree when ``mrcpp::apply`` is called with a
+ConvolutionOperator. For each output node it collects the input nodes within the band of the operator and
+adds their contributions term by term, skipping those whose estimated norm is below the threshold.
 
 .. doxygenclass:: mrcpp::ConvolutionCalculator
    :members:

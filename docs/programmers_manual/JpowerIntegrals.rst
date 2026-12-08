@@ -2,9 +2,9 @@
 JpowerIntegrals
 ---------------------
 
-This is an introduction to the JpowerIntegrals class. We write a small overarching summary of the class where we define the
-algorithm/equation/structure reasoning for having this class or where it fits with the rest of the code.
-
+JpowerIntegrals computes the power integrals :math:`\widetilde J_m(l, a)` in the expansion of the
+TimeEvolutionOperator, by the recurrence below. The TimeEvolution_CrossCorrelationCalculator calls
+``calculate_J_power_integrals`` for each translation :math:`l` it needs.
 
 .. doxygenclass:: mrcpp::JpowerIntegrals
    :members:

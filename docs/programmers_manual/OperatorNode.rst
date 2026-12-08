@@ -2,8 +2,8 @@
 OperatorNode
 ---------------------
 
-This is an introduction to the OperatorNode class. We write a small overarching summary of the class where we define the
-algorithm/equation/structure reasoning for having this class or where it fits with the rest of the code.
+As a node of a two-dimensional tree, an OperatorNode has four components, which hold the blocks
+:math:`T, A, B, C` of the non-standard form for one pair of translations.
 
 .. graphviz::
 

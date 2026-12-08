@@ -47,8 +47,8 @@ template <typename MWClass> struct ComplexObject {
 template <int D>
 void apply
 (
-    double prec, ComplexObject< FunctionTree<D> > &out,
-    ComplexObject< ConvolutionOperator<D> > &oper, ComplexObject< FunctionTree<D> > &inp,
+    double prec, ComplexObject<FunctionTree<D>> &out,
+    ComplexObject<ConvolutionOperator<D>> &oper, ComplexObject<FunctionTree<D>> &inp,
     int maxIter = -1, bool absPrec = false
 );
 // clang-format on

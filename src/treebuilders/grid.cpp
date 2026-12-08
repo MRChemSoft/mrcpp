@@ -343,9 +343,9 @@ template <int D, typename T> int refine_grid(FunctionTree<D, T> &out, const Repr
     return nSplit;
 }
 
-template void copy_grid(CompFunction<1> &out, CompFunction<1> &inp);
-template void copy_grid(CompFunction<2> &out, CompFunction<2> &inp);
-template void copy_grid(CompFunction<3> &out, CompFunction<3> &inp);
+template void copy_grid<1>(CompFunction<1> &out, CompFunction<1> &inp);
+template void copy_grid<2>(CompFunction<2> &out, CompFunction<2> &inp);
+template void copy_grid<3>(CompFunction<3> &out, CompFunction<3> &inp);
 
 template void build_grid<1, double>(FunctionTree<1, double> &out, int scales);
 template void build_grid<2, double>(FunctionTree<2, double> &out, int scales);

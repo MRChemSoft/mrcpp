@@ -116,6 +116,14 @@ protected:
     SharedMemory<ComplexDouble> *shared_mem_cplx;
 };
 
+/** @class CompFunction
+ *
+ * @brief Function with up to four components, all real or all complex
+ *
+ * @details Copies share the component trees; deep_copy makes an independent copy.
+ * The trees are built on the default MRA, set by the constructor that takes an MRA
+ * or by SetdefaultMRA in 3D.
+ */
 template <int D> class CompFunction {
 public:
     CompFunction(MultiResolutionAnalysis<D> &mra);
@@ -235,6 +243,11 @@ template <int D> void project(CompFunction<D> &out, RepresentableFunction<D, dou
 template <int D> void project(CompFunction<D> &out, RepresentableFunction<D, ComplexDouble> &f, double prec);
 template <int D> void orthogonalize(double prec, CompFunction<D> &Bra, CompFunction<D> &Ket);
 
+/** @brief Vector of 3D CompFunctions
+ *
+ * @details The function with rank j is owned by MPI process j mod N, where N is
+ * the number of worker processes.
+ */
 class CompFunctionVector : public std::vector<CompFunction<3>> {//LUCA: Why is this only defined for D=3? It should be defined for any D.
 public:
     CompFunctionVector(int N = 0);

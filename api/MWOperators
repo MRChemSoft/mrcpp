@@ -26,9 +26,12 @@
 #include "operators/PoissonKernel.h"
 #include "operators/IdentityKernel.h"
 #include "operators/HelmholtzKernel.h"
+#include "operators/HeatKernel.h"
 
 #include "operators/PoissonOperator.h"
 #include "operators/HelmholtzOperator.h"
+#include "operators/HeatOperator.h"
+#include "operators/TimeEvolutionOperator.h"
 #include "operators/ConvolutionOperator.h"
 #include "operators/CartesianConvolution.h"
 #include "operators/DerivativeConvolution.h"

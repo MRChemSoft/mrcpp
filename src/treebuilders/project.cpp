@@ -52,11 +52,11 @@ namespace mrcpp {
  * - `maxIter < 0` means no bound
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */
-template <int D, typename T> void project(double prec, FunctionTree<D, T> &out, std::function<T(const Coord<D> &r)> func, int maxIter, bool absPrec) {
+template <int D, typename T> void project(double prec, FunctionTree<D, T> &out, details::type_identity_t<std::function<T(const Coord<D> &r)>> func, int maxIter, bool absPrec) {
     AnalyticFunction<D, T> inp(func);
 
     mrcpp::project(prec, out, inp, maxIter, absPrec);
@@ -78,7 +78,7 @@ template <int D, typename T> void project(double prec, FunctionTree<D, T> &out, 
  * - `maxIter < 0` means no bound
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */
@@ -117,11 +117,11 @@ template <int D, typename T> void project(double prec, FunctionTree<D, T> &out, 
  * - `maxIter < 0` means no bound
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */
-template <int D, typename T> void project(double prec, FunctionTreeVector<D, T> &out, std::vector<std::function<T(const Coord<D> &r)>> func, int maxIter, bool absPrec) {
+template <int D, typename T> void project(double prec, FunctionTreeVector<D, T> &out, details::type_identity_t<std::vector<std::function<T(const Coord<D> &r)>>> func, int maxIter, bool absPrec) {
     if (out.size() != func.size()) MSG_ABORT("Size mismatch");
     for (auto j = 0; j < D; j++) mrcpp::project<D>(prec, get_func(out, j), func[j], maxIter, absPrec);
 }

@@ -2,8 +2,9 @@
 InterpolatingBasis
 ---------------------
 
-This is an introduction to the InterpolatingBasis class. We write a small overarching summary of the class where we define the 
-algorithm/equation/structure reasoning for having this class or where it fits with the rest of the code.
+The InterpolatingBasis is one of the two scaling bases of an MRA, the other being the LegendreBasis.
+Its scaling functions interpolate at the Gauss-Legendre points, so a scaling coefficient is the value of
+the function at a quadrature point times the square root of the weight.
 
 .. doxygenclass:: mrcpp::InterpolatingBasis
    :members:

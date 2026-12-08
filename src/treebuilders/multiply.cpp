@@ -65,7 +65,7 @@ namespace mrcpp {
  * - conjugate is applied on inp_b
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */
@@ -97,7 +97,7 @@ void multiply(double prec, FunctionTree<D, T> &out, T c, FunctionTree<D, T> &inp
  * - conjugate is applied on all the trees in inp, except the first
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */
@@ -158,7 +158,7 @@ template <int D, typename T> void multiply(double prec, FunctionTree<D, T> &out,
  * - `maxIter < 0` means no bound
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */
@@ -204,7 +204,7 @@ template <int D, typename T> void square(double prec, FunctionTree<D, T> &out, F
  * - `maxIter < 0` means no bound
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */

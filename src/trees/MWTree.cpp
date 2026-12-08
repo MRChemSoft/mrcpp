@@ -130,14 +130,14 @@ template <int D, typename T> void MWTree<D, T>::calcSquareNorm(bool deep) {
  * overwrites them. See the documentation for the #mwTransformUp
  * and #mwTransformDown for details.
  * \f[
- * \pmatrix{
+ * \begin{pmatrix}
  * s_{nl}\\
  * d_{nl}
- * }
- * \rightleftarrows \pmatrix{
+ * \end{pmatrix}
+ * \rightleftarrows \begin{pmatrix}
  * s_{n+1,2l}\\
  * s_{n+1,2l+1}
- * }
+ * \end{pmatrix}
  * \f]
  */
 template <int D, typename T> void MWTree<D, T>::mwTransform(int type, bool overwrite) {

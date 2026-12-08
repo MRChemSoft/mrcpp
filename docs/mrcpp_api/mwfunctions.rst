@@ -9,11 +9,12 @@ application program by including:
 
     #include "MRCPP/MWFunctions"
 
-Multiwavelet (MW) representations of real-valued scalar functions are in MRCPP
-called ``FunctionTrees``. These are in principle available in any dimension
-using the template parameter D (in practice D=1,2,3). There are several
-different ways of constructing MW functions (computing the expansion
-coefficients in the MW basis):
+Multiwavelet (MW) representations of scalar functions are in MRCPP called
+``FunctionTrees``. These are in principle available in any dimension using the
+template parameter D (in practice D=1,2,3), with real (``double``, the default)
+or complex (``ComplexDouble``) coefficients given by the template parameter T,
+see :doc:`complex`. There are several different ways of constructing MW
+functions (computing the expansion coefficients in the MW basis):
 
 * Projection of analytic function
 * Arithmetic operations
@@ -76,16 +77,16 @@ adaptive refinement will stop, even if the local precision requirement is not
 met.
 
 .. doxygenfunction:: mrcpp::MWTree::setZero
-.. doxygenfunction:: mrcpp::project(double prec, FunctionTree<D> &out, RepresentableFunction<D> &inp, int maxIter, bool absPrec)
-.. doxygenfunction:: mrcpp::copy_func(FunctionTree<D> &out, FunctionTree<D> &inp)
-.. doxygenfunction:: mrcpp::add(double prec, FunctionTree<D> &out, FunctionTreeVector<D> &inp, int maxIter, bool absPrec)
-.. doxygenfunction:: mrcpp::add(double prec, FunctionTree<D> &out, double a, FunctionTree<D> &inp_a, double b, FunctionTree<D> &inp_b, int maxIter, bool absPrec)
-.. doxygenfunction:: mrcpp::multiply(double prec, FunctionTree<D> &out, FunctionTreeVector<D> &inp, int maxIter, bool absPrec, bool useMaxNorms)
-.. doxygenfunction:: mrcpp::multiply(double prec, FunctionTree<D> &out, double c, FunctionTree<D> &inp_a, FunctionTree<D> &inp_b, int maxIter, bool absPrec, bool useMaxNorms)
-.. doxygenfunction:: mrcpp::square(double prec, FunctionTree<D> &out, FunctionTree<D> &tree, int maxIter, bool absPrec)
-.. doxygenfunction:: mrcpp::power(double prec, FunctionTree<D> &out, FunctionTree<D> &tree, double pow, int maxIter, bool absPrec)
-.. doxygenfunction:: mrcpp::dot(double prec, FunctionTree<D> &out, FunctionTreeVector<D> &inp_a, FunctionTreeVector<D> &inp_b, int maxIter, bool absPrec)
-.. doxygenfunction:: mrcpp::treeMap(double prec, FunctionTree<D> &out, FunctionTree<D> &inp, FMap fmap, int maxIter, bool absPrec)
+.. doxygenfunction:: mrcpp::project(double prec, FunctionTree<D, T> &out, RepresentableFunction<D, T> &inp, int maxIter, bool absPrec)
+.. doxygenfunction:: mrcpp::copy_func
+.. doxygenfunction:: mrcpp::add(double prec, FunctionTree<D, T> &out, FunctionTreeVector<D, T> &inp, int maxIter, bool absPrec, bool conjugate)
+.. doxygenfunction:: mrcpp::add(double prec, FunctionTree<D, T> &out, T a, FunctionTree<D, T> &inp_a, T b, FunctionTree<D, T> &inp_b, int maxIter, bool absPrec, bool conjugate)
+.. doxygenfunction:: mrcpp::multiply(double prec, FunctionTree<D, T> &out, FunctionTreeVector<D, T> &inp, int maxIter, bool absPrec, bool useMaxNorms, bool conjugate)
+.. doxygenfunction:: mrcpp::multiply(double prec, FunctionTree<D, T> &out, T c, FunctionTree<D, T> &inp_a, FunctionTree<D, T> &inp_b, int maxIter, bool absPrec, bool useMaxNorms, bool conjugate)
+.. doxygenfunction:: mrcpp::square
+.. doxygenfunction:: mrcpp::power
+.. doxygenfunction:: mrcpp::dot(double prec, FunctionTree<D, T> &out, FunctionTreeVector<D, T> &inp_a, FunctionTreeVector<D, T> &inp_b, int maxIter, bool absPrec)
+.. doxygenfunction:: mrcpp::treeMap
 
 Creating undefined FunctionTrees
 ++++++++++++++++++++++++++++++++
@@ -93,12 +94,12 @@ Creating undefined FunctionTrees
 The grid of a ``FunctionTree`` can also be constructed *without* computing any
 MW coefficients:
 
-.. doxygenfunction:: mrcpp::build_grid(FunctionTree<D> &out, const RepresentableFunction<D> &inp, int maxIter)
+.. doxygenfunction:: mrcpp::build_grid(FunctionTree<D, T> &out, const RepresentableFunction<D, T> &inp, int maxIter)
 .. doxygenfunction:: mrcpp::build_grid(FunctionTree<D> &out, const GaussExp<D> &inp, int maxIter)
-.. doxygenfunction:: mrcpp::build_grid(FunctionTree<D> &out, FunctionTree<D> &inp, int maxIter)
-.. doxygenfunction:: mrcpp::build_grid(FunctionTree<D> &out, FunctionTreeVector<D> &inp, int maxIter)
-.. doxygenfunction:: mrcpp::copy_grid(FunctionTree<D> &out, FunctionTree<D> &inp)
-.. doxygenfunction:: mrcpp::clear_grid(FunctionTree<D> &out)
+.. doxygenfunction:: mrcpp::build_grid(FunctionTree<D, T> &out, FunctionTree<D, T> &inp, int maxIter)
+.. doxygenfunction:: mrcpp::build_grid(FunctionTree<D, T> &out, FunctionTreeVector<D, T> &inp, int maxIter)
+.. doxygenfunction:: mrcpp::copy_grid(FunctionTree<D, T> &out, FunctionTree<D, T> &inp)
+.. doxygenfunction:: mrcpp::clear_grid
 .. doxygenfunction:: mrcpp::FunctionTree::clear
 
 
@@ -117,9 +118,9 @@ coefficients of a given defined ``FunctionTree``. All changing operations
 .. doxygenfunction:: mrcpp::FunctionTree::power
 .. doxygenfunction:: mrcpp::FunctionTree::map
 .. doxygenfunction:: mrcpp::FunctionTree::crop
-.. doxygenfunction:: mrcpp::refine_grid(FunctionTree<D> &out, int scales)
-.. doxygenfunction:: mrcpp::refine_grid(FunctionTree<D> &out, double prec, bool absPrec)
-.. doxygenfunction:: mrcpp::refine_grid(FunctionTree<D> &out, FunctionTree<D> &inp)
+.. doxygenfunction:: mrcpp::refine_grid(FunctionTree<D, T> &out, int scales)
+.. doxygenfunction:: mrcpp::refine_grid(FunctionTree<D, T> &out, double prec, bool absPrec)
+.. doxygenfunction:: mrcpp::refine_grid(FunctionTree<D, T> &out, FunctionTree<D, T> &inp)
 
 
 File I/O
@@ -140,7 +141,7 @@ following data can be extracted:
 .. doxygenfunction:: mrcpp::MWTree::getSquareNorm
 .. doxygenfunction:: mrcpp::MWTree::getNNodes
 .. doxygenfunction:: mrcpp::MWTree::getSizeNodes
-.. doxygenfunction:: mrcpp::dot(FunctionTree<D> &bra, FunctionTree<D> &ket)
+.. doxygenfunction:: mrcpp::dot(FunctionTree<D, T> &bra, FunctionTree<D, U> &ket)
 
 
 FunctionTreeVector
@@ -150,11 +151,11 @@ The ``FunctionTreeVector`` is simply an alias for a ``std::vector`` of
 ``std::tuple`` containing a numerical coefficient and a ``FunctionTree``
 pointer.
 
-.. doxygenfunction:: mrcpp::clear(FunctionTreeVector<D> &fs, bool dealloc)
-.. doxygenfunction:: mrcpp::get_coef(const FunctionTreeVector<D> &fs, int i)
-.. doxygenfunction:: mrcpp::get_func(FunctionTreeVector<D> &fs, int i)
-.. doxygenfunction:: mrcpp::get_n_nodes(const FunctionTreeVector<D> &fs)
-.. doxygenfunction:: mrcpp::get_size_nodes(const FunctionTreeVector<D> &fs)
+.. doxygenfunction:: mrcpp::clear
+.. doxygenfunction:: mrcpp::get_coef
+.. doxygenfunction:: mrcpp::get_func(FunctionTreeVector<D, T> &fs, int i)
+.. doxygenfunction:: mrcpp::get_n_nodes
+.. doxygenfunction:: mrcpp::get_size_nodes
 
 
 Examples

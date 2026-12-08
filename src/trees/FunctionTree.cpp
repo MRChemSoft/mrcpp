@@ -1191,6 +1191,7 @@ template <int D, typename T> void FunctionTree<D, T>::deep_copy(FunctionTree<D, 
 }
 
 /**  @brief New tree with only real part
+ *   @note The caller owns the new tree.
  */
 template <int D, typename T> FunctionTree<D, double> *FunctionTree<D, T>::Real() {
     FunctionTree<D, double> *out = new FunctionTree<D, double>(this->getMRA(), this->getName());
@@ -1216,6 +1217,7 @@ template <int D, typename T> FunctionTree<D, double> *FunctionTree<D, T>::Real()
 }
 
 /**  @brief New tree with only imaginary part
+ *   @note The caller owns the new tree.
  */
 template <int D, typename T> FunctionTree<D, double> *FunctionTree<D, T>::Imag() {
     FunctionTree<D, double> *out = new FunctionTree<D, double>(this->getMRA(), this->getName());

@@ -431,10 +431,10 @@ template <int D> void apply(CompFunction<D> &out, DerivativeOperator<D> &oper, C
     for (int icomp = 0; icomp < inp.Ncomp(); icomp++) {
         for (int ocomp = 0; ocomp < 4; ocomp++) {
             if (std::norm(metric[icomp][ocomp]) > MachinePrec) {
-                if (inp.isreal() and (std::imag(metric[icomp][ocomp]) < MachinePrec or inp.Ncomp() == 1)) {
+                if (inp.isreal() and (std::abs(std::imag(metric[icomp][ocomp])) < MachinePrec or inp.Ncomp() == 1)) {
                     apply(*out.CompD[ocomp], oper, *inp.CompD[icomp], dir);
                     if (std::norm(metric[icomp][ocomp] - 1.0) > MachinePrec) {
-                        if (std::imag(metric[icomp][ocomp]) < MachinePrec)
+                        if (std::abs(std::imag(metric[icomp][ocomp])) < MachinePrec)
                             out.CompD[ocomp]->rescale(std::real(metric[icomp][ocomp]));
                         else
                             out.func_ptr->data.c1[ocomp] *= metric[icomp][ocomp]; // To consider: multiply c1 in rescale?

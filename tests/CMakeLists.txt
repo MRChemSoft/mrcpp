@@ -18,6 +18,7 @@ add_subdirectory(functions)
 add_subdirectory(operators)
 add_subdirectory(trees)
 add_subdirectory(scalingfactor)
+add_subdirectory(utils)
 
 target_link_libraries(mrcpp-tests
   PUBLIC mrcpp Catch2::Catch2WithMain

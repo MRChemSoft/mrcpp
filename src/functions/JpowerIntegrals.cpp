@@ -36,9 +36,9 @@ JpowerIntegrals::JpowerIntegrals(double a, int scaling, int M, double threshold)
     for (int l = 1 - N; l < 0; l++) integrals.push_back(calculate_J_power_integrals(l, a, M));
 }
 
-/// @brief in progress
-/// @param index - interger lying in the interval \f$ [ -2^n + 1, \ldots, 2^n - 1 ] \f$.
-/// @return in progress
+/// @brief Power integrals of one translation
+/// @param index - integer lying in the interval \f$ [ -2^n + 1, \ldots, 2^n - 1 ] \f$.
+/// @return The integrals \f$ \widetilde J_m(l, a) \f$, \f$ m = 0, \ldots, M \f$, for \f$ l = \f$ index.
 std::vector<std::complex<double>> &JpowerIntegrals::operator[](int index) {
     if (index < 0) index += integrals.size();
     return integrals[index];

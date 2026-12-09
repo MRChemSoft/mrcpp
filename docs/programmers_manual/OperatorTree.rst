@@ -2,8 +2,8 @@
 OperatorTree
 ------------------
 
-This is an introduction to the OperatorTree class. We write a small overarching summary of the class where we define the
-algorithm/equation/structure reasoning for having this class or where it fits with the rest of the code.
+OperatorTree is a one-dimensional operator in the non-standard form, stored as a two-dimensional MWTree of
+OperatorNodes. A ConvolutionOperator holds one OperatorTree for each term of its expansion.
 
 .. graphviz::
 

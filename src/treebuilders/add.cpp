@@ -57,7 +57,7 @@ namespace mrcpp {
  * - `maxIter < 0` means no bound
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */
@@ -86,7 +86,7 @@ template <int D, typename T> void add(double prec, FunctionTree<D, T> &out, T a,
  * - `maxIter < 0` means no bound
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */

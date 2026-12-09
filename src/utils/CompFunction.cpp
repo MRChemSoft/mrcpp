@@ -902,6 +902,7 @@ template <int D> double node_norm_dot(CompFunction<D> bra, CompFunction<D> ket) 
     return dotprodtot;
 }
 
+/** @brief Project a real function into the first component of out */
 void project(CompFunction<3> &out, std::function<double(const Coord<3> &r)> f, double prec) {
     bool need_to_project = not(out.isShared()) or mpi::share_master();
     out.func_ptr->isreal = 1;
@@ -920,6 +921,7 @@ void project_real(CompFunction<3> &out, std::function<double(const Coord<3> &r)>
     mpi::share_function(out, 0, 123123, mpi::comm_share);
 }
 
+/** @brief Project a complex function into the first component of out */
 void project(CompFunction<3> &out, std::function<ComplexDouble(const Coord<3> &r)> f, double prec) {
     bool need_to_project = not(out.isShared()) or mpi::share_master();
     out.func_ptr->isreal = 0;
@@ -959,11 +961,13 @@ template <int D> void project(CompFunction<D> &out, RepresentableFunction<D, Com
 
 // CompFunctionVector
 
+/** @brief Vector of N empty functions with ranks 0 to N - 1 */
 CompFunctionVector::CompFunctionVector(int N)
         : std::vector<CompFunction<3>>(N) {
     for (int i = 0; i < N; i++) (*this)[i].func_ptr->rank = i;
     vecMRA = defaultCompMRA<3>;
 }
+/** @brief Set the rank of each function to its index */
 void CompFunctionVector::distribute() {
     for (size_t i = 0; i < this->size(); i++) (*this)[i].func_ptr->rank = i;
 }
@@ -1957,10 +1961,12 @@ CompFunctionVector multiply(CompFunctionVector &Phi, RepresentableFunction<3> &f
     return out;
 }
 
+/** @brief Set the MRA on which the trees of 3D CompFunctions are built */
 void SetdefaultMRA(MultiResolutionAnalysis<3> *MRA) {
     defaultCompMRA<3> = MRA;
 }
 
+/** @brief Compute <Bra_i|Ket_i> for each i */
 ComplexVector dot(CompFunctionVector &Bra, CompFunctionVector &Ket) {
     int N = Bra.size();
     ComplexVector result = ComplexVector::Zero(N);
@@ -2782,22 +2788,22 @@ template <int D> void orthogonalize(double prec, CompFunction<D> &Bra, CompFunct
     }
 }
 
-template ComplexDouble dot(CompFunction<3> bra, CompFunction<3> ket);
-template void project(CompFunction<3> &out, RepresentableFunction<3, double> &f, double prec);
-template void project(CompFunction<3> &out, RepresentableFunction<3, ComplexDouble> &f, double prec);
-template void multiply(CompFunction<3> &out, CompFunction<3> inp_a, CompFunction<3> inp_b, double prec, bool absPrec, bool useMaxNorms, bool conjugate);
-template void multiply(double prec, CompFunction<3> &out, double coef, CompFunction<3> inp_a, CompFunction<3> inp_b, int maxIter = -1, bool absPrec = false, bool useMaxNorms = false, bool conjugate = false);
-template void multiply(CompFunction<3> &out, FunctionTree<3, double> &inp_a, RepresentableFunction<3, double> &f, double prec, int nrefine = 0, bool conjugate);
-template void multiply(CompFunction<3> &out, FunctionTree<3, ComplexDouble> &inp_a, RepresentableFunction<3, ComplexDouble> &f, double prec, int nrefine = 0, bool conjugate);
-template void multiply(CompFunction<3> &out, CompFunction<3> &inp_a, RepresentableFunction<3, double> &f, double prec, int nrefine = 0, bool conjugate);
-template void multiply(CompFunction<3> &out, CompFunction<3> &inp_a, RepresentableFunction<3, ComplexDouble> &f, double prec, int nrefine = 0, bool conjugate);
-template void CopyToComplex(CompFunction<3> &out, const CompFunction<3> &inp);
-template void deep_copy(CompFunction<3> *out, const CompFunction<3> &inp);
-template void deep_copy(CompFunction<3> &out, const CompFunction<3> &inp);
-template void add(CompFunction<3> &out, ComplexDouble a, CompFunction<3> inp_a, ComplexDouble b, CompFunction<3> inp_b, double prec, bool conjugate);
-template void linear_combination(CompFunction<3> &out, const std::vector<ComplexDouble> &c, std::vector<CompFunction<3>> &inp, double prec, bool conjugate);
-template double node_norm_dot(CompFunction<3> bra, CompFunction<3> ket);
-template void orthogonalize(double prec, CompFunction<3> &Bra, CompFunction<3> &Ket);
-template void make_density(CompFunction<3> &out, CompFunction<3> inp, double prec);
+template ComplexDouble dot<3>(CompFunction<3> bra, CompFunction<3> ket);
+template void project<3>(CompFunction<3> &out, RepresentableFunction<3, double> &f, double prec);
+template void project<3>(CompFunction<3> &out, RepresentableFunction<3, ComplexDouble> &f, double prec);
+template void multiply<3>(CompFunction<3> &out, CompFunction<3> inp_a, CompFunction<3> inp_b, double prec, bool absPrec, bool useMaxNorms, bool conjugate);
+template void multiply<3>(double prec, CompFunction<3> &out, double coef, CompFunction<3> inp_a, CompFunction<3> inp_b, int maxIter, bool absPrec, bool useMaxNorms, bool conjugate);
+template void multiply<3>(CompFunction<3> &out, FunctionTree<3, double> &inp_a, RepresentableFunction<3, double> &f, double prec, int nrefine, bool conjugate);
+template void multiply<3>(CompFunction<3> &out, FunctionTree<3, ComplexDouble> &inp_a, RepresentableFunction<3, ComplexDouble> &f, double prec, int nrefine, bool conjugate);
+template void multiply<3>(CompFunction<3> &out, CompFunction<3> &inp_a, RepresentableFunction<3, double> &f, double prec, int nrefine, bool conjugate);
+template void multiply<3>(CompFunction<3> &out, CompFunction<3> &inp_a, RepresentableFunction<3, ComplexDouble> &f, double prec, int nrefine, bool conjugate);
+template void CopyToComplex<3>(CompFunction<3> &out, const CompFunction<3> &inp);
+template void deep_copy<3>(CompFunction<3> *out, const CompFunction<3> &inp);
+template void deep_copy<3>(CompFunction<3> &out, const CompFunction<3> &inp);
+template void add<3>(CompFunction<3> &out, ComplexDouble a, CompFunction<3> inp_a, ComplexDouble b, CompFunction<3> inp_b, double prec, bool conjugate);
+template void linear_combination<3>(CompFunction<3> &out, const std::vector<ComplexDouble> &c, std::vector<CompFunction<3>> &inp, double prec, bool conjugate);
+template double node_norm_dot<3>(CompFunction<3> bra, CompFunction<3> ket);
+template void orthogonalize<3>(double prec, CompFunction<3> &Bra, CompFunction<3> &Ket);
+template void make_density<3>(CompFunction<3> &out, CompFunction<3> inp, double prec);
 
 } // namespace mrcpp

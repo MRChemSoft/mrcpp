@@ -39,8 +39,11 @@ ConvolutionOperator
 .. doxygenclass:: mrcpp::HelmholtzOperator
    :members:
 
-.. doxygenfunction:: mrcpp::apply(double prec, FunctionTree<D> &out, ConvolutionOperator<D> &oper, FunctionTree<D> &inp, int maxIter, bool absPrec)
-.. doxygenfunction:: mrcpp::apply(double prec, FunctionTree<D> &out, ConvolutionOperator<D> &oper, FunctionTree<D> &inp, FunctionTreeVector<D> &precTrees, int maxIter, bool absPrec)
+The :cpp:class:`mrcpp::HeatOperator` and :cpp:class:`mrcpp::TimeEvolutionOperator`
+classes are documented in the programmer's manual.
+
+.. doxygenfunction:: mrcpp::apply(double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, int maxIter, bool absPrec)
+.. doxygenfunction:: mrcpp::apply(double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, FunctionTreeVector<D, T> &precTrees, int maxIter, bool absPrec)
 
 DerivativeOperators
 -------------------
@@ -61,9 +64,9 @@ DerivativeOperators
 .. doxygenclass:: mrcpp::BSOperator
    :members:
 
-.. doxygenfunction:: mrcpp::apply(FunctionTree<D> &out, DerivativeOperator<D> &oper, FunctionTree<D> &inp, int dir)
-.. doxygenfunction:: mrcpp::divergence(FunctionTree<D> &out, DerivativeOperator<D> &oper, FunctionTreeVector<D> &inp)
-.. doxygenfunction:: mrcpp::gradient(DerivativeOperator<D> &oper, FunctionTree<D> &inp)
+.. doxygenfunction:: mrcpp::apply(FunctionTree<D, T> &out, DerivativeOperator<D> &oper, FunctionTree<D, T> &inp, int dir)
+.. doxygenfunction:: mrcpp::divergence(FunctionTree<D, T> &out, DerivativeOperator<D> &oper, FunctionTreeVector<D, T> &inp)
+.. doxygenfunction:: mrcpp::gradient(DerivativeOperator<D> &oper, FunctionTree<D, T> &inp)
 
 
 Examples
@@ -131,6 +134,56 @@ application is similar to the Poisson operator, with an extra argument for the
     mrcpp::FunctionTree<3> g_tree(MRA);             // Output function
 
     mrcpp::apply(apply_prec, g_tree, H, f_tree);    // Apply operator adaptively
+
+
+HeatOperator
+++++++++++++
+
+The heat semigroup :math:`\exp(t \nabla^2)`, :math:`t > 0`, is the convolution
+with a Gaussian
+
+.. math:: g(r) = \frac{1}{(4 \pi t)^{3/2}} \int e^{-\|r-r'\|^2 / 4t} f(r') dr'
+
+and is built and applied like the Poisson operator
+
+.. code-block:: cpp
+
+    double apply_prec;                              // Precision for operator application
+    double build_prec;                              // Precision for operator construction
+    double t;                                       // Must be a positive real number
+
+    mrcpp::HeatOperator<3> H(MRA, t, build_prec);   // MW representation of heat operator
+    mrcpp::FunctionTree<3> f_tree(MRA);             // Input function
+    mrcpp::FunctionTree<3> g_tree(MRA);             // Output function
+
+    mrcpp::apply(apply_prec, g_tree, H, f_tree);    // Apply operator adaptively
+
+
+TimeEvolutionOperator
++++++++++++++++++++++
+
+The free-particle Schrödinger equation :math:`i \partial_t \psi = -\nabla^2 \psi`
+is solved by the semigroup
+
+.. math:: \psi(t) = \exp(i t \nabla^2) \psi(0)
+
+The kernel is complex, so the operator applies only to complex functions, see
+:doc:`complex`. The operator tree is built adaptively to ``build_prec``, or
+uniformly down to a scale given as fourth argument, and only the Legendre basis
+is supported. For the Hamiltonian :math:`-\frac{1}{2} \nabla^2`, a time step
+:math:`\Delta t` is :math:`t = \Delta t / 2`.
+
+.. code-block:: cpp
+
+    double apply_prec;                              // Precision for operator application
+    double build_prec;                              // Precision for operator construction
+    double t;                                       // Time
+
+    mrcpp::TimeEvolutionOperator<3> U(MRA, build_prec, t);  // MW representation of exp(i t nabla^2)
+    mrcpp::FunctionTree<3, ComplexDouble> psi(MRA);         // Input function
+    mrcpp::FunctionTree<3, ComplexDouble> psi_t(MRA);       // Output function
+
+    mrcpp::apply(apply_prec, psi_t, U, psi);        // Apply operator adaptively
 
 
 ABGVOperator

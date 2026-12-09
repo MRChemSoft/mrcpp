@@ -63,7 +63,7 @@ template <int D, typename T> void apply_on_unit_cell(bool inside, double prec, F
  * - `maxIter < 0` means no bound
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */
@@ -117,7 +117,7 @@ template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, Co
  * - After application multiply by metric coefficient, and put in relevant output component
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */
@@ -167,7 +167,7 @@ template <int D> void apply(double prec, CompFunction<D> &out, ConvolutionOperat
  * - `maxIter < 0` means no bound
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */
@@ -220,7 +220,7 @@ template <int D, typename T> void apply_on_unit_cell(bool inside, double prec, F
  * The precision will be scaled locally by the maxNorms of the precTrees input vector.
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */
@@ -300,7 +300,7 @@ void apply(double prec, CompFunction<D> &out, ConvolutionOperator<D> &oper, Comp
  * - `maxIter < 0` means no bound
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */
@@ -346,7 +346,7 @@ template <int D> void apply_far_field(double prec, CompFunction<D> &out, Convolu
  * - `maxIter < 0` means no bound
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
  *
  */
@@ -635,6 +635,6 @@ template void divergence<1, ComplexDouble>(FunctionTree<1, ComplexDouble> &out, 
 template void divergence<2, ComplexDouble>(FunctionTree<2, ComplexDouble> &out, DerivativeOperator<2> &oper, std::vector<FunctionTree<2, ComplexDouble> *> &inp);
 template void divergence<3, ComplexDouble>(FunctionTree<3, ComplexDouble> &out, DerivativeOperator<3> &oper, std::vector<FunctionTree<3, ComplexDouble> *> &inp);
 
-template void apply(CompFunction<3> &out, DerivativeOperator<3> &oper, CompFunction<3> &inp, int dir = -1, const ComplexDouble (*metric)[4]);
+template void apply<3>(CompFunction<3> &out, DerivativeOperator<3> &oper, CompFunction<3> &inp, int dir, const ComplexDouble (*metric)[4]);
 
 } // namespace mrcpp

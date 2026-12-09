@@ -68,7 +68,7 @@ int main(int argc, char **argv) {
 
     // Only first rank projects
     auto frank = 0;
-    if (srank == frank) mrcpp::project<D, double>(prec, f_tree, f);
+    if (srank == frank) mrcpp::project<D>(prec, f_tree, f);
     mrcpp::share_tree(f_tree, frank, 0, scomm);
 
     { // Print data after share

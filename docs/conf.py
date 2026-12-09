@@ -26,7 +26,7 @@ copyright = '2020, Luca Frediani, Stig Rune Jensen, Peter Wind, Magnar Bjorgve, 
 author = 'Luca Frediani, Stig Rune Jensen, Peter Wind, Magnar Bjorgve, Roberto Di Remigio'
 
 # The full version, including alpha/beta/rc tags
-release = '1.2.0-alpha'
+release = (pathlib.Path(__file__).resolve().parents[1] / 'VERSION').read_text().strip()
 
 # -- General configuration ---------------------------------------------------
 
@@ -54,9 +54,7 @@ exclude_patterns = ['_build', 'Thumbs.db', '.DS_Store']
 
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
-import sphinx_rtd_theme
 html_theme = "sphinx_rtd_theme"
-html_theme_path = [sphinx_rtd_theme.get_html_theme_path()]
 
 # The name of an image file (relative to this directory) to place at the top
 # of the sidebar.

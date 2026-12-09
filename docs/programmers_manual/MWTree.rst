@@ -2,8 +2,8 @@
 MWTree
 ------------------
 
-This is an introduction to the mwtree class. We write a small overarching summary of the class where we define the
-algorithm/equation/structure reasoning for having this class or where it fits with the rest of the code.
+MWTree is the base class of FunctionTree and OperatorTree. Trees are grown by a TreeBuilder, which uses a
+TreeAdaptor to decide which nodes to split and a TreeCalculator to compute the coefficients of the new nodes.
 
 .. graphviz::
 

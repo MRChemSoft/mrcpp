@@ -26,10 +26,11 @@
 #pragma once
 
 #include "trees/FunctionTreeVector.h"
+#include "utils/details.h"
 
 namespace mrcpp {
 template <int D, typename T> class FunctionTree;
 
-template <int D, typename T> void treeMap(double prec, FunctionTree<D, T> &out, FunctionTree<D, T> &inp, FMap<T, T> fmap, int maxIter = -1, bool absPrec = false);
+template <int D, typename T> void treeMap(double prec, FunctionTree<D, T> &out, FunctionTree<D, T> &inp, details::type_identity_t<FMap<T, T>> fmap, int maxIter = -1, bool absPrec = false);
 
 } // namespace mrcpp

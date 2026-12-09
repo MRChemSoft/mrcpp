@@ -86,15 +86,21 @@ int main(int argc, char **argv) {
     mrcpp::print::footer(0, timer, 2);
 
     // Apply operator Exp(delta_t) f(x)
-    mrcpp::apply<1, ComplexDouble>(prec, fout_tree, Exp, f_tree, -1, false);
+    mrcpp::apply(prec, fout_tree, Exp, f_tree);
 
     mrcpp::print::header(0, "Checking the result on analytical solution");
     mrcpp::print::footer(0, timer, 2);
 
     // Check g(x) = Exp(delta_t) f(x)
-    mrcpp::FunctionTree<1, ComplexDouble> error(MRA);
-    mrcpp::add<1, ComplexDouble>(prec, error, {1.0, 0.0}, fout_tree, {-1.0, 0.0}, g_tree, -1, false, false);
-    mrcpp::print::value(0, "Square norm of Exp(delta_t) f(x) - g(x) =", error.getSquareNorm());
+    mrcpp::FunctionTree<1, ComplexDouble> error(MRA); // = fout_tree - g_tree
+    mrcpp::add(prec, error, {1.0, 0.0}, fout_tree, {-1.0, 0.0}, g_tree);
+
+    std::unique_ptr<mrcpp::FunctionTree<1>> Re_error(error.Real());
+    std::unique_ptr<mrcpp::FunctionTree<1>> Im_error(error.Imag());
+    mrcpp::print::value(0, "Integral of    Re(Exp(delta_t) f(x) - g(x)) =", Re_error->integrate());
+    mrcpp::print::value(0, "Square norm of Re(Exp(delta_t) f(x) - g(x)) =", Re_error->getSquareNorm());
+    mrcpp::print::value(0, "Integral of    Im(Exp(delta_t) f(x) - g(x)) =", Im_error->integrate());
+    mrcpp::print::value(0, "Square norm of Im(Exp(delta_t) f(x) - g(x)) =", Im_error->getSquareNorm());
 
     mrcpp::print::header(0, "Saving plots to files");
     mrcpp::print::footer(0, timer, 2);
@@ -106,15 +112,17 @@ int main(int argc, char **argv) {
     mrcpp::Plotter<1> plot(o);
     plot.setRange(a);
 
-    // The caller owns the trees returned by Real() and Imag()
-    std::unique_ptr<mrcpp::FunctionTree<1, double>> Re_error(error.Real());
-    std::unique_ptr<mrcpp::FunctionTree<1, double>> Im_error(error.Imag());
-    std::unique_ptr<mrcpp::FunctionTree<1, double>> Re_f_tree(f_tree.Real());
-    std::unique_ptr<mrcpp::FunctionTree<1, double>> Im_f_tree(f_tree.Imag());
+    std::unique_ptr<mrcpp::FunctionTree<1>> Re_f_tree(f_tree.Real());
+    std::unique_ptr<mrcpp::FunctionTree<1>> Im_f_tree(f_tree.Imag());
+    std::unique_ptr<mrcpp::FunctionTree<1>> Re_g_tree(g_tree.Real());
+    std::unique_ptr<mrcpp::FunctionTree<1>> Im_g_tree(g_tree.Imag());
+
     plot.linePlot({nPts}, *Re_error, "Re_error");   // Write to file Re_error.line
     plot.linePlot({nPts}, *Im_error, "Im_error");   // Write to file Im_error.line
     plot.linePlot({nPts}, *Re_f_tree, "Re_f_tree"); // Write to file Re_f_tree.line
     plot.linePlot({nPts}, *Im_f_tree, "Im_f_tree"); // Write to file Im_f_tree.line
+    plot.linePlot({nPts}, *Re_g_tree, "Re_g_tree"); // Write to file Re_g_tree.line
+    plot.linePlot({nPts}, *Im_g_tree, "Im_g_tree"); // Write to file Im_g_tree.line
 
     mrcpp::print::footer(0, timer, 2);
     return 0;

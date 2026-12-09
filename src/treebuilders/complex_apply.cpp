@@ -62,17 +62,18 @@ namespace mrcpp {
  * (stop when the wavelet coefficients are below a given (small) fraction of
  * function norm.
  * Sometimes it is better to use absolute precision (e.g. a contribution in a sum)
- * which means stop once wavelet coefficients are below a certain (absoute) value
- * Rel prec ∣d∣<ϵ/∣f∣
- * Abs prec ∣d∣<ϵ
- * The two ϵ are not necessarily the same.
+ * which means stop once wavelet coefficients are below a certain (absolute) value:
+ * - relative precision: \f$ |d| < \epsilon |f| \f$
+ * - absolute precision: \f$ |d| < \epsilon \f$
+ *
+ * The two \f$ \epsilon \f$ are not necessarily the same.
  * The first one is (in general) the overall precision of the calculation (not always...)
  * The second one depends on the particular operation which you are performing.
  *
  * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
+ * tree when the function is called (this grid should however be EMPTY, i.e.
  * no coefs).
- * \todo !!! Here should be given a method for greed cleaning !!!
+ * \todo !!! Here should be given a method for grid cleaning !!!
  *
  *
  */

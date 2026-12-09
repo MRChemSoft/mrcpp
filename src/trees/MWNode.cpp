@@ -848,7 +848,7 @@ template <int D, typename T> void MWNode<D, T>::getPrimitiveQuadPts(MatrixXd &pt
  * dilated and translated to match the quadrature points in the
  * children of the given node. For each cartesian direction \f$ \alpha = x,y,z... \f$
  * the set of quadrature points becomes \f$ x^\alpha_i = 2^{-n-1} (x_i + 2 l^\alpha + t^\alpha) \f$, where \f$ t^\alpha =
- * 0,1 \f$. By taking all possible \f$(k+1)^d\combinations \f$, they will
+ * 0,1 \f$. By taking all possible \f$(k+1)^d\f$ combinations, they will
  * then define a d-dimensional grid of quadrature points for the child
  * nodes.
  *

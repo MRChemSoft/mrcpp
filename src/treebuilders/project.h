@@ -27,10 +27,12 @@
 
 #include "MRCPP/mrcpp_declarations.h"
 #include "trees/FunctionTreeVector.h"
+#include "utils/details.h"
 #include <functional>
 
 namespace mrcpp {
 template <int D, typename T = double> void project(double prec, FunctionTree<D, T> &out, RepresentableFunction<D, T> &inp, int maxIter = -1, bool absPrec = false);
-template <int D, typename T = double> void project(double prec, FunctionTree<D, T> &out, std::function<T(const Coord<D> &r)> func, int maxIter = -1, bool absPrec = false);
-template <int D, typename T = double> void project(double prec, FunctionTreeVector<D, T> &out, std::vector<std::function<T(const Coord<D> &r)>> func, int maxIter = -1, bool absPrec = false);
+template <int D, typename T = double> void project(double prec, FunctionTree<D, T> &out, details::type_identity_t<std::function<T(const Coord<D> &r)>> func, int maxIter = -1, bool absPrec = false);
+template <int D, typename T = double>
+void project(double prec, FunctionTreeVector<D, T> &out, details::type_identity_t<std::vector<std::function<T(const Coord<D> &r)>>> func, int maxIter = -1, bool absPrec = false);
 } // namespace mrcpp

@@ -134,12 +134,10 @@ VectorXcd TimeEvolution_CrossCorrelationCalculator::calcKernelCoefs(int m, doubl
     return coefs;
 }
 
-/** @param[in] node: ...
- *  @details This will ... (work in progress)
+/** @brief Compute the coefficients of an operator node
  *
- *
- *
- *
+ * @details The scaling blocks of the four children are compressed into the scaling and
+ * wavelet blocks of the node. Only the Legendre basis is supported.
  */
 void TimeEvolution_CrossCorrelationCalculator::calcNode(MWNode<2, ComplexDouble> &node) {
     node.zeroCoefs();
@@ -162,19 +160,12 @@ void TimeEvolution_CrossCorrelationCalculator::calcNode(MWNode<2, ComplexDouble>
     node.calcNorms();
 }
 
-/** @param[in] node: ...
- *  @details This will ... (work in progress)
+/** @brief Set the coefficients of a node to the scaling blocks of its children
  *
- *
- *
- *
+ * @details Each block comes from the power-integral series or, where the kernel turns
+ * too fast across a box, from calcKernelCoefs.
  */
-// template <int T>
 void TimeEvolution_CrossCorrelationCalculator::applyCcc(MWNode<2, ComplexDouble> &node) {
-    // std::cout << node;
-    //  The scale of J power integrals:
-    // int scale = node.getScale() + 1;  //scale = n = (n - 1) + 1
-
     int t_dim = node.getTDim();  // t_dim = 4
     int kp1_d = node.getKp1_d(); // kp1_d = (k + 1)^2
 
@@ -229,11 +220,7 @@ void TimeEvolution_CrossCorrelationCalculator::applyCcc(MWNode<2, ComplexDouble>
     }
 
     ComplexDouble *coefs = node.getCoefs();
-    for (int i = 0; i < t_dim * kp1_d; i++) {
-        // auto scaling_factor = node.getMWTree().getMRA().getWorldBox().getScalingFactor(0);
-        coefs[i] = vec_o(i);
-        // std::cout<< "coefs[i] = " << coefs[i] << std::endl;
-    }
+    for (int i = 0; i < t_dim * kp1_d; i++) coefs[i] = vec_o(i);
 }
 
 } // namespace mrcpp

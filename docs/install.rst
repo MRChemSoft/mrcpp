@@ -39,9 +39,9 @@ C++ dependencies
 - Linear algebra: `Eigen-3.4  <https://gitlab.com/libeigen/eigen>`_
 
 Eigen will be downloaded automatically at configure time by CMake,
-but can also be linked manually by setting the variable::
+but can also be linked manually by setting the CMake variable ``Eigen3_DIR``::
 
-    EIGEN3_DIR=<path_to_eigen3>/share/eigen3/cmake
+    $ ./setup --cmake-options="-DEigen3_DIR=<path_to_eigen3>/share/eigen3/cmake" <build-dir>
 
 
 -----------------
@@ -151,7 +151,7 @@ given prefix::
     └── share/
         └── cmake/
 
-Please refer to the :ref:`User's Manual` for instructions for how to run the program.
+See the :doc:`mrcpp_api/introduction` for how to use the library.
 
 .. hint::
     We have collected scripts for configure and build of the hybrid OpenMP + MPI

@@ -177,4 +177,41 @@ TEST_CASE("Crop FunctionTree", "[function_tree], [crop]") {
     REQUIRE(nodes_22 < nodes_21);
 }
 
+TEST_CASE("Projecting a lambda", "[projection], [tree_builder]") {
+    const int D = 3;
+    const double prec = 1.0e-3;
+
+    GaussFunc<D> *func = nullptr;
+    initialize(&func);
+    MultiResolutionAnalysis<D> *mra = nullptr;
+    initialize(&mra);
+
+    FunctionTree<D> ref_tree(*mra);
+    project(prec, ref_tree, *func);
+    const double ref_int = ref_tree.integrate();
+
+    auto f = [func](const Coord<D> &r) { return func->evalf(r); };
+
+    SECTION("with D given") {
+        FunctionTree<D> tree(*mra);
+        project<D>(prec, tree, f);
+        REQUIRE(tree.integrate() == Catch::Approx(ref_int));
+    }
+    SECTION("with D and T deduced") {
+        FunctionTree<D> tree(*mra);
+        project(prec, tree, f);
+        REQUIRE(tree.integrate() == Catch::Approx(ref_int));
+    }
+    SECTION("into a complex tree") {
+        FunctionTree<D, ComplexDouble> tree(*mra);
+        project(prec, tree, [func](const Coord<D> &r) { return ComplexDouble(0.0, func->evalf(r)); });
+        const ComplexDouble c_int = tree.integrate();
+        REQUIRE(c_int.real() == Catch::Approx(0.0).margin(1.0e-12));
+        REQUIRE(c_int.imag() == Catch::Approx(ref_int));
+    }
+
+    finalize(&mra);
+    finalize(&func);
+}
+
 } // namespace projection

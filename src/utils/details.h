@@ -52,6 +52,11 @@ template <typename T> auto stream_collection(const T &coll) -> std::string {
     os << "]";
     return os.str();
 }
+// std::type_identity_t from C++20, to keep a parameter out of template argument deduction
+template <typename T> struct type_identity {
+    using type = T;
+};
+template <typename T> using type_identity_t = typename type_identity<T>::type;
 } // namespace details
 
 template <typename T, size_t D> auto operator<<(std::ostream &os, const std::array<T, D> &coll) -> std::ostream & {

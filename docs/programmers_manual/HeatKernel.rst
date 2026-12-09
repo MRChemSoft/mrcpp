@@ -2,9 +2,8 @@
 HeatKernel
 ---------------------
 
-This is an introduction to the HeatKernel class. We write a small overarching summary of the class where we define the 
-algorithm/equation/structure reasoning for having this class or where it fits with the rest of the code.
-
+The HeatKernel is the kernel of the HeatOperator, written as a Gaussian expansion with a single term so that
+the operator is built like any other ConvolutionOperator.
 
 .. doxygenclass:: mrcpp::HeatKernel
    :members:

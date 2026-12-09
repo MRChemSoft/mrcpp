@@ -2,9 +2,8 @@
 HeatOperator
 ---------------------
 
-This is an introduction to the HeatOperator class. We write a small overarching summary of the class where we define the 
-algorithm/equation/structure reasoning for having this class or where it fits with the rest of the code.
-
+The HeatOperator is the heat semigroup :math:`\exp(t \Delta)`, :math:`t > 0`, applied as a ConvolutionOperator
+with the HeatKernel.
 
 .. doxygenclass:: mrcpp::HeatOperator
    :members:

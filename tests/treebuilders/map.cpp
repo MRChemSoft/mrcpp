@@ -97,6 +97,16 @@ template <int D> void testMapping() {
             REQUIRE(inp_norm == Catch::Approx(out_int));
         }
     }
+    WHEN("the function is mapped with a lambda") {
+        FunctionTree<D> out_tree(*mra);
+
+        treeMap(prec, out_tree, inp_tree, [](double val) { return val * val; });
+
+        THEN("the MW map equals the analytic map") {
+            REQUIRE(out_tree.integrate() == Catch::Approx(ref_int));
+            REQUIRE(out_tree.getSquareNorm() == Catch::Approx(ref_norm));
+        }
+    }
     WHEN("the functions is mapped in-place") {
         inp_tree.map(fmap);
         THEN("the first function equals the analytic product") {
@@ -178,6 +188,16 @@ template <int D> void testComplexMapping() {
             REQUIRE(out_int.real() == Catch::Approx(ref_int.real()).margin(1.0e-9));
             REQUIRE(out_int.imag() == Catch::Approx(ref_int.imag()));
             REQUIRE(out_norm == Catch::Approx(ref_norm));
+        }
+    }
+    WHEN("the complex function is mapped with a lambda") {
+        FunctionTree<D, ComplexDouble> out_tree(*mra);
+        treeMap(prec, out_tree, inp_tree, [](ComplexDouble val) { return val * val; });
+        THEN("the MW map equals the analytic map") {
+            ComplexDouble out_int = out_tree.integrate();
+            REQUIRE(out_int.real() == Catch::Approx(ref_int.real()).margin(1.0e-9));
+            REQUIRE(out_int.imag() == Catch::Approx(ref_int.imag()));
+            REQUIRE(out_tree.getSquareNorm() == Catch::Approx(ref_norm));
         }
     }
     WHEN("the complex functions is mapped in-place") {

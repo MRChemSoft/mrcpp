@@ -161,11 +161,9 @@ template <int D> void TimeEvolutionOperator<D>::initialize(double time, int fine
     this->raw_exp_cplx.push_back(std::move(o_tree));
 }
 
-/** @brief Creates the operator (in progress)
+/** @brief Not implemented, aborts
  *
- * @details Tree construction starts uniformly and then continues adaptively.
- * @note This method is not ready for use and should not be used (in progress).
- *
+ * @details Meant to start the tree uniformly and continue adaptively.
  */
 template <int D> void TimeEvolutionOperator<D>::initializeSemiUniformly(double time, int max_Jpower) {
     MSG_ABORT("Not implemented");

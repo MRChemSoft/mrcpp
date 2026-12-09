@@ -1282,6 +1282,8 @@ void rotate(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVector 
         return;
     }
     if (not U.imag().isZero(MachineZero)) {
+        // Should define inp as complex if rotation is complex
+        if (mrcpp::mpi::wrk_rank == 0) MSG_WARN("Rotating a real CompFunctionVector using a complex U! ");
         // real functions and a complex U: rotate complex copies
         CompFunctionVector Phi_c(Phi.size());
         Phi_c.vecMRA = Phi.vecMRA;

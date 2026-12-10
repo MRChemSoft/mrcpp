@@ -432,7 +432,7 @@ template <int D> void CompFunction<D>::setCplx(FunctionTree<D, ComplexDouble> *t
 template <int D> void CompFunction<D>::add(ComplexDouble c, CompFunction<D> inp) {
     if (inp.getSquareNorm() < MachineZero) {
         // nothing to add
-    } else if(this->getSquareNorm() < MachineZero) {
+    } else if(this->getSquareNorm() < MachineZero and std::abs(c.imag())<MachineZero)) {
         //copy
         func_ptr->data = inp.func_ptr->data;
         alloc(inp.Ncomp(), true);
@@ -440,7 +440,9 @@ template <int D> void CompFunction<D>::add(ComplexDouble c, CompFunction<D> inp)
             if(inp.isreal()) CompD[i]->add_inplace(c.real(), *inp.CompD[i]);
             if(inp.iscomplex()) CompC[i]->add_inplace(c, *inp.CompC[i]);
         }
-    } else {
+        //Set the norm to be what it should be, instead of the default 0
+        this->calcSquareNorm();
+   } else {
         // we must check if the result is real or complex
         if (inp.isreal() and this->isreal() and abs(c.imag()) < MachineZero and func_ptr->data.c1[0].imag() == inp.func_ptr->data.c1[0].imag()) {
             if ((std::norm(func_ptr->data.c1[0]-inp.func_ptr->data.c1[0]) < MachineZero) and
@@ -890,7 +892,7 @@ template <int D> void multiply(double prec, CompFunction<D> &out, double coef, C
             if (inp_aisReal) {
                 delete inp_a.CompC[comp];
                 inp_a.CompC[comp] = nullptr;
-                inp_a.defcomplex();
+                inp_a.defreal();
             }
             if (inp_bisReal) {
                 delete inp_b.CompC[comp];
@@ -953,8 +955,8 @@ template <int D> void multiply(CompFunction<D> &out, CompFunction<D> &inp_a, Rep
 template <int D> void multiply(CompFunction<D> &out, FunctionTree<D, double> &inp_a, RepresentableFunction<D, double> &f, double prec, int nrefine, bool conjugate) {
     CompFunction<D> func_a;
     func_a.defreal();
-    func_a.alloc(1);
     func_a.CompD[0] = &inp_a;
+    func_a.func_ptr->Ncomp = 1;
     multiply(out, func_a, f, prec, nrefine, conjugate);
     func_a.CompD[0] = nullptr;
 }
@@ -1136,6 +1138,7 @@ void rotate_cplx(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVe
     // The routine does avoid when possible to move data, but uses pointers and indices manipulation.
     // MPI version does not use OMP yet, Serial version uses OMP
     // size of input is N, size of output is M
+    if (Phi.getNcomp()>1) MSG_ABORT("Not implemented. Make several one components vectors");
     bool serial = mpi::wrk_size == 1; // flag for serial/MPI switch
     int N = Phi.size();
     int M = Psi.size();
@@ -1433,12 +1436,15 @@ void rotate(CompFunctionVector &Phi_in, const ComplexMatrix &U, CompFunctionVect
 
     Phi_in.setNcomp();
     int Ncomponents = Phi_in.getNcomp();
+    bool iscomplex = false;
+    //checking if the rotation matrix is complex-valued
+    iscomplex += (U.imag().cwiseAbs().maxCoeff() > mrcpp::MachineZero); //Cursed code brought to you by Niklas
 
     //Rescaling the trees with their prefactors c1 (which might make them complex)
     for (int i=0; i < N; i++){
         if (!mrcpp::mpi::my_func(i)) continue;
         for (int q=0; q<Phi_in[i].Ncomp();q++){
-            if (Phi_in[i].isreal() and (abs((Phi_in[i].func_ptr->data.c1[q]).imag())<MachineZero)) {
+            if (!(iscomplex > 0) and iscomplexPhi_in[i].isreal() and (abs((Phi_in[i].func_ptr->data.c1[q]).imag())<MachineZero)) {
                 if(abs((Phi_in[i].func_ptr->data.c1[q]).real()-1.0)>MachineZero){
                     Phi_in[i].CompD[q]->rescale((Phi_in[i].func_ptr->data.c1[q]).real());
                 }
@@ -1455,10 +1461,12 @@ void rotate(CompFunctionVector &Phi_in, const ComplexMatrix &U, CompFunctionVect
             Phi_in[i].func_ptr->data.c1[q] = {1.0,0.0};
        }
     }
-    bool iscomplex = false;
     for (int i=0; i < N; i++) {
         if (Phi_in[i].iscomplex()) iscomplex = true;
     }
+    //sync across mpi ranks
+    iscomplex = mrcpp::mpi::allreduce_max(iscomplex ? 1 : 0, mrcpp::mpi::comm_wrk) > 0;
+
     for (int comp = 0; comp < Ncomponents; comp++ ){
 
         CompFunctionVector Phi(N);

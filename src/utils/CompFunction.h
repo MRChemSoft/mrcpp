@@ -32,6 +32,8 @@ using namespace Eigen;
 
 namespace mrcpp {
 
+class CompFunctionVector;
+
 template <int D> struct CompFunctionData {
     // additional data that describe the overall multicomponent function (defined by user):
     // occupancy, quantum number, norm, etc.
@@ -64,6 +66,8 @@ template <int D> struct CompFunctionData {
     int depth{0};
     int boxes[3] = {0, 0, 0};
     int corner[3] = {0, 0, 0};
+
+    CompFunctionVector *Vec = {nullptr};
 
     // used internally
     int shared{0};
@@ -246,6 +250,10 @@ public:
     void setNcomp(int Ncomp = 1);
     int getNcomp() const { return Ncomponents; };
     void free(bool del = true);
+    void push_back(CompFunction<3> &compfunc) {
+        compfunc.func_ptr->data.Vec = this;
+        std::vector<CompFunction<3>>::push_back(compfunc);
+    }
 protected:
     int Ncomponents = 0; // shows the max number of components among all elements of the vector
 };

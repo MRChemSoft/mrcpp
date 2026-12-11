@@ -104,6 +104,12 @@ template <int D> int MWOperator<D>::getMaxBandWidth(int depth) const {
     return maxWidth;
 }
 
+template <int D> int MWOperator<D>::getMaxBandWidth(int depth, int d) const {
+    if (d < 0 or d >= D) MSG_ABORT("Dimension out of bounds");
+    if (depth < 0 or static_cast<size_t>(depth) >= this->band_max_dir.size()) return -1;
+    return this->band_max_dir[depth][d];
+}
+
 template <int D> void MWOperator<D>::clearBandWidths() {
     for (auto &i : this->oper_exp)
         for (int d = 0; d < D; d++) i[d]->clearBandWidth();
@@ -129,8 +135,11 @@ template <int D> void MWOperator<D>::calcBandWidths(double prec) {
     calc_depth(this->oper_exp_cplx);
 
     this->band_max = std::vector<int>(maxDepth + 1, -1);
+    std::array<int, D> none;
+    none.fill(-1);
+    this->band_max_dir = std::vector<std::array<int, D>>(maxDepth + 1, none);
 
-    // Find the largest effective bandwidth at each scale
+    // Find the largest effective bandwidth at each scale, overall and per direction
     auto fold_widths = [&](const auto &exp) {
         for (const auto &i : exp) {
             for (int d = 0; d < D; d++) {
@@ -140,6 +149,7 @@ template <int D> void MWOperator<D>::calcBandWidths(double prec) {
                     for (int j = 0; j < 4; j++) {          // component loop
                         int w = bw.getWidth(n, j);
                         if (w > this->band_max[n]) this->band_max[n] = w;
+                        if (w > this->band_max_dir[n][d]) this->band_max_dir[n][d] = w;
                     }
                 }
             }

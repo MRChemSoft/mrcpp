@@ -54,6 +54,13 @@ public:
     int getMaxBandWidth(int depth = -1) const;
     const std::vector<int> &getMaxBandWidths() const { return this->band_max; }
 
+    /** @brief Largest band width over all terms in direction `d` at `depth`.
+     *
+     * @details Valid after calcBandWidths(); returns -1 for a depth beyond
+     * the deepest component.
+     */
+    int getMaxBandWidth(int depth, int d) const;
+
     void calcBandWidths(double prec);
     void clearBandWidths();
 
@@ -110,6 +117,7 @@ protected:
     std::vector<std::array<OperatorTree<ComplexDouble> *, D>> oper_exp_cplx;
     std::vector<std::unique_ptr<OperatorTree<ComplexDouble>>> raw_exp_cplx;
     std::vector<int> band_max;
+    std::vector<std::array<int, D>> band_max_dir; ///< per depth: largest band width in each direction
 
     MultiResolutionAnalysis<2> getOperatorMRA() const;
 

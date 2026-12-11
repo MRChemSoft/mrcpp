@@ -173,8 +173,12 @@ template <int D, typename T> MWNodeVector<D, T> *ConvolutionCalculator<D, T>::ma
         NodeIndex<D> sIdx(scale); // start index
         NodeIndex<D> eIdx(scale); // end index
         for (int i = 0; i < D; i++) {
-            sIdx[i] = gIdx[i] - width;
-            eIdx[i] = gIdx[i] + width;
+            // Band width of direction i: the f-band is a box, not a cube of the
+            // overall width. No term reaches in direction i: nothing to apply.
+            int width_i = this->oper->getMaxBandWidth(o_depth, i);
+            if (width_i < 0) return band;
+            sIdx[i] = gIdx[i] - width_i;
+            eIdx[i] = gIdx[i] + width_i;
             // We need to consider the world borders
             int nboxes = fWorld.size(i) * (1 << o_depth);
             int c_i = cIdx[i] * (1 << o_depth);

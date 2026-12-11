@@ -218,6 +218,8 @@ template <int D, typename T> void apply_on_unit_cell(bool inside, double prec, F
  * - `maxIter < 0` means no bound
  *
  * The precision will be scaled locally by the maxNorms of the precTrees input vector.
+ * Nodes generated in the precTrees are deleted afterwards, so the precTrees
+ * must not be used by another thread during the call.
  *
  * @note This algorithm will start at whatever grid is present in the `out`
  * tree when the function is called (this grid should however be EMPTY, e.i.
@@ -256,6 +258,10 @@ template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, Co
     out.mwTransform(BottomUp);
     out.calcSquareNorm();
     inp.deleteGenerated();
+    for (size_t i = 0; i < precTrees.size(); i++) {
+        get_func(precTrees, i).deleteGenerated();
+        get_func(precTrees, i).deleteGeneratedParents();
+    }
     post_t.stop();
 
     print::time(10, "Time pre operator", pre_t);

@@ -299,7 +299,9 @@ TEST_CASE("Apply negative scale Helmholtz' operator with precision trees", "[app
     FunctionTreeVector<3> precTrees;
     precTrees.push_back(std::make_tuple(1.0, &pTree));
     FunctionTree<3> sol_tree(MRA);
-    project<3, double>(proj_prec, sol_tree, source); // a reused output: precFunc is then called above the root scale
+    // A non-empty output (against the @note of apply) on purpose: only then is the
+    // precision tree asked for nodes above the root scale
+    project<3, double>(proj_prec, sol_tree, source);
     apply(apply_prec, sol_tree, H, source_tree, precTrees, -1, true);
 
     // The precision trees are left as they were

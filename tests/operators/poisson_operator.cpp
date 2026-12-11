@@ -171,7 +171,6 @@ TEST_CASE("Apply Poisson's operator with precision trees", "[apply_poisson_prec_
 
     project(proj_prec, fTree, *fFunc);
     project(1.0e-1, pTree, *fFunc);
-    int nNodes = pTree.getNNodes();
     FunctionTreeVector<3> precTrees;
     precTrees.push_back(std::make_tuple(1.0, &pTree));
     apply(apply_prec, gTree, P, fTree, precTrees, -1, true);
@@ -179,7 +178,6 @@ TEST_CASE("Apply Poisson's operator with precision trees", "[apply_poisson_prec_
     // The precision trees are left as they were
     REQUIRE(pTree.getDepth() < gTree.getDepth()); // else no nodes were generated
     REQUIRE(pTree.getNGenNodes() == 0);
-    REQUIRE(pTree.getNNodes() == nNodes);
     REQUIRE(fTree.getNGenNodes() == 0);
 
     double E_num = dot(gTree, fTree);

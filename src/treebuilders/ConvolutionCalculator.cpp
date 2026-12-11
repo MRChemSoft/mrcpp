@@ -103,30 +103,44 @@ template <int D, typename T> void ConvolutionCalculator<D, T>::printTimers() con
 }
 
 /** Initialize the number of nodes formally within the bandwidth of an
- operator. The band size is used for thresholding. */
+ operator. The band size is used for thresholding.
+
+ The band widths of each direction are used separately, so terms whose
+ one-dimensional factors differ between directions are handled correctly.
+ Also stores, per term and depth, the largest band width over all directions,
+ used to skip terms in applyOperComp. */
 template <int D, typename T> void ConvolutionCalculator<D, T>::initBandSizes() {
-    for (size_t i = 0; i < this->oper->size(); i++) {
-        // IMPORTANT: only 0-th dimension!
-        const BandWidth &bw = this->oper->getBandWidth(i, 0);
+    const int nTerms = static_cast<int>(this->oper->size());
+    this->termMaxWidth = MatrixXi::Constant(nTerms, this->maxDepth, -1);
+    for (int i = 0; i < nTerms; i++) {
+        std::array<const BandWidth *, D> bw;
+        for (int d = 0; d < D; d++) bw[d] = &this->oper->getBandWidth(i, d);
         auto *bsize = new MatrixXi(this->maxDepth, this->nComp2 + 1);
         bsize->setZero();
-        for (int j = 0; j < this->maxDepth; j++) { calcBandSizeFactor(*bsize, j, bw); }
+        for (int j = 0; j < this->maxDepth; j++) {
+            calcBandSizeFactor(*bsize, j, bw);
+            for (int d = 0; d < D; d++) {
+                int w = bw[d]->getMaxWidth(j);
+                if (w > this->termMaxWidth(i, j)) this->termMaxWidth(i, j) = w;
+            }
+        }
         this->bandSizes.push_back(bsize);
     }
 }
 
 /** Calculate the number of nodes within the bandwidth
- * of an operator. Currently this routine ignores the fact that
+ * of an operator, using the band width of each direction.
+ * Currently this routine ignores the fact that
  * there are edges on the world box, and thus over estimates
  * the number of nodes. This is different from the previous version. */
-template <int D, typename T> void ConvolutionCalculator<D, T>::calcBandSizeFactor(MatrixXi &bs, int depth, const BandWidth &bw) {
+template <int D, typename T> void ConvolutionCalculator<D, T>::calcBandSizeFactor(MatrixXi &bs, int depth, const std::array<const BandWidth *, D> &bw) {
     for (int gt = 0; gt < this->nComp; gt++) {
         for (int ft = 0; ft < this->nComp; ft++) {
             int k = gt * this->nComp + ft;
             int totNodes = 1;
             for (int i = 0; i < D; i++) {
                 int oIdx = 2 * ((gt >> i) & 1) + ((ft >> i) & 1);
-                int width = bw.getWidth(depth, oIdx);
+                int width = bw[i]->getWidth(depth, oIdx);
                 if (width < 0) {
                     bs(depth, k) = 0;
                     continue;
@@ -279,9 +293,9 @@ template <int D, typename T> void ConvolutionCalculator<D, T>::applyOperComp(Ope
     double fNorm = os.fNode->getComponentNorm(os.ft);
     int o_depth = os.fNode->getScale() - this->oper->getOperatorRoot();
     for (size_t i = 0; i < this->oper->size(); i++) {
-        // IMPORTANT: only 0-th dimension
-        const BandWidth &bw = this->oper->getBandWidth(i, 0);
-        if (os.getMaxDeltaL() > bw.getMaxWidth(o_depth)) { continue; }
+        // Skip the term only if the largest translation lies outside the band
+        // of every direction; per-direction bands are checked in applyOperator
+        if (os.getMaxDeltaL() > this->termMaxWidth(i, o_depth)) { continue; }
         os.fThreshold = getBandSizeFactor(i, o_depth, os) * fNorm;
         applyOperator(i, os);
     }

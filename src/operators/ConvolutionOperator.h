@@ -78,9 +78,23 @@ protected:
     void initialize(GaussExp<1> &kernel, double k_prec, double o_prec);
     void setBuildPrec(double prec) { this->build_prec = prec; }
 
+    /** @brief MWOperator::initOperExp, then the sign fix for even D.
+     *
+     * @details For even D and a negative Gaussian coefficient, initialize() builds
+     * a positive tree shared by all directions plus a negated tree, which is put in
+     * direction 0 here, so that the product of the D factors has the sign of alpha.
+     */
+    void initOperExp(int M);
+
     MultiResolutionAnalysis<1> getKernelMRA() const;
 
     double build_prec{-1.0};
+
+    /// Negated direction-0 trees for even D (owned here, not in raw_exp, so that
+    /// the raw_exp layout used by subclasses is unchanged)
+    std::vector<std::unique_ptr<OperatorTree<double>>> sign_exp;
+    /// (shared tree, negated tree) pairs for the direction-0 substitution
+    std::vector<std::pair<OperatorTree<double> *, OperatorTree<double> *>> sign_fix;
 };
 
 } // namespace mrcpp

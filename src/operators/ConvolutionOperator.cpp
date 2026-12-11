@@ -82,10 +82,10 @@ template <int D> void ConvolutionOperator<D>::initialize(GaussExp<1> &kernel, do
     TreeBuilder<2> builder;
     OperatorAdaptor<double> adaptor(o_prec, o_mra.getMaxScale());
 
-    for (size_t i = 0; i < kernel.size(); i++) {
-        // Rescale Gaussian for D-dim application
-        auto *k_func = kernel.getFunc(i).copy();
-        k_func->setCoef(std::copysign(std::pow(std::abs(k_func->getCoef()), 1.0 / D), k_func->getCoef()));
+    // Project the 1D Gaussian with coefficient `coef` and expand it into a 2D operator tree
+    auto build_tree = [&](const Gaussian<1> &gauss, double coef) {
+        auto *k_func = gauss.copy();
+        k_func->setCoef(coef);
 
         FunctionTree<1> k_tree(k_mra);
         mrcpp::build_grid(k_tree, *k_func);      // Generate empty grid to hold narrow Gaussian
@@ -102,8 +102,36 @@ template <int D> void ConvolutionOperator<D>::initialize(GaussExp<1> &kernel, do
         o_tree->setupOperNodeCache();
         print::time(10, "Time transform", trans_t);
         print::separator(10, ' ');
+        return o_tree;
+    };
 
+    for (size_t i = 0; i < kernel.size(); i++) {
+        // Rescale Gaussian for D-dim application: each of the D factors gets |alpha|^{1/D}.
+        // The sign of alpha must appear in an odd number of factors: in odd D it is put
+        // on every factor (one shared tree); in even D the shared tree is positive and
+        // direction 0 gets a separate negated tree (see initOperExp).
+        const Gaussian<1> &gauss = kernel.getFunc(i);
+        double alpha = gauss.getCoef();
+        double root = std::pow(std::abs(alpha), 1.0 / D);
+        bool sign_on_dir0 = (D % 2 == 0) and (alpha < 0.0);
+
+        auto o_tree = build_tree(gauss, sign_on_dir0 ? root : std::copysign(root, alpha));
+        if (sign_on_dir0) {
+            auto s_tree = build_tree(gauss, -root);
+            this->sign_fix.push_back({o_tree.get(), s_tree.get()});
+            this->sign_exp.push_back(std::move(s_tree));
+        }
         this->raw_exp.push_back(std::move(o_tree));
+    }
+}
+
+template <int D> void ConvolutionOperator<D>::initOperExp(int M) {
+    MWOperator<D>::initOperExp(M);
+    // Even D, negative coefficient: put the negated factor in direction 0 only
+    for (auto &i : this->oper_exp) {
+        for (const auto &fix : this->sign_fix) {
+            if (i[0] == fix.first) i[0] = fix.second;
+        }
     }
 }
 

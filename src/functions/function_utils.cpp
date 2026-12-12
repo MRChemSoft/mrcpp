@@ -23,6 +23,9 @@
  * <https://mrcpp.readthedocs.io/>
  */
 
+#include <stdexcept>
+#include <string>
+
 #include "function_utils.h"
 
 namespace mrcpp {
@@ -32,6 +35,12 @@ double ObaraSaika_ab(int power_a, int power_b, double pos_a, double pos_b, doubl
 } // namespace function_utils
 
 template <int D> double function_utils::calc_overlap(const GaussFunc<D> &a, const GaussFunc<D> &b) {
+    for (int d = 0; d < D; d++) {
+        if (a.getExp()[d] + b.getExp()[d] == 0.0) {
+            throw std::runtime_error("function_utils::calc_overlap: both exponents are zero in direction " + std::to_string(d) +
+                                     ", the overlap integral diverges");
+        }
+    }
     double S = 1.0;
     for (int d = 0; d < D; d++) { S *= ObaraSaika_ab(a.getPower()[d], b.getPower()[d], a.getPos()[d], b.getPos()[d], a.getExp()[d], b.getExp()[d]); }
     S *= a.getCoef() * b.getCoef();

@@ -24,6 +24,7 @@
  */
 
 #include <cmath>
+#include <sstream>
 
 #include "catch2/catch_all.hpp"
 
@@ -35,6 +36,7 @@
 #include "treebuilders/multiply.h"
 #include "treebuilders/project.h"
 #include "trees/MWNode.h"
+#include "utils/Printer.h"
 
 using namespace mrcpp;
 
@@ -220,6 +222,48 @@ TEST_CASE("Relative precision", "[projection], [crop]") {
         tree_1.crop(prec, 1.0, false);
         tree_2.crop(prec, 1.0, false);
         REQUIRE(tree_2.getNNodes() == tree_1.getNNodes());
+    }
+}
+
+// Captures the Printer output at print level 10 and restores the previous state on destruction
+struct PrinterCapture {
+    PrinterCapture()
+            : oldOut(Printer::out)
+            , oldLevel(Printer::getPrintLevel()) {
+        Printer::out = &buffer;
+        Printer::setPrintLevel(10);
+    }
+    ~PrinterCapture() {
+        Printer::out = oldOut;
+        Printer::setPrintLevel(oldLevel);
+    }
+    std::string str() const { return buffer.str(); }
+
+private:
+    std::ostringstream buffer;
+    std::ostream *oldOut;
+    int oldLevel;
+};
+
+TEST_CASE("Refinement limited by max scale", "[projection]") {
+    BoundingBox<1> world(0, {0}, {1});
+    InterpolatingBasis basis(5);
+    GaussFunc<1> g(1.0e4, std::pow(1.0e4 / mrcpp::pi, 0.5), {0.3});
+
+    SECTION("max depth too small") {
+        MultiResolutionAnalysis<1> mra(world, basis, 4);
+        FunctionTree<1> tree(mra);
+        PrinterCapture capture;
+        project<1, double>(1.0e-6, tree, g);
+        REQUIRE(capture.str().find("Refinement limited") != std::string::npos);
+    }
+
+    SECTION("max depth sufficient") {
+        MultiResolutionAnalysis<1> mra(world, basis, 12);
+        FunctionTree<1> tree(mra);
+        PrinterCapture capture;
+        project<1, double>(1.0e-6, tree, g);
+        REQUIRE(capture.str().find("Refinement limited") == std::string::npos);
     }
 }
 

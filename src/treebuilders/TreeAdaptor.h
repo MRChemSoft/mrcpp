@@ -38,23 +38,37 @@ public:
 
     void setMaxScale(int ms) { this->maxScale = ms; }
 
-    void splitNodeVector(MWNodeVector<D, T> &out, MWNodeVector<D, T> &inp) const {
+    /** @brief Split the nodes of inp, collecting the new children in out
+     *
+     * Nodes at scale maxScale-1 are never split (their wavelets already resolve maxScale).
+     * Returns the number of such nodes the adaptor would have split (only counted if reportCeiling()).
+     * TreeBuilder prints the count at print level 10 (printing rank only); Copy-, Multiplication-, Split-,
+     * BandWidth- and OperatorAdaptor builds are not counted.
+     */
+    int splitNodeVector(MWNodeVector<D, T> &out, MWNodeVector<D, T> &inp) const {
+        int nRefused = 0;
         for (size_t n = 0; n < inp.size(); n++) {
             MWNode<D, T> &node = *inp[n];
             // Can be BranchNode in operator application
             if (node.isBranchNode()) continue;
-            if (node.getScale() + 2 > this->maxScale) continue;
+            if (node.getScale() + 2 > this->maxScale) {
+                if (reportCeiling() and splitNode(node)) nRefused++;
+                continue;
+            }
             if (splitNode(node)) {
                 node.createChildren(true);
                 for (int i = 0; i < node.getNChildren(); i++) out.push_back(&node.getMWChild(i));
             }
         }
+        return nRefused;
     }
 
 protected:
     int maxScale;
 
     virtual bool splitNode(const MWNode<D, T> &node) const = 0;
+    // Adaptors whose split depends on the function report splits refused at the max scale; splitNode must be free of side effects for them.
+    virtual bool reportCeiling() const { return false; }
 };
 
 } // namespace mrcpp

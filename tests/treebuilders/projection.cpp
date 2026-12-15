@@ -180,14 +180,15 @@ TEST_CASE("Crop FunctionTree", "[function_tree], [crop]") {
     REQUIRE(nodes_22 < nodes_21);
 }
 
-TEST_CASE("Relative precision is scale invariant", "[projection], [crop]") {
+TEST_CASE("Relative precision", "[projection], [crop]") {
     const int D = 3;
     const auto prec = 1.0e-6;
     BoundingBox<D> world(0, {-1, -1, -1}, {2, 2, 2});
     MultiResolutionAnalysis<D> mra(world, InterpolatingBasis(5));
 
     SECTION("projection of f and s*f gives the same grid and scaled coefficients") {
-        // s is a power of two: quadrature, transforms and norm estimates scale exactly
+        // s is a power of two and nothing underflows: both runs do the same +, * and sqrt in the
+        // same order, and no decision depends on the coefficient, so all values scale exactly
         const double s = std::ldexp(1.0, -40);
         GaussFunc<D> f(10.0, 1.0, {0.1, -0.2, 0.3});
         GaussFunc<D> sf(10.0, s, {0.1, -0.2, 0.3});
@@ -201,7 +202,7 @@ TEST_CASE("Relative precision is scale invariant", "[projection], [crop]") {
         for (int i = 0; i < f_tree.getNEndNodes(); i++) {
             const auto &f_node = f_tree.getEndMWNode(i);
             const auto &sf_node = sf_tree.getEndMWNode(i);
-            if (not(sf_node.getNodeIndex() == f_node.getNodeIndex())) n_diff++;
+            if (sf_node.getNodeIndex() != f_node.getNodeIndex()) n_diff++;
             for (int j = 0; j < f_node.getNCoefs(); j++) {
                 if (sf_node.getCoefs()[j] != s * f_node.getCoefs()[j]) n_diff++;
             }

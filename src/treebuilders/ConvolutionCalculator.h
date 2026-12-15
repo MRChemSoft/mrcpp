@@ -96,15 +96,15 @@ private:
 
     void touchParentNodes(MWTree<D, T> &tree) const;
 
-    // StackedPairs algorithm (see convolution_algorithm.h)
-    static const int pairChunk = 8; // max number of (k+1) blocks stacked in one matrix product
-    struct PairEntry {
+    // FactorizedBand algorithm (see convolution_algorithm.h)
+    static const int MaxChunkSize = 8; // max number of (k+1) blocks stacked in one matrix product
+    struct BandItem {
         std::array<int, 2 * D> key;           // (l_0, ft_0, l_1, ft_1, ...), sort key
         const T *fCoefs;                      // f component ft
         std::array<const double *, D> oBlock; // operator block (ft_d, gt_d) at l_d per direction
     };
-    void applyStackedPairs(MWNode<D, T> &gNode, MWNodeVector<D, T> &fBand, std::vector<NodeIndex<D>> &idx_band, int o_depth, double gThrs);
-    void pairContract(int d, int a, int b, const std::vector<PairEntry> &P, T *out, bool accumulate, std::vector<std::vector<T>> &stackBuf, std::vector<double> &oStack);
+    void applyFactorizedBand(MWNode<D, T> &gNode, MWNodeVector<D, T> &fBand, std::vector<NodeIndex<D>> &idx_band, int o_depth, double gThrs);
+    void bandContract(int d, int a, int b, const std::vector<BandItem> &P, T *out, bool accumulate, std::vector<std::vector<T>> &stackBuf, std::vector<double> &oStack);
 };
 
 } // namespace mrcpp

@@ -31,15 +31,16 @@ namespace mrcpp {
  *
  * - Original: each f-node, (ft, gt) component pair and term is applied separately, as D
  *   products of (k+1) x (k+1) operator blocks, with screening per pair.
- * - StackedPairs (default): same blocks and same screening per pair as Original, but the sum
- *   over the f-nodes in the band is factorised direction by direction. For each term and gt,
- *   the (f-node, ft) items that differ only in (l_d, ft_d) are stacked (up to 8 at a time)
- *   along the contracted index and summed in one larger matrix product.
+ * - FactorizedBand (default): same blocks and same screening per pair as Original, but the
+ *   sum over the f-nodes in the band is factorised direction by direction: for each term and
+ *   gt, the (f-node, ft) items that differ only in (l_d, ft_d) are summed over the directions
+ *   after d first, and then contracted in direction d together. These are stacked (up to
+ *   MaxChunkSize at a time) along the contracted index, giving fewer, larger matrix products.
  *
  * The choice is read when an operator application starts (ConvolutionCalculator construction).
  * Complex operators always use Original.
  */
-enum class ConvolutionAlgorithm { Original, StackedPairs };
+enum class ConvolutionAlgorithm { Original, FactorizedBand };
 
 void set_convolution_algorithm(ConvolutionAlgorithm alg);
 ConvolutionAlgorithm get_convolution_algorithm();

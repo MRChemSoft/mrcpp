@@ -41,9 +41,8 @@ public:
     /** @brief Split the nodes of inp, collecting the new children in out
      *
      * Nodes at scale maxScale-1 are never split (their wavelets already resolve maxScale).
-     * Returns the number of such nodes the adaptor would have split (only counted if reportCeiling()).
-     * TreeBuilder prints the count at print level 10 (printing rank only); Copy-, Multiplication-, Split-,
-     * BandWidth- and OperatorAdaptor builds are not counted.
+     * Returns the number of such nodes the adaptor would have split (only counted if reportCeiling(), per rank);
+     * TreeBuilder prints it at print level 10.
      */
     int splitNodeVector(MWNodeVector<D, T> &out, MWNodeVector<D, T> &inp) const {
         int nRefused = 0;
@@ -67,7 +66,7 @@ protected:
     int maxScale;
 
     virtual bool splitNode(const MWNode<D, T> &node) const = 0;
-    // Adaptors whose split depends on the function report splits refused at the max scale; splitNode must be free of side effects for them.
+    // Adaptors whose split depends on the function report splits refused at the max scale; their splitNode must not change the tree being built.
     virtual bool reportCeiling() const { return false; }
 };
 

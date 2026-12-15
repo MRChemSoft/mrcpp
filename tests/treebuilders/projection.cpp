@@ -258,6 +258,23 @@ TEST_CASE("Refinement limited by max scale", "[projection]") {
         REQUIRE(capture.str().find("Refinement limited") != std::string::npos);
     }
 
+    SECTION("max depth too small, grid from the analytic function") {
+        MultiResolutionAnalysis<1> mra(world, basis, 4);
+        FunctionTree<1> tree(mra);
+        PrinterCapture capture;
+        build_grid<1>(tree, g);
+        REQUIRE(capture.str().find("Refinement limited") != std::string::npos);
+    }
+
+    SECTION("max depth too small, refining an existing grid") {
+        MultiResolutionAnalysis<1> mra(world, basis, 4);
+        FunctionTree<1> tree(mra);
+        project<1, double>(1.0e-6, tree, g);
+        PrinterCapture capture;
+        refine_grid<1, double>(tree, 1.0e-6);
+        REQUIRE(capture.str().find("Refinement limited") != std::string::npos);
+    }
+
     SECTION("max depth sufficient") {
         MultiResolutionAnalysis<1> mra(world, basis, 12);
         FunctionTree<1> tree(mra);

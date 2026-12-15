@@ -80,7 +80,7 @@ template <int D, typename T> void TreeBuilder<D, T>::build(MWTree<D, T> &tree, T
     }
     tree.resetEndNodeTable();
     delete workVec;
-    if (nRefused > 0) println(10, "  -- Refinement limited: " << nRefused << " nodes would have been split beyond max scale " << tree.getMRA().getMaxScale());
+    if (nRefused > 0) println(10, "  -- Refinement limited: " << nRefused << " nodes would have been split to max scale " << tree.getMRA().getMaxScale());
 
     print::separator(10, ' ');
     print::time(10, "Time calc", calc_t);
@@ -121,7 +121,7 @@ template <int D, typename T> int TreeBuilder<D, T>::split(MWTree<D, T> &tree, Tr
     delete workVec;
     tree.resetEndNodeTable();
     split_t.stop();
-    if (nRefused > 0) println(10, "  -- Refinement limited: " << nRefused << " nodes would have been split beyond max scale " << tree.getMRA().getMaxScale());
+    if (nRefused > 0) println(10, "  -- Refinement limited: " << nRefused << " nodes would have been split to max scale " << tree.getMRA().getMaxScale());
 
     printout(10, "  -- #  0: Split        ");
     printout(10, std::setw(6) << newVec.size() << " nodes\n");

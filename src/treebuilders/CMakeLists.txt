@@ -15,6 +15,7 @@ target_sources(mrcpp
     ${CMAKE_CURRENT_SOURCE_DIR}/grid.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/treeMap.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/multiply.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/partial_products.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/project.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/complex_apply.cpp
   )
@@ -38,6 +39,7 @@ list(APPEND ${_dirname}_h
   ${CMAKE_CURRENT_SOURCE_DIR}/PHCalculator.h
   ${CMAKE_CURRENT_SOURCE_DIR}/PowerCalculator.h
   ${CMAKE_CURRENT_SOURCE_DIR}/ProjectionCalculator.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/partial_products.h
   ${CMAKE_CURRENT_SOURCE_DIR}/SplitAdaptor.h
   ${CMAKE_CURRENT_SOURCE_DIR}/SquareCalculator.h
   ${CMAKE_CURRENT_SOURCE_DIR}/TimeEvolution_CrossCorrelationCalculator.h

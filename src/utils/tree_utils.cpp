@@ -57,7 +57,7 @@ template <int D, typename T> bool tree_utils::split_check(const MWNode<D, T> &no
             scale_fac = std::pow(2.0, -expo);
         }
 
-        double w_thrs = std::max(2.0 * MachinePrec, prec * t_norm * scale_fac);
+        double w_thrs = std::max(2.0 * MachinePrec * t_norm, prec * t_norm * scale_fac);
         double w_norm = std::sqrt(node.getWaveletNorm());
         if (w_norm > w_thrs) split = true;
     }

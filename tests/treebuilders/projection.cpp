@@ -23,6 +23,8 @@
  * <https://mrcpp.readthedocs.io/>
  */
 
+#include <cmath>
+
 #include "catch2/catch_all.hpp"
 
 #include "factory_functions.h"
@@ -32,6 +34,7 @@
 #include "treebuilders/grid.h"
 #include "treebuilders/multiply.h"
 #include "treebuilders/project.h"
+#include "trees/MWNode.h"
 
 using namespace mrcpp;
 
@@ -175,6 +178,48 @@ TEST_CASE("Crop FunctionTree", "[function_tree], [crop]") {
 
     const int nodes_22 = tree_2.getNNodes();
     REQUIRE(nodes_22 < nodes_21);
+}
+
+TEST_CASE("Relative precision is scale invariant", "[projection], [crop]") {
+    const int D = 3;
+    const auto prec = 1.0e-6;
+    BoundingBox<D> world(0, {-1, -1, -1}, {2, 2, 2});
+    MultiResolutionAnalysis<D> mra(world, InterpolatingBasis(5));
+
+    SECTION("projection of f and s*f gives the same grid and scaled coefficients") {
+        // s is a power of two: quadrature, transforms and norm estimates scale exactly
+        const double s = std::ldexp(1.0, -40);
+        GaussFunc<D> f(10.0, 1.0, {0.1, -0.2, 0.3});
+        GaussFunc<D> sf(10.0, s, {0.1, -0.2, 0.3});
+        FunctionTree<D> f_tree(mra);
+        FunctionTree<D> sf_tree(mra);
+        project(prec, f_tree, f);
+        project(prec, sf_tree, sf);
+        REQUIRE(sf_tree.getNNodes() == f_tree.getNNodes());
+        REQUIRE(sf_tree.getNEndNodes() == f_tree.getNEndNodes());
+        int n_diff = 0;
+        for (int i = 0; i < f_tree.getNEndNodes(); i++) {
+            const auto &f_node = f_tree.getEndMWNode(i);
+            const auto &sf_node = sf_tree.getEndMWNode(i);
+            if (not(sf_node.getNodeIndex() == f_node.getNodeIndex())) n_diff++;
+            for (int j = 0; j < f_node.getNCoefs(); j++) {
+                if (sf_node.getCoefs()[j] != s * f_node.getCoefs()[j]) n_diff++;
+            }
+        }
+        REQUIRE(n_diff == 0);
+    }
+
+    SECTION("relative crop computes a missing tree norm") {
+        GaussFunc<D> f(10.0, 1.0, {0.1, -0.2, 0.3});
+        FunctionTree<D> tree_1(mra);
+        FunctionTree<D> tree_2(mra);
+        project(1.0e-9, tree_1, f);
+        project(1.0e-9, tree_2, f);
+        tree_2.clearSquareNorm();
+        tree_1.crop(prec, 1.0, false);
+        tree_2.crop(prec, 1.0, false);
+        REQUIRE(tree_2.getNNodes() == tree_1.getNNodes());
+    }
 }
 
 } // namespace projection

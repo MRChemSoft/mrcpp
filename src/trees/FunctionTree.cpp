@@ -888,6 +888,7 @@ template <int D, typename T> std::ostream &FunctionTree<D, T>::print(std::ostrea
  * to the dimension; in practice, it is set to `s=1`.
  */
 template <int D, typename T> int FunctionTree<D, T>::crop(double prec, double splitFac, bool absPrec) {
+    if (not absPrec and this->getSquareNorm() < 0.0) this->calcSquareNorm();
     for (size_t i = 0; i < this->rootBox.size(); i++) {
         MWNode<D, T> &root = this->getRootMWNode(i);
         root.crop(prec, splitFac, absPrec);

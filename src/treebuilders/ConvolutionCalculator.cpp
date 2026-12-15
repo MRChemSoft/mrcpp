@@ -25,6 +25,7 @@
 
 #include "ConvolutionCalculator.h"
 
+#include <algorithm>
 #include <type_traits>
 #include "operators/ConvolutionOperator.h"
 #include "operators/OperatorState.h"
@@ -48,12 +49,28 @@ using Eigen::MatrixXi;
 
 namespace mrcpp {
 
+namespace {
+ConvolutionAlgorithm global_convolution_algorithm = ConvolutionAlgorithm::FactorizedBand;
+} // namespace
+
+/** @brief Select the algorithm used by subsequent convolution operator applications */
+void set_convolution_algorithm(ConvolutionAlgorithm alg) {
+    global_convolution_algorithm = alg;
+}
+
+ConvolutionAlgorithm get_convolution_algorithm() {
+    return global_convolution_algorithm;
+}
+
 template <int D, typename T>
 ConvolutionCalculator<D, T>::ConvolutionCalculator(double p, ConvolutionOperator<D> &o, FunctionTree<D, T> &f, int depth)
         : maxDepth(depth)
         , prec(p)
         , oper(&o)
-        , fTree(&f) {
+        , fTree(&f)
+        , algorithm(get_convolution_algorithm()) {
+    // FactorizedBand is implemented for real operators only
+    if (this->oper->iscomplex()) this->algorithm = ConvolutionAlgorithm::Original;
     if (this->maxDepth > MaxDepth) MSG_ABORT("Beyond MaxDepth");
     initBandSizes();
     initTimers();
@@ -249,19 +266,23 @@ template <int D, typename T> void ConvolutionCalculator<D, T>::calcNode(MWNode<D
     os.gThreshold = gThrs;
 
     this->calc_t[mrcpp_get_thread_num()]->resume();
-    for (size_t n = 0; n < fBand->size(); n++) {
-        MWNode<D, T> &fNode = *(*fBand)[n];
-        NodeIndex<D> &fIdx = idx_band[n];
-        os.setFNode(fNode);
-        os.setFIndex(fIdx);
-        for (int ft = 0; ft < this->nComp; ft++) {
-            double fNorm = fNode.getComponentNorm(ft);
-            if (fNorm < MachineZero) { continue; }
-            os.setFComponent(ft);
-            for (int gt = 0; gt < this->nComp; gt++) {
-                if (o_depth == 0 or gt != 0 or ft != 0) {
-                    os.setGComponent(gt);
-                    applyOperComp(os);
+    if (this->algorithm == ConvolutionAlgorithm::FactorizedBand) {
+        applyFactorizedBand(gNode, *fBand, idx_band, o_depth, gThrs);
+    } else {
+        for (size_t n = 0; n < fBand->size(); n++) {
+            MWNode<D, T> &fNode = *(*fBand)[n];
+            NodeIndex<D> &fIdx = idx_band[n];
+            os.setFNode(fNode);
+            os.setFIndex(fIdx);
+            for (int ft = 0; ft < this->nComp; ft++) {
+                double fNorm = fNode.getComponentNorm(ft);
+                if (fNorm < MachineZero) { continue; }
+                os.setFComponent(ft);
+                for (int gt = 0; gt < this->nComp; gt++) {
+                    if (o_depth == 0 or gt != 0 or ft != 0) {
+                        os.setGComponent(gt);
+                        applyOperComp(os);
+                    }
                 }
             }
         }
@@ -405,6 +426,159 @@ template <int D, typename T> void ConvolutionCalculator<D, T>::tensorApplyOperCo
         }
     }
     //#endif
+}
+
+/** @brief FactorizedBand: the sum over the f-nodes in the band, factorised direction by direction.
+ *
+ * @details For each term i and g component gt, the (f-node, ft) items that pass the same
+ * screening as Original are collected and sorted by (l_0, ft_0, l_1, ft_1, ...).
+ * The sum over them is then factorised direction by direction (bandContract), and the
+ * result is added directly to component gt of the g-node.
+ */
+template <int D, typename T>
+void ConvolutionCalculator<D, T>::applyFactorizedBand(MWNode<D, T> &gNode, MWNodeVector<D, T> &fBand, std::vector<NodeIndex<D>> &idx_band, int o_depth, double gThrs) {
+    const int kp1 = gNode.getKp1();
+    const int kp1_2 = kp1 * kp1;
+    const int kp1_d = gNode.getKp1_d();
+    const NodeIndex<D> &gIdx = gNode.getNodeIndex();
+    const int oper_depth = gNode.getScale() - this->oper->getOperatorRoot();
+    const bool skipScaling = (o_depth != 0);
+
+    thread_local std::vector<std::vector<T>> stackBuf;
+    thread_local std::vector<double> oStack;
+    stackBuf.resize(D);
+    for (auto &b : stackBuf)
+        if (b.size() < static_cast<size_t>(MaxChunkSize * kp1_d)) b.resize(MaxChunkSize * kp1_d);
+    if (oStack.size() < static_cast<size_t>(D * MaxChunkSize * kp1_2)) oStack.resize(D * MaxChunkSize * kp1_2);
+
+    // f-node data that does not depend on the term
+    struct FInfo {
+        std::array<int, D> l;
+        MWNode<D, T> *fNode;
+        std::array<double, (1 << D)> fNorm;
+    };
+    std::vector<FInfo> fInfo;
+    fInfo.reserve(fBand.size());
+    for (size_t n = 0; n < fBand.size(); n++) {
+        FInfo f;
+        f.fNode = fBand[n];
+        bool nonZero = false;
+        for (int ft = 0; ft < this->nComp; ft++) {
+            f.fNorm[ft] = f.fNode->getComponentNorm(ft);
+            if (f.fNorm[ft] >= MachineZero) nonZero = true;
+        }
+        if (not nonZero) continue;
+        for (int d = 0; d < D; d++) f.l[d] = idx_band[n][d] - gIdx[d];
+        fInfo.push_back(f);
+    }
+
+    std::vector<std::vector<BandItem>> P(this->nComp);
+    T *gCoefs = gNode.getCoefs();
+    double bNorm[D][4];
+    bool outside[D][4];
+    const double *oCoefs[D];
+    for (size_t i = 0; i < this->oper->size(); i++) {
+        for (auto &p : P) p.clear();
+        for (auto &f : fInfo) {
+            bool inBand = true;
+            for (int d = 0; d < D; d++) {
+                auto &oTree = this->oper->getComponent(i, d);
+                const BandWidth &bw = this->oper->getBandWidth(i, d);
+                if (std::abs(f.l[d]) > bw.getMaxWidth(oper_depth)) {
+                    inBand = false;
+                    break;
+                }
+                const OperatorNode<double> &oNode = oTree.getNode(oper_depth, f.l[d]);
+                for (int idx = 0; idx < 4; idx++) {
+                    outside[d][idx] = oTree.isOutsideBand(f.l[d], oper_depth, idx);
+                    bNorm[d][idx] = oNode.getComponentNorm(idx);
+                }
+                oCoefs[d] = oNode.getCoefs();
+            }
+            if (not inBand) continue;
+            for (int ft = 0; ft < this->nComp; ft++) {
+                if (f.fNorm[ft] < MachineZero) continue;
+                for (int gt = 0; gt < this->nComp; gt++) {
+                    if (skipScaling and ft == 0 and gt == 0) continue;
+                    double oNorm = 1.0;
+                    bool out = false;
+                    for (int d = 0; d < D; d++) {
+                        int idx = GET_OP_IDX(ft, gt, d);
+                        if (outside[d][idx]) out = true;
+                        oNorm *= bNorm[d][idx];
+                    }
+                    if (out) continue;
+                    double fThrs = (*this->bandSizes[i])(oper_depth, gt * this->nComp + ft) * f.fNorm[ft];
+                    if (oNorm * fThrs <= gThrs) continue;
+                    this->operStat.incrementFNodeCounters(*f.fNode, ft, gt);
+                    BandItem e;
+                    for (int d = 0; d < D; d++) {
+                        e.key[2 * d] = f.l[d];
+                        e.key[2 * d + 1] = (ft >> d) & 1;
+                        e.oBlock[d] = oCoefs[d] + GET_OP_IDX(ft, gt, d) * kp1_2;
+                    }
+                    e.fCoefs = f.fNode->getCoefs() + ft * kp1_d;
+                    P[gt].push_back(e);
+                }
+            }
+        }
+        for (int gt = 0; gt < this->nComp; gt++) {
+            auto &Pg = P[gt];
+            if (Pg.empty()) continue;
+            std::sort(Pg.begin(), Pg.end(), [](const BandItem &x, const BandItem &y) { return x.key < y.key; });
+            bandContract(0, 0, static_cast<int>(Pg.size()), Pg, gCoefs + gt * kp1_d, true, stackBuf, oStack);
+        }
+    }
+}
+
+/** @brief Contract directions d..D-1 for the items [a, b), which share (l_q, ft_q) for q < d.
+ *
+ * @details The result has layout (d', ..., D-1', 0, ..., d-1), direction d' fastest.
+ * Sub-ranges with equal (l_d, ft_d) are contracted (recursively, or copied from f in the
+ * last direction) into consecutive slots of a stack buffer, up to MaxChunkSize at a time,
+ * and summed by one product out (+)= O_stack^T * stack^T.
+ */
+template <int D, typename T>
+void ConvolutionCalculator<D, T>::bandContract(int d, int a, int b, const std::vector<BandItem> &P, T *out, bool accumulate, std::vector<std::vector<T>> &stackBuf, std::vector<double> &oStack) {
+    using MatrixT = Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>;
+    const int kp1 = this->fTree->getKp1();
+    const int kp1_d = this->fTree->getKp1_d();
+    const int R = kp1_d / kp1;
+
+    T *stack = stackBuf[d].data();
+    // Stacked operator matrix (rows x (k+1)), column major with leading dimension ld; one region per level
+    const int ld = MaxChunkSize * kp1;
+    double *om = oStack.data() + static_cast<size_t>(d) * ld * kp1;
+    bool first = true;
+    int s = a;
+    while (s < b) {
+        int nSub = 0;
+        while (s < b and nSub < MaxChunkSize) {
+            int e = s;
+            while (e < b and P[e].key[2 * d] == P[s].key[2 * d] and P[e].key[2 * d + 1] == P[s].key[2 * d + 1]) e++;
+            T *slot = stack + static_cast<size_t>(kp1_d) * nSub;
+            if (d == D - 1) {
+                std::copy(P[s].fCoefs, P[s].fCoefs + kp1_d, slot); // one pair: all keys are equal
+            } else {
+                bandContract(d + 1, s, e, P, slot, false, stackBuf, oStack);
+            }
+            const double *blk = P[s].oBlock[d];
+            for (int c = 0; c < kp1; c++)
+                for (int r = 0; r < kp1; r++) om[nSub * kp1 + r + c * ld] = blk[r + c * kp1];
+            nSub++;
+            s = e;
+        }
+        const int rows = nSub * kp1;
+        Eigen::Map<const MatrixT> in(stack, R, rows);
+        Eigen::Map<const Eigen::MatrixXd, 0, Eigen::OuterStride<>> op(om, rows, kp1, Eigen::OuterStride<>(ld));
+        Eigen::Map<MatrixT> res(out, kp1, R);
+        if (accumulate or not first) {
+            res.noalias() += op.transpose() * in.transpose();
+        } else {
+            res.noalias() = op.transpose() * in.transpose();
+        }
+        first = false;
+    }
 }
 
 template <int D, typename T> void ConvolutionCalculator<D, T>::touchParentNodes(MWTree<D, T> &tree) const {

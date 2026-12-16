@@ -422,7 +422,7 @@ template <int D, typename T> void FunctionTree<D, T>::loadTree(const std::string
     auto &allocator = this->getNodeAllocator();
     std::streamoff chunkSize = (std::streamoff)allocator.getNodeChunkSize() + allocator.getCoefChunkSize();
     if (f.fail() or nChunks <= 0 or fileSize != (std::streamoff)sizeof(int) + nChunks * chunkSize) {
-        MSG_ABORT("Tree file " << fname.str() << " is truncated or was written with a different order or real/complex type");
+        MSG_ABORT("Tree file " << fname.str() << " has the wrong size: truncated, or written with a different order or real/complex type");
     }
 
     // Read tree data, chunk by chunk

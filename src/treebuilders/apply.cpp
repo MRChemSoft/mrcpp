@@ -433,6 +433,23 @@ template <int D, typename T> void apply(FunctionTree<D, T> &out, DerivativeOpera
 template <int D> void apply(CompFunction<D> &out, DerivativeOperator<D> &oper, CompFunction<D> &inp, int dir, const ComplexDouble (*metric)[4]) {
     // TODO: sums and not only each components independently, when concrete examples with non diagonal metric are tested
 
+    int nUsed[4] = {0, 0, 0, 0};
+    bool hasImag = false, hasReal = false;
+    for (int icomp = 0; icomp < inp.Ncomp(); icomp++) {
+        for (int ocomp = 0; ocomp < 4; ocomp++) {
+            if (std::norm(metric[icomp][ocomp]) <= MachinePrec) continue;
+            nUsed[ocomp]++;
+            if (std::abs(std::imag(metric[icomp][ocomp])) >= MachinePrec)
+                hasImag = true;
+            else
+                hasReal = true;
+        }
+    }
+    if (inp.isreal() and inp.Ncomp() > 1 and hasImag and hasReal) MSG_ABORT("Mixed real and imaginary metric not implemented for real multi-component input");
+    for (int ocomp = 0; ocomp < 4; ocomp++) {
+        if (nUsed[ocomp] > 1) MSG_ABORT("Several input components into one output component not implemented (sums, see TODO)");
+    }
+
     out = inp.paramCopy(true); // note that this will copy the factor of inp (inp.func_ptr->data.c1)
     for (int icomp = 0; icomp < inp.Ncomp(); icomp++) {
         for (int ocomp = 0; ocomp < 4; ocomp++) {
@@ -450,6 +467,8 @@ template <int D> void apply(CompFunction<D> &out, DerivativeOperator<D> &oper, C
                     if (inp.isreal()) {
                         apply(*out.CompD[ocomp], oper, *inp.CompD[icomp], dir);
                         out.CompC[ocomp] = out.CompD[ocomp]->CopyTreeToComplex();
+                        delete out.CompD[ocomp];
+                        out.CompD[ocomp] = nullptr;
                         out.func_ptr->isreal = 0;
                         out.func_ptr->iscomplex = 1;
                     } else {

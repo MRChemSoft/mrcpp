@@ -28,6 +28,8 @@
 #include "core/LegendreBasis.h"
 #include "operators/ABGVOperator.h"
 #include "treebuilders/apply.h"
+#include "treebuilders/multiply.h"
+#include "treebuilders/project.h"
 #include "trees/BoundingBox.h"
 #include "trees/MultiResolutionAnalysis.h"
 #include "utils/CompFunction.h"
@@ -74,6 +76,34 @@ SCENARIO("Complex values in CompFunction operations", "[comp_function]") {
             ComplexDouble dg0_dot = dot(Phi[1], dg0);
             REQUIRE(std::real(dg0_dot) == Catch::Approx(0.0).margin(prec));
             REQUIRE(std::imag(dg0_dot) == Catch::Approx(2.0 * n1).epsilon(prec));
+        }
+    }
+    GIVEN("A two-component real function and an imaginary metric") {
+        ABGVOperator<3> D(mra, 0.5, 0.5);
+        CompFunction<3> f;
+        f.defreal();
+        f.alloc(2);
+        project<3, double>(prec, *f.CompD[0], std::function<double(const Coord<3> &)>(g0));
+        project<3, double>(prec, *f.CompD[1], std::function<double(const Coord<3> &)>(g1));
+        FunctionTree<3> ref[2] = {FunctionTree<3>(mra), FunctionTree<3>(mra)};
+        for (int k = 0; k < 2; k++) apply(ref[k], D, *f.CompD[k], 0);
+        // diagonal: out k = i d/dx f_k; off-diagonal: out k = i d/dx f_(1-k)
+        for (int off = 0; off < 2; off++) {
+            ComplexDouble metric[4][4] = {};
+            for (int k = 0; k < 2; k++) metric[k][off ? 1 - k : k] = {0.0, 1.0};
+            CompFunction<3> out;
+            apply(out, D, f, 0, metric);
+            THEN(std::string("the result is complex with i * d/dx, metric ") + (off ? "off-diagonal" : "diagonal")) {
+                REQUIRE(out.iscomplex());
+                REQUIRE(not out.isreal());
+                for (int k = 0; k < 2; k++) {
+                    REQUIRE(out.CompD[k] == nullptr);
+                    std::unique_ptr<FunctionTree<3, double>> re(out.CompC[k]->Real()), im(out.CompC[k]->Imag());
+                    FunctionTree<3> &r = ref[off ? 1 - k : k];
+                    REQUIRE(re->getSquareNorm() == Catch::Approx(0.0).margin(prec));
+                    REQUIRE(dot(*im, r) == Catch::Approx(r.getSquareNorm()).epsilon(prec));
+                }
+            }
         }
     }
     GIVEN("A real function copied to complex") {

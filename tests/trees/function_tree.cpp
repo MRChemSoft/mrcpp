@@ -139,7 +139,7 @@ SCENARIO("Counting FunctionTree nodes above the root scale", "[function_tree_neg
     project<3, double>(1.0e-1, tree, f);
     tree.getNode(NodeIndex<3>(-2, {-1, -1, -1})); // root box 0: parents at depth -1 and -2
     tree.getNode(NodeIndex<3>(-1, {0, 0, 0}));    // root box 7: parent at depth -1
-    // depth -1 first: before the fix it returned the count of depth -2
+    // depth -1 first: an index error would read past the end at depth -2
     REQUIRE(tree.getNNodesAtDepth(-1) == 2);
     REQUIRE(tree.getNNodesAtDepth(-2) == 1);
     REQUIRE(tree.getNNodesAtDepth(-3) == 0);

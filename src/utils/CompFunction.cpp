@@ -569,6 +569,7 @@ template <int D> void deep_copy(CompFunction<D> *out, const CompFunction<D> &inp
 /** @brief Deep copy
  *
  * Deep copy: meta func_ptr->data is copied along with the content of each component.
+ * If out shares its trees with inp (same function or a shallow copy), nothing is done: out keeps sharing them.
  */
 template <int D> void deep_copy(CompFunction<D> &out, const CompFunction<D> &inp) {
     if (out.func_ptr == inp.func_ptr) return; // same trees: alloc would delete the input

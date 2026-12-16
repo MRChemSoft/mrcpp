@@ -126,6 +126,7 @@ SCENARIO("Complex values in CompFunction operations", "[comp_function]") {
             REQUIRE(a.getNNodes() == nNodes);
             REQUIRE(a.getSquareNorm() == Catch::Approx(n1).epsilon(prec));
             REQUIRE(b.getSquareNorm() == Catch::Approx(n1).epsilon(prec));
+            REQUIRE(b.func_ptr == a.func_ptr);
         }
     }
 }

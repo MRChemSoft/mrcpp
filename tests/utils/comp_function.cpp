@@ -87,13 +87,13 @@ SCENARIO("Complex values in CompFunction operations", "[comp_function]") {
         project<3, double>(prec, *f.CompD[1], std::function<double(const Coord<3> &)>(g1));
         FunctionTree<3> ref[2] = {FunctionTree<3>(mra), FunctionTree<3>(mra)};
         for (int k = 0; k < 2; k++) apply(ref[k], D, *f.CompD[k], 0);
-        // diagonal: out k = i d/dx f_k; off-diagonal: out k = i d/dx f_(1-k)
-        for (int off = 0; off < 2; off++) {
-            ComplexDouble metric[4][4] = {};
-            for (int k = 0; k < 2; k++) metric[k][off ? 1 - k : k] = {0.0, 1.0};
-            CompFunction<3> out;
-            apply(out, D, f, 0, metric);
-            THEN(std::string("the result is complex with i * d/dx, metric ") + (off ? "off-diagonal" : "diagonal")) {
+        THEN("the result is i d/dx, complex only, for a diagonal and an off-diagonal metric") {
+            // diagonal: out k = i d/dx f_k; off-diagonal: out k = i d/dx f_(1-k)
+            for (int off = 0; off < 2; off++) {
+                ComplexDouble metric[4][4] = {};
+                for (int k = 0; k < 2; k++) metric[k][off ? 1 - k : k] = {0.0, 1.0};
+                CompFunction<3> out;
+                apply(out, D, f, 0, metric);
                 REQUIRE(out.iscomplex());
                 REQUIRE(not out.isreal());
                 for (int k = 0; k < 2; k++) {

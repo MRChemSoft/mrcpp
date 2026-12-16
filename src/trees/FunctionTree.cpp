@@ -1278,7 +1278,7 @@ FunctionTree<D, ComplexDouble>* FunctionTree<D, T>::CopyTreeToComplex() {
         outNode->setHasCoefs();
         outNode->calcNorms();
 
-        if (inNode->getNChildren() > 0) {
+        if (inNode->getNChildren() > 0 and not inNode->isEndNode()) { // not into generated nodes
             if (outNode->getNChildren() < inNode->getNChildren()) outNode->createChildren(true);
             for (int i = 0; i < inNode->getNChildren(); i++) {
                 instack.push_back(inNode->children[i]);
@@ -1321,7 +1321,7 @@ FunctionTree<D, double>* FunctionTree<D, T>::CopyTreeToReal() {
         outNode->setHasCoefs();
         outNode->calcNorms();
 
-        if (inNode->getNChildren() > 0) {
+        if (inNode->getNChildren() > 0 and not inNode->isEndNode()) { // not into generated nodes
             outNode->clearIsEndNode();
             if (outNode->getNChildren() < inNode->getNChildren()) outNode->createChildren(true);
             for (int i = 0; i < inNode->getNChildren(); i++) {

@@ -28,6 +28,7 @@
 #include "factory_functions.h"
 
 #include "treebuilders/multiply.h"
+#include "treebuilders/project.h"
 
 using namespace mrcpp;
 
@@ -96,6 +97,36 @@ template <int D> void testGeneratedNodes() {
         }
         (void)&node; // Clean up the fetched node
     }
+    finalize(&mra);
+}
+
+SCENARIO("Copying a FunctionTree that holds GenNodes", "[function_tree_copy_generated], [function_tree], [trees]") {
+    MultiResolutionAnalysis<3> *mra = nullptr;
+    initialize(&mra);
+    GaussFunc<3> *func = nullptr;
+    initialize(&func);
+    FunctionTree<3> tree(*mra);
+    project(1.0e-4, tree, *func);
+    const int nNodes = tree.getNNodes();
+    const int nEndNodes = tree.getNEndNodes();
+    const double sqNorm = tree.getSquareNorm();
+    tree.getNode(Coord<3>{-0.2, 0.5, 1.0}, tree.getDepth() + 2); // creates GenNodes below an end node
+    REQUIRE(tree.getNGenNodes() > 0);
+
+    THEN("the complex copy has the nodes of the tree, without the GenNodes") {
+        std::unique_ptr<FunctionTree<3, ComplexDouble>> copy(tree.CopyTreeToComplex());
+        REQUIRE(copy->getNNodes() == nNodes);
+        REQUIRE(copy->getNEndNodes() == nEndNodes);
+        REQUIRE(copy->getSquareNorm() == Catch::Approx(sqNorm));
+        REQUIRE(tree.getNGenNodes() > 0);
+    }
+    THEN("the real copy has the nodes of the tree, without the GenNodes") {
+        std::unique_ptr<FunctionTree<3>> copy(tree.CopyTreeToReal());
+        REQUIRE(copy->getNNodes() == nNodes);
+        REQUIRE(copy->getNEndNodes() == nEndNodes);
+        REQUIRE(tree.getNGenNodes() > 0);
+    }
+    finalize(&func);
     finalize(&mra);
 }
 

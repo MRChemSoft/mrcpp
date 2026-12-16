@@ -269,25 +269,6 @@ template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, Co
     print::separator(10, ' ');
 }
 
-template <int D, typename T>
-void apply(double prec, CompFunction<D> &out, ConvolutionOperator<D> &oper, CompFunction<D> &inp, FunctionTreeVector<D, T> *precTrees, const ComplexDouble (*metric)[4], int maxIter, bool absPrec) {
-
-    out = inp.paramCopy(true);
-    for (int icomp = 0; icomp < inp.Ncomp(); icomp++) {
-        for (int ocomp = 0; ocomp < 4; ocomp++) {
-            if (std::norm(metric[icomp][ocomp]) > MachinePrec) {
-                if (inp.isreal()) {
-                    apply(prec, *out.CompD[ocomp], oper, *inp.CompD[icomp], precTrees[icomp], maxIter, absPrec);
-                    if (abs(metric[icomp][ocomp] - 1.0) > MachinePrec) { out.CompD[ocomp]->rescale(metric[icomp][ocomp]); }
-                } else {
-                    apply(prec, *out.CompC[ocomp], oper, *inp.CompC[icomp], precTrees[icomp], maxIter, absPrec);
-                    if (abs(metric[icomp][ocomp] - 1.0) > MachinePrec) { out.CompC[ocomp]->rescale(metric[icomp][ocomp]); }
-                }
-            }
-        }
-    }
-}
-
 /** @brief Application of MW integral convolution operator on a periodic cell,
            excluding contributions inside the unit cell.
  *

@@ -78,6 +78,35 @@ SCENARIO("Complex values in CompFunction operations", "[comp_function]") {
             REQUIRE(std::imag(dg0_dot) == Catch::Approx(2.0 * n1).epsilon(prec));
         }
     }
+    GIVEN("The gradient of a real function") {
+        ABGVOperator<3> D(mra, 0.5, 0.5);
+        auto dx_dot_g1 = [&D, &Phi](CompFunction<3> &f, const ComplexDouble(*metric)[4]) {
+            std::vector<CompFunction<3> *> grad = gradient(D, f, metric);
+            ComplexDouble result = dot(Phi[1], *grad[0]);
+            for (auto *g : grad) delete g;
+            return result;
+        };
+        THEN("with the identity metric it is grad g0: <g1|d/dx g0> = -2 n1") {
+            ComplexDouble d = dx_dot_g1(Phi[0], defaultMetric);
+            REQUIRE(std::real(d) == Catch::Approx(-2.0 * n1).epsilon(prec));
+            REQUIRE(std::imag(d) == Catch::Approx(0.0).margin(prec));
+        }
+        THEN("with an imaginary metric it is i grad g0: <g1|i d/dx g0> = -2i n1") {
+            ComplexDouble metric[4][4] = {};
+            for (int i = 0; i < 4; i++) metric[i][i] = {0.0, 1.0};
+            ComplexDouble d = dx_dot_g1(Phi[0], metric);
+            REQUIRE(std::real(d) == Catch::Approx(0.0).margin(prec));
+            REQUIRE(std::imag(d) == Catch::Approx(-2.0 * n1).epsilon(prec));
+        }
+        THEN("of an input with factor c1 = i it keeps the factor: <g1|d/dx (i g0)> = -2i n1") {
+            CompFunction<3> ig0;
+            deep_copy(ig0, Phi[0]); // not a shallow copy: c1 would change Phi[0] too
+            ig0.func_ptr->data.c1[0] = {0.0, 1.0};
+            ComplexDouble d = dx_dot_g1(ig0, defaultMetric);
+            REQUIRE(std::real(d) == Catch::Approx(0.0).margin(prec));
+            REQUIRE(std::imag(d) == Catch::Approx(-2.0 * n1).epsilon(prec));
+        }
+    }
     GIVEN("A two-component real function and an imaginary metric") {
         ABGVOperator<3> D(mra, 0.5, 0.5);
         CompFunction<3> f;

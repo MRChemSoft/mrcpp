@@ -420,6 +420,7 @@ template <int D> void apply(CompFunction<D> &out, DerivativeOperator<D> &oper, C
     for (int icomp = 0; icomp < inp.Ncomp(); icomp++) {
         for (int ocomp = 0; ocomp < 4; ocomp++) {
             if (std::norm(metric[icomp][ocomp]) <= MachinePrec) continue;
+            if (ocomp >= inp.Ncomp()) MSG_ABORT("Metric into an output component the input does not have");
             if (++nUsed[ocomp] > 1) MSG_ABORT("Several input components into one output component not implemented (sums, see TODO)");
             if (std::abs(std::imag(metric[icomp][ocomp])) >= MachinePrec)
                 hasImag = true;
@@ -484,29 +485,9 @@ template <int D, typename T> FunctionTreeVector<D, T> gradient(DerivativeOperato
 
 std::vector<CompFunction<3> *> gradient(DerivativeOperator<3> &oper, CompFunction<3> &inp, const ComplexDouble (*metric)[4]) {
     std::vector<CompFunction<3> *> out;
-
     for (int d = 0; d < 3; d++) {
-        CompFunction<3> *grad_d = new CompFunction<3>();
-        for (int icomp = 0; icomp < inp.Ncomp(); icomp++) {
-            for (int ocomp = 0; ocomp < 4; ocomp++) {
-                if (std::norm(metric[icomp][ocomp]) > MachinePrec) {
-                    grad_d->func_ptr->Ncomp = ocomp + 1;
-                    if (inp.isreal()) {
-                        grad_d->func_ptr->isreal = 1;
-                        grad_d->func_ptr->iscomplex = 0;
-                        grad_d->CompD[ocomp] = new FunctionTree<3, double>(inp.CompD[0]->getMRA());
-                        apply(*(grad_d->CompD[ocomp]), oper, *inp.CompD[icomp], d);
-                        if (abs(metric[icomp][ocomp] - 1.0) > MachinePrec) { grad_d->CompD[ocomp]->rescale((metric[icomp][ocomp]).real()); }
-                    } else {
-                        grad_d->func_ptr->isreal = 0;
-                        grad_d->func_ptr->iscomplex = 1;
-                        grad_d->CompC[ocomp] = new FunctionTree<3, ComplexDouble>(inp.CompC[0]->getMRA());
-                        apply(*(grad_d->CompC[ocomp]), oper, *inp.CompC[icomp], d);
-                        if (abs(metric[icomp][ocomp] - 1.0) > MachinePrec) { grad_d->CompC[ocomp]->rescale(metric[icomp][ocomp]); }
-                    }
-                }
-            }
-        }
+        auto *grad_d = new CompFunction<3>();
+        apply(*grad_d, oper, inp, d, metric);
         out.push_back(grad_d);
     }
     return out;

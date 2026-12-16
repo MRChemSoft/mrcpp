@@ -384,7 +384,7 @@ template <int D, typename T> void FunctionTree<D, T>::saveTree(const std::string
     fname << file << ".tree";
     std::fstream f;
     f.open(fname.str(), std::ios::out | std::ios::binary);
-    if (not f.is_open()) MSG_ERROR("Unable to open file");
+    if (not f.is_open()) MSG_ABORT("Unable to open file " << fname.str());
 
     // Write size of tree
     int nChunks = allocator.getNChunksUsed();
@@ -395,12 +395,14 @@ template <int D, typename T> void FunctionTree<D, T>::saveTree(const std::string
        f.write((char *)allocator.getCoefChunk(iChunk), allocator.getCoefChunkSize());
     }
     f.close();
+    if (f.fail()) MSG_ABORT("Error writing file " << fname.str());
     print::time(10, "Time write", t1);
 }
 
 /** @brief Read a previously stored tree structure from disk
  * @param[in] file: File name, will get ".tree" extension
- * @note This tree must have the exact same MRA the one that was saved
+ * @note The file must come from a tree with the same MRA. A different order or real/complex type,
+ * or a truncated file, aborts; a different basis type, world box or depth is not detected.
  */
 template <int D, typename T> void FunctionTree<D, T>::loadTree(const std::string &file) {
     Timer t1;
@@ -409,21 +411,28 @@ template <int D, typename T> void FunctionTree<D, T>::loadTree(const std::string
     fname << file << ".tree";
 
     std::fstream f;
-    f.open(fname.str(), std::ios::in | std::ios::binary);
-    if (not f.is_open()) MSG_ERROR("Unable to open file");
+    f.open(fname.str(), std::ios::in | std::ios::binary | std::ios::ate);
+    if (not f.is_open()) MSG_ABORT("Unable to open file " << fname.str());
+    std::streamoff fileSize = f.tellg();
+    f.seekg(0);
 
     // Read size of tree
-    int nChunks;
+    int nChunks = 0;
     f.read((char *)&nChunks, sizeof(int));
+    auto &allocator = this->getNodeAllocator();
+    std::streamoff chunkSize = (std::streamoff)allocator.getNodeChunkSize() + allocator.getCoefChunkSize();
+    if (f.fail() or nChunks <= 0 or fileSize != (std::streamoff)sizeof(int) + nChunks * chunkSize) {
+        MSG_ABORT("Tree file " << fname.str() << " is truncated or was written with a different order or real/complex type");
+    }
 
     // Read tree data, chunk by chunk
     this->deleteRootNodes();
-    auto &allocator = this->getNodeAllocator();
     allocator.init(nChunks);
     for (int iChunk = 0; iChunk < nChunks; iChunk++) {
         f.read((char *)allocator.getNodeChunk(iChunk), allocator.getNodeChunkSize());
         f.read((char *)allocator.getCoefChunk(iChunk), allocator.getCoefChunkSize());
     }
+    if (f.fail()) MSG_ABORT("Error reading file " << fname.str());
     f.close();
     print::time(10, "Time read tree", t1);
 

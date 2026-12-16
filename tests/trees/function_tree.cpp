@@ -130,4 +130,22 @@ SCENARIO("Copying a FunctionTree that holds GenNodes", "[function_tree_copy_gene
     finalize(&mra);
 }
 
+SCENARIO("Counting FunctionTree nodes above the root scale", "[function_tree_negative_depth], [function_tree], [trees]") {
+    // periodic world with 2 root boxes per direction at scale 0: nodes above the roots can be generated
+    BoundingBox<3> world(0, {-1, -1, -1}, {2, 2, 2}, {pi, pi, pi}, true);
+    MultiResolutionAnalysis<3> mra(world, InterpolatingBasis(5));
+    auto f = [](const Coord<3> &r) { return std::cos(r[0]) * std::cos(r[1]) * std::cos(r[2]); };
+    FunctionTree<3> tree(mra);
+    project<3, double>(1.0e-1, tree, f);
+    tree.getNode(NodeIndex<3>(-2, {-1, -1, -1})); // root box 0: parents at depth -1 and -2
+    tree.getNode(NodeIndex<3>(-1, {0, 0, 0}));    // root box 7: parent at depth -1
+    // depth -1 first: before the fix it returned the count of depth -2
+    REQUIRE(tree.getNNodesAtDepth(-1) == 2);
+    REQUIRE(tree.getNNodesAtDepth(-2) == 1);
+    REQUIRE(tree.getNNodesAtDepth(-3) == 0);
+    tree.deleteGeneratedParents();
+    REQUIRE(tree.getNNegScales() == 0);
+    REQUIRE(tree.getNNodesAtDepth(-1) == 0);
+}
+
 } // namespace function_tree

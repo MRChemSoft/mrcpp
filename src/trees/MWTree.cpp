@@ -284,7 +284,7 @@ template <int D, typename T> void MWTree<D, T>::decrementNodeCount(int scale) {
 template <int D, typename T> int MWTree<D, T>::getNNodesAtDepth(int depth) const {
     int N = 0;
     if (depth < 0) {
-        if (this->nodesAtNegativeDepth.size() >= static_cast<size_t>(-depth)) N = this->nodesAtNegativeDepth[-depth];
+        if (this->nodesAtNegativeDepth.size() >= static_cast<size_t>(-depth)) N = this->nodesAtNegativeDepth[-depth - 1];
     } else {
         if (this->nodesAtDepth.size() > static_cast<size_t>(depth)) N = this->nodesAtDepth[depth];
     }

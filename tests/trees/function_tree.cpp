@@ -195,6 +195,13 @@ SCENARIO("Evaluating a FunctionTree at root-box boundaries", "[function_tree_box
             check(world, {0.1, 1.2, 0.1}, 6, one_plus_y);
         }
     }
+    GIVEN("a world with scaling factor 0.1, corner -1 and 6 root boxes per direction") {
+        // the world upper bound -0.1 + 6 * 0.1 rounds to 0.5000000000000001, so y = 0.5 passes outOfBounds but is the upper bound 5 in MRA units
+        BoundingBox<3> world(0, {-1, -1, -1}, {6, 6, 6}, {0.1, 0.1, 0.1});
+        THEN("a point on the upper bound gives 0") {
+            check(world, {0.2, 0.5, 0.1}, -1, one_plus_y);
+        }
+    }
 }
 
 } // namespace function_tree

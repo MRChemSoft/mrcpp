@@ -690,7 +690,10 @@ template <int D, typename T> void FunctionTree<D, T>::normalize() {
  * @param[in] inp: Input function to add
  *
  * @details The input function will be added in-place on the current grid of
- * the function, i.e. no further grid refinement.
+ * the function, i.e. no further grid refinement. Each end node of the output grid
+ * receives the input's scaling and wavelet coefficients at that node (generated
+ * where the input is coarser). Input detail more than one level below the output
+ * end nodes is lost: use add_inplace to add on the union grid.
  *
  */
 template <int D, typename T> void FunctionTree<D, T>::add(T c, FunctionTree<D, T> &inp) {
@@ -713,13 +716,13 @@ template <int D, typename T> void FunctionTree<D, T>::add(T c, FunctionTree<D, T
     this->calcSquareNorm();
     inp.deleteGenerated();
 }
-/** @brief In-place addition with MW function representations, fixed grid
+/** @brief In-place addition with MW function representations, on the union grid
  *
  * @param[in] c: Numerical coefficient of input function
  * @param[in] inp: Input function to add
  *
- * @details The input function will be added to the union of the current grid of
- * and input the function grid.
+ * @details The output grid is first refined to the union of both grids
+ * (refine_grid), then the input function is added.
  *
  */
 template <int D, typename T> void FunctionTree<D, T>::add_inplace(T c, FunctionTree<D, T> &inp) {

@@ -383,7 +383,7 @@ template <int D, typename T> const MWNode<D, T> &MWTree<D, T>::getNodeOrEndNode(
 /** @brief Finds and returns the node at a given depth that contains a given coordinate.
  *
  * @param[in] depth: requested node depth from root scale.
- * @param[in] r: coordinates of an arbitrary point in space
+ * @param[in] r: coordinates of an arbitrary point in space, in MRA units (world coordinates divided by the scaling factor)
  *
  * @details This routine ALWAYS returns the node you ask for, and will
  * generate nodes that do not exist. Recursion starts at the
@@ -401,7 +401,7 @@ template <int D, typename T> MWNode<D, T> &MWTree<D, T>::getNode(Coord<D> r, int
 /** @brief Finds and returns the node at a given depth that contains a given coordinate.
  *
  * @param[in] depth: requested node depth from root scale.
- * @param[in] r: coordinates of an arbitrary point in space
+ * @param[in] r: coordinates of an arbitrary point in space, in MRA units (world coordinates divided by the scaling factor)
  *
  * @details This routine returns the Node you ask for, or the EndNode on
  * the path to the requested node, and will never create or return GenNodes.
@@ -418,7 +418,7 @@ template <int D, typename T> MWNode<D, T> &MWTree<D, T>::getNodeOrEndNode(Coord<
 /** @brief Finds and returns the node at a given depth that contains a given coordinate. Const version
  *
  * @param[in] depth: requested node depth from root scale.
- * @param[in] r: coordinates of an arbitrary point in space
+ * @param[in] r: coordinates of an arbitrary point in space, in MRA units (world coordinates divided by the scaling factor)
  *
  * @details This routine returns the Node you ask for, or the EndNode on
  * the path to the requested node, and will never create or return GenNodes.

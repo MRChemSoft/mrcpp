@@ -541,7 +541,7 @@ template <int D, typename T> T FunctionTree<D, T>::evalf(const Coord<D> &r) cons
     if (this->getRootBox().isPeriodic()) { periodic::coord_manipulation<D>(arg, this->getRootBox().getPeriodic()); }
 
     // Function is zero outside the domain for non-periodic functions
-    if (this->outOfBounds(arg) and not this->getRootBox().isPeriodic()) return 0.0;
+    if (this->outOfBounds(r) and not this->getRootBox().isPeriodic()) return 0.0;
 
     const MWNode<D, T> &mw_node = this->getNodeOrEndNode(arg);
     auto &f_node = static_cast<const FunctionNode<D, T> &>(mw_node);
@@ -575,7 +575,7 @@ template <int D, typename T> T FunctionTree<D, T>::evalf_precise(const Coord<D> 
     if (this->getRootBox().isPeriodic()) { periodic::coord_manipulation<D>(arg, this->getRootBox().getPeriodic()); }
 
     // Function is zero outside the domain for non-periodic functions
-    if (this->outOfBounds(arg) and not this->getRootBox().isPeriodic()) return 0.0;
+    if (this->outOfBounds(r) and not this->getRootBox().isPeriodic()) return 0.0;
 
     MWNode<D, T> &mw_node = this->getNodeOrEndNode(arg);
     auto &f_node = static_cast<FunctionNode<D, T> &>(mw_node);

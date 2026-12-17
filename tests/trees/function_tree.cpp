@@ -148,4 +148,53 @@ SCENARIO("Counting FunctionTree nodes above the root scale", "[function_tree_neg
     REQUIRE(tree.getNNodesAtDepth(-1) == 0);
 }
 
+SCENARIO("Evaluating a FunctionTree at root-box boundaries", "[function_tree_box_boundary], [function_tree], [trees]") {
+    // The box index (in MRA units) is checked first: a wrong box would make evalf return 0 or crash
+    auto check = [](const BoundingBox<3> &world, const Coord<3> &r, int box, double (*f)(const Coord<3> &)) {
+        MultiResolutionAnalysis<3> mra(world, InterpolatingBasis(3));
+        FunctionTree<3> tree(mra);
+        project<3, double>(1.0e-1, tree, f);
+        const auto &sf = world.getScalingFactors();
+        Coord<3> r_mra;
+        for (int d = 0; d < 3; d++) r_mra[d] = r[d] / sf[d];
+        REQUIRE(tree.getRootBox().getBoxIndex(r_mra) == box);
+        REQUIRE(tree.evalf(r) == Catch::Approx(box < 0 ? 0.0 : f(r)).margin(1.0e-3));
+    };
+    auto linear = [](const Coord<3> &r) { return 2.0 + 0.1 * r[0] + 0.2 * r[1] + 0.3 * r[2]; };
+    auto one_plus_y = [](const Coord<3> &r) { return 1.0 + r[1]; };
+    const double below_zero = std::nextafter(0.0, -1.0);
+    const double below_eight = std::nextafter(8.0, 0.0);
+
+    GIVEN("a world [-8, 8]^3 with 2 root boxes per direction") {
+        BoundingBox<3> world(-3, {-1, -1, -1}, {2, 2, 2});
+        THEN("a point just below the inner boundary is in the lower box") {
+            check(world, {0.2, below_zero, 0.1}, 5, linear);
+        }
+        THEN("a point just below the upper edge in x is in the last box") {
+            check(world, {below_eight, -2.0, -2.0}, 1, linear);
+        }
+        THEN("a point just below the upper edge in z is in the last box") {
+            check(world, {-2.0, -2.0, below_eight}, 4, linear);
+        }
+    }
+    GIVEN("a world [0, 4.5]^3 with scaling factor 1.5 and 3 root boxes per direction") {
+        BoundingBox<3> world(0, {0, 0, 0}, {3, 3, 3}, {1.5, 1.5, 1.5});
+        THEN("a point in the last box is found") {
+            check(world, {0.2, 3.03, 0.1}, 6, one_plus_y);
+        }
+        THEN("a point just below the upper edge is found") {
+            check(world, {0.2, std::nextafter(4.5, 0.0), 0.1}, 6, one_plus_y);
+        }
+        THEN("a point outside the world gives 0") {
+            check(world, {0.2, 5.25, 0.1}, -1, one_plus_y);
+        }
+    }
+    GIVEN("a world [0, 1.5]^3 with scaling factor 0.5 and 3 root boxes per direction") {
+        BoundingBox<3> world(0, {0, 0, 0}, {3, 3, 3}, {0.5, 0.5, 0.5});
+        THEN("a point in the last box is found") {
+            check(world, {0.1, 1.2, 0.1}, 6, one_plus_y);
+        }
+    }
+}
+
 } // namespace function_tree

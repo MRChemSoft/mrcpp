@@ -384,7 +384,7 @@ template <int D, typename T> void FunctionTree<D, T>::saveTree(const std::string
     fname << file << ".tree";
     std::fstream f;
     f.open(fname.str(), std::ios::out | std::ios::binary);
-    if (not f.is_open()) MSG_ERROR("Unable to open file");
+    if (not f.is_open()) MSG_ABORT("Unable to open file " << fname.str());
 
     // Write size of tree
     int nChunks = allocator.getNChunksUsed();
@@ -395,12 +395,14 @@ template <int D, typename T> void FunctionTree<D, T>::saveTree(const std::string
        f.write((char *)allocator.getCoefChunk(iChunk), allocator.getCoefChunkSize());
     }
     f.close();
+    if (f.fail()) MSG_ABORT("Error writing file " << fname.str());
     print::time(10, "Time write", t1);
 }
 
 /** @brief Read a previously stored tree structure from disk
  * @param[in] file: File name, will get ".tree" extension
- * @note This tree must have the exact same MRA the one that was saved
+ * @note The file must come from a tree with the same MRA. A different order or real/complex type,
+ * or a truncated file, aborts; a different basis type, world box or depth is not detected.
  */
 template <int D, typename T> void FunctionTree<D, T>::loadTree(const std::string &file) {
     Timer t1;
@@ -409,21 +411,28 @@ template <int D, typename T> void FunctionTree<D, T>::loadTree(const std::string
     fname << file << ".tree";
 
     std::fstream f;
-    f.open(fname.str(), std::ios::in | std::ios::binary);
-    if (not f.is_open()) MSG_ERROR("Unable to open file");
+    f.open(fname.str(), std::ios::in | std::ios::binary | std::ios::ate);
+    if (not f.is_open()) MSG_ABORT("Unable to open file " << fname.str());
+    std::streamoff fileSize = f.tellg();
+    f.seekg(0);
 
     // Read size of tree
-    int nChunks;
+    int nChunks = 0;
     f.read((char *)&nChunks, sizeof(int));
+    auto &allocator = this->getNodeAllocator();
+    std::streamoff chunkSize = (std::streamoff)allocator.getNodeChunkSize() + allocator.getCoefChunkSize();
+    if (f.fail() or nChunks <= 0 or fileSize != (std::streamoff)sizeof(int) + nChunks * chunkSize) {
+        MSG_ABORT("Tree file " << fname.str() << " has the wrong size: truncated, or written with a different order or real/complex type");
+    }
 
     // Read tree data, chunk by chunk
     this->deleteRootNodes();
-    auto &allocator = this->getNodeAllocator();
     allocator.init(nChunks);
     for (int iChunk = 0; iChunk < nChunks; iChunk++) {
         f.read((char *)allocator.getNodeChunk(iChunk), allocator.getNodeChunkSize());
         f.read((char *)allocator.getCoefChunk(iChunk), allocator.getCoefChunkSize());
     }
+    if (f.fail()) MSG_ABORT("Error reading file " << fname.str());
     f.close();
     print::time(10, "Time read tree", t1);
 
@@ -532,7 +541,7 @@ template <int D, typename T> T FunctionTree<D, T>::evalf(const Coord<D> &r) cons
     if (this->getRootBox().isPeriodic()) { periodic::coord_manipulation<D>(arg, this->getRootBox().getPeriodic()); }
 
     // Function is zero outside the domain for non-periodic functions
-    if (this->outOfBounds(arg) and not this->getRootBox().isPeriodic()) return 0.0;
+    if (not this->getRootBox().isPeriodic() and this->getRootIndex(arg) < 0) return 0.0;
 
     const MWNode<D, T> &mw_node = this->getNodeOrEndNode(arg);
     auto &f_node = static_cast<const FunctionNode<D, T> &>(mw_node);
@@ -566,7 +575,7 @@ template <int D, typename T> T FunctionTree<D, T>::evalf_precise(const Coord<D> 
     if (this->getRootBox().isPeriodic()) { periodic::coord_manipulation<D>(arg, this->getRootBox().getPeriodic()); }
 
     // Function is zero outside the domain for non-periodic functions
-    if (this->outOfBounds(arg) and not this->getRootBox().isPeriodic()) return 0.0;
+    if (not this->getRootBox().isPeriodic() and this->getRootIndex(arg) < 0) return 0.0;
 
     MWNode<D, T> &mw_node = this->getNodeOrEndNode(arg);
     auto &f_node = static_cast<FunctionNode<D, T> &>(mw_node);
@@ -681,7 +690,11 @@ template <int D, typename T> void FunctionTree<D, T>::normalize() {
  * @param[in] inp: Input function to add
  *
  * @details The input function will be added in-place on the current grid of
- * the function, i.e. no further grid refinement.
+ * the function, i.e. no further grid refinement. Each end node of the output grid
+ * receives the input's scaling and wavelet coefficients at that node (generated
+ * where the input is coarser). The input is thus kept to one scale below the
+ * output end nodes (their children); finer input detail is lost: use add_inplace
+ * to add on the union grid.
  *
  */
 template <int D, typename T> void FunctionTree<D, T>::add(T c, FunctionTree<D, T> &inp) {
@@ -704,13 +717,13 @@ template <int D, typename T> void FunctionTree<D, T>::add(T c, FunctionTree<D, T
     this->calcSquareNorm();
     inp.deleteGenerated();
 }
-/** @brief In-place addition with MW function representations, fixed grid
+/** @brief In-place addition with MW function representations, on the union grid
  *
  * @param[in] c: Numerical coefficient of input function
  * @param[in] inp: Input function to add
  *
- * @details The input function will be added to the union of the current grid of
- * and input the function grid.
+ * @details The output grid is first refined to the union of both grids
+ * (refine_grid), then the input function is added.
  *
  */
 template <int D, typename T> void FunctionTree<D, T>::add_inplace(T c, FunctionTree<D, T> &inp) {
@@ -888,6 +901,7 @@ template <int D, typename T> std::ostream &FunctionTree<D, T>::print(std::ostrea
  * to the dimension; in practice, it is set to `s=1`.
  */
 template <int D, typename T> int FunctionTree<D, T>::crop(double prec, double splitFac, bool absPrec) {
+    if (not absPrec and this->getSquareNorm() < 0.0) this->calcSquareNorm();
     for (size_t i = 0; i < this->rootBox.size(); i++) {
         MWNode<D, T> &root = this->getRootMWNode(i);
         root.crop(prec, splitFac, absPrec);
@@ -1268,7 +1282,7 @@ FunctionTree<D, ComplexDouble>* FunctionTree<D, T>::CopyTreeToComplex() {
         outNode->setHasCoefs();
         outNode->calcNorms();
 
-        if (inNode->getNChildren() > 0) {
+        if (inNode->getNChildren() > 0 and not inNode->isEndNode()) { // not into generated nodes
             if (outNode->getNChildren() < inNode->getNChildren()) outNode->createChildren(true);
             for (int i = 0; i < inNode->getNChildren(); i++) {
                 instack.push_back(inNode->children[i]);
@@ -1311,7 +1325,7 @@ FunctionTree<D, double>* FunctionTree<D, T>::CopyTreeToReal() {
         outNode->setHasCoefs();
         outNode->calcNorms();
 
-        if (inNode->getNChildren() > 0) {
+        if (inNode->getNChildren() > 0 and not inNode->isEndNode()) { // not into generated nodes
             outNode->clearIsEndNode();
             if (outNode->getNChildren() < inNode->getNChildren()) outNode->createChildren(true);
             for (int i = 0; i < inNode->getNChildren(); i++) {

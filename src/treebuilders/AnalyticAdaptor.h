@@ -48,6 +48,7 @@ private:
         if (this->func->isZeroOnInterval(lb.data(), ub.data())) return false;
         return true;
     }
+    bool reportCeiling() const override { return true; }
 };
 
 } // namespace mrcpp

@@ -46,6 +46,7 @@ protected:
 
         return chkTransl and chkCompNorm;
     }
+    bool reportCeiling() const override { return false; } // operator kernels reach the ceiling by design
 };
 
 } // namespace mrcpp

@@ -274,4 +274,43 @@ TEST_CASE("Apply negative scale Helmholtz' operator", "[apply_periodic_helmholtz
     REQUIRE(sol_tree.evalf({pi, 0.0, 0.0}) == Catch::Approx(-1.0).epsilon(apply_prec));
 }
 
+TEST_CASE("Apply negative scale Helmholtz' operator with precision trees", "[apply_periodic_helmholtz_prec_trees], [helmholtz_operator], [mw_operator], [negative_scale]") {
+    double proj_prec = 3.0e-3;
+    double apply_prec = 3.0e-2;
+    double build_prec = 3.0e-3;
+
+    auto scaling_factor = std::array<double, 3>{pi, pi, pi};
+    auto corner = std::array<int, 3>{-1, -1, -1};
+    auto boxes = std::array<int, 3>{2, 2, 2};
+    auto world = mrcpp::BoundingBox<3>(0, corner, boxes, scaling_factor, true);
+    InterpolatingBasis basis(5);
+    MultiResolutionAnalysis<3> MRA(world, basis, 25);
+
+    auto mu = 4.3;
+    HelmholtzOperator H(MRA, mu, build_prec, -4, 1);
+
+    auto source = [mu](const mrcpp::Coord<3> &r) { return (3.0 + mu * mu) * cos(r[0]) * cos(r[1]) * cos(r[2]) / (4.0 * pi); };
+    FunctionTree<3> source_tree(MRA);
+    FunctionTree<3> pTree(MRA); // the apply asks it for nodes above the root scale
+    project<3, double>(proj_prec, source_tree, source);
+    project<3, double>(1.0e-1, pTree, source);
+    int nNodes = pTree.getNNodes();
+
+    FunctionTreeVector<3> precTrees;
+    precTrees.push_back(std::make_tuple(1.0, &pTree));
+    FunctionTree<3> sol_tree(MRA);
+    // A non-empty output (against the @note of apply) on purpose: only then is the
+    // precision tree asked for nodes above the root scale
+    project<3, double>(proj_prec, sol_tree, source);
+    apply(apply_prec, sol_tree, H, source_tree, precTrees, -1, true);
+
+    // The precision trees are left as they were
+    REQUIRE(pTree.getNNegScales() == 0);
+    REQUIRE(pTree.getNNodes() == nNodes);
+    REQUIRE(pTree.getNGenNodes() == 0);
+
+    REQUIRE(sol_tree.evalf({0.0, 0.0, 0.0}) == Catch::Approx(1.0).epsilon(apply_prec));
+    REQUIRE(sol_tree.evalf({pi, 0.0, 0.0}) == Catch::Approx(-1.0).epsilon(apply_prec));
+}
+
 } // namespace helmholtz_operator

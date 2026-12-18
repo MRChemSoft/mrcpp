@@ -23,6 +23,9 @@
  * <https://mrcpp.readthedocs.io/>
  */
 
+#include <cmath>
+#include <sstream>
+
 #include "catch2/catch_all.hpp"
 
 #include "factory_functions.h"
@@ -32,6 +35,8 @@
 #include "treebuilders/grid.h"
 #include "treebuilders/multiply.h"
 #include "treebuilders/project.h"
+#include "trees/MWNode.h"
+#include "utils/Printer.h"
 
 using namespace mrcpp;
 
@@ -175,6 +180,108 @@ TEST_CASE("Crop FunctionTree", "[function_tree], [crop]") {
 
     const int nodes_22 = tree_2.getNNodes();
     REQUIRE(nodes_22 < nodes_21);
+}
+
+TEST_CASE("Relative precision", "[projection], [crop]") {
+    const int D = 3;
+    const auto prec = 1.0e-6;
+    BoundingBox<D> world(0, {-1, -1, -1}, {2, 2, 2});
+    MultiResolutionAnalysis<D> mra(world, InterpolatingBasis(5));
+
+    SECTION("projection of f and s*f gives the same grid and scaled coefficients") {
+        // s is a power of two and nothing underflows: both runs do the same +, * and sqrt in the
+        // same order, and no decision depends on the coefficient, so all values scale exactly
+        const double s = std::ldexp(1.0, -40);
+        GaussFunc<D> f(10.0, 1.0, {0.1, -0.2, 0.3});
+        GaussFunc<D> sf(10.0, s, {0.1, -0.2, 0.3});
+        FunctionTree<D> f_tree(mra);
+        FunctionTree<D> sf_tree(mra);
+        project(prec, f_tree, f);
+        project(prec, sf_tree, sf);
+        REQUIRE(sf_tree.getNNodes() == f_tree.getNNodes());
+        REQUIRE(sf_tree.getNEndNodes() == f_tree.getNEndNodes());
+        int n_diff = 0;
+        for (int i = 0; i < f_tree.getNEndNodes(); i++) {
+            const auto &f_node = f_tree.getEndMWNode(i);
+            const auto &sf_node = sf_tree.getEndMWNode(i);
+            if (sf_node.getNodeIndex() != f_node.getNodeIndex()) n_diff++;
+            for (int j = 0; j < f_node.getNCoefs(); j++) {
+                if (sf_node.getCoefs()[j] != s * f_node.getCoefs()[j]) n_diff++;
+            }
+        }
+        REQUIRE(n_diff == 0);
+    }
+
+    SECTION("relative crop computes a missing tree norm") {
+        GaussFunc<D> f(10.0, 1.0, {0.1, -0.2, 0.3});
+        FunctionTree<D> tree_1(mra);
+        FunctionTree<D> tree_2(mra);
+        project(1.0e-9, tree_1, f);
+        project(1.0e-9, tree_2, f);
+        tree_2.clearSquareNorm();
+        tree_1.crop(prec, 1.0, false);
+        tree_2.crop(prec, 1.0, false);
+        REQUIRE(tree_2.getNNodes() == tree_1.getNNodes());
+    }
+}
+
+// Captures the Printer output at print level 10 and restores the previous state on destruction
+struct PrinterCapture {
+    PrinterCapture()
+            : oldOut(Printer::out)
+            , oldLevel(Printer::getPrintLevel()) {
+        Printer::out = &buffer;
+        Printer::setPrintLevel(10);
+    }
+    ~PrinterCapture() {
+        Printer::out = oldOut;
+        Printer::setPrintLevel(oldLevel);
+    }
+    std::string str() const { return buffer.str(); }
+
+private:
+    std::ostringstream buffer;
+    std::ostream *oldOut;
+    int oldLevel;
+};
+
+TEST_CASE("Refinement limited by max scale", "[projection]") {
+    BoundingBox<1> world(0, {0}, {1});
+    InterpolatingBasis basis(5);
+    GaussFunc<1> g(1.0e4, std::pow(1.0e4 / mrcpp::pi, 0.5), {0.3});
+
+    SECTION("max depth too small") {
+        MultiResolutionAnalysis<1> mra(world, basis, 4);
+        FunctionTree<1> tree(mra);
+        PrinterCapture capture;
+        project<1, double>(1.0e-6, tree, g);
+        REQUIRE(capture.str().find("Refinement limited") != std::string::npos);
+    }
+
+    SECTION("max depth too small, grid from the analytic function") {
+        MultiResolutionAnalysis<1> mra(world, basis, 4);
+        FunctionTree<1> tree(mra);
+        PrinterCapture capture;
+        build_grid<1>(tree, g);
+        REQUIRE(capture.str().find("Refinement limited") != std::string::npos);
+    }
+
+    SECTION("max depth too small, refining an existing grid") {
+        MultiResolutionAnalysis<1> mra(world, basis, 4);
+        FunctionTree<1> tree(mra);
+        project<1, double>(1.0e-6, tree, g);
+        PrinterCapture capture;
+        refine_grid<1, double>(tree, 1.0e-6);
+        REQUIRE(capture.str().find("Refinement limited") != std::string::npos);
+    }
+
+    SECTION("max depth sufficient") {
+        MultiResolutionAnalysis<1> mra(world, basis, 12);
+        FunctionTree<1> tree(mra);
+        PrinterCapture capture;
+        project<1, double>(1.0e-6, tree, g);
+        REQUIRE(capture.str().find("Refinement limited") == std::string::npos);
+    }
 }
 
 } // namespace projection

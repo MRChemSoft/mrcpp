@@ -218,6 +218,8 @@ template <int D, typename T> void apply_on_unit_cell(bool inside, double prec, F
  * - `maxIter < 0` means no bound
  *
  * The precision will be scaled locally by the maxNorms of the precTrees input vector.
+ * Nodes generated in the precTrees are deleted afterwards, so the precTrees
+ * must not be used by another thread during the call.
  *
  * @note This algorithm will start at whatever grid is present in the `out`
  * tree when the function is called (this grid should however be EMPTY, e.i.
@@ -256,30 +258,15 @@ template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, Co
     out.mwTransform(BottomUp);
     out.calcSquareNorm();
     inp.deleteGenerated();
+    for (size_t i = 0; i < precTrees.size(); i++) {
+        get_func(precTrees, i).deleteGenerated();
+        get_func(precTrees, i).deleteGeneratedParents();
+    }
     post_t.stop();
 
     print::time(10, "Time pre operator", pre_t);
     print::time(10, "Time post operator", post_t);
     print::separator(10, ' ');
-}
-
-template <int D, typename T>
-void apply(double prec, CompFunction<D> &out, ConvolutionOperator<D> &oper, CompFunction<D> &inp, FunctionTreeVector<D, T> *precTrees, const ComplexDouble (*metric)[4], int maxIter, bool absPrec) {
-
-    out = inp.paramCopy(true);
-    for (int icomp = 0; icomp < inp.Ncomp(); icomp++) {
-        for (int ocomp = 0; ocomp < 4; ocomp++) {
-            if (std::norm(metric[icomp][ocomp]) > MachinePrec) {
-                if (inp.isreal()) {
-                    apply(prec, *out.CompD[ocomp], oper, *inp.CompD[icomp], precTrees[icomp], maxIter, absPrec);
-                    if (abs(metric[icomp][ocomp] - 1.0) > MachinePrec) { out.CompD[ocomp]->rescale(metric[icomp][ocomp]); }
-                } else {
-                    apply(prec, *out.CompC[ocomp], oper, *inp.CompC[icomp], precTrees[icomp], maxIter, absPrec);
-                    if (abs(metric[icomp][ocomp] - 1.0) > MachinePrec) { out.CompC[ocomp]->rescale(metric[icomp][ocomp]); }
-                }
-            }
-        }
-    }
 }
 
 /** @brief Application of MW integral convolution operator on a periodic cell,
@@ -427,6 +414,22 @@ template <int D, typename T> void apply(FunctionTree<D, T> &out, DerivativeOpera
 template <int D> void apply(CompFunction<D> &out, DerivativeOperator<D> &oper, CompFunction<D> &inp, int dir, const ComplexDouble (*metric)[4]) {
     // TODO: sums and not only each components independently, when concrete examples with non diagonal metric are tested
 
+    // Reject metrics the loop below cannot handle: they would silently give a wrong function
+    int nUsed[4] = {0, 0, 0, 0};
+    bool hasImag = false, hasReal = false;
+    for (int icomp = 0; icomp < inp.Ncomp(); icomp++) {
+        for (int ocomp = 0; ocomp < 4; ocomp++) {
+            if (std::norm(metric[icomp][ocomp]) <= MachinePrec) continue;
+            if (ocomp >= inp.Ncomp()) MSG_ABORT("Metric into an output component the input does not have");
+            if (++nUsed[ocomp] > 1) MSG_ABORT("Several input components into one output component not implemented (sums, see TODO)");
+            if (std::abs(std::imag(metric[icomp][ocomp])) >= MachinePrec)
+                hasImag = true;
+            else
+                hasReal = true;
+        }
+    }
+    if (inp.isreal() and inp.Ncomp() > 1 and hasImag and hasReal) MSG_ABORT("Mixed real and imaginary metric not implemented for real multi-component input");
+
     out = inp.paramCopy(true); // note that this will copy the factor of inp (inp.func_ptr->data.c1)
     for (int icomp = 0; icomp < inp.Ncomp(); icomp++) {
         for (int ocomp = 0; ocomp < 4; ocomp++) {
@@ -444,6 +447,8 @@ template <int D> void apply(CompFunction<D> &out, DerivativeOperator<D> &oper, C
                     if (inp.isreal()) {
                         apply(*out.CompD[ocomp], oper, *inp.CompD[icomp], dir);
                         out.CompC[ocomp] = out.CompD[ocomp]->CopyTreeToComplex();
+                        delete out.CompD[ocomp];
+                        out.CompD[ocomp] = nullptr;
                         out.func_ptr->isreal = 0;
                         out.func_ptr->iscomplex = 1;
                     } else {
@@ -480,29 +485,9 @@ template <int D, typename T> FunctionTreeVector<D, T> gradient(DerivativeOperato
 
 std::vector<CompFunction<3> *> gradient(DerivativeOperator<3> &oper, CompFunction<3> &inp, const ComplexDouble (*metric)[4]) {
     std::vector<CompFunction<3> *> out;
-
     for (int d = 0; d < 3; d++) {
-        CompFunction<3> *grad_d = new CompFunction<3>();
-        for (int icomp = 0; icomp < inp.Ncomp(); icomp++) {
-            for (int ocomp = 0; ocomp < 4; ocomp++) {
-                if (std::norm(metric[icomp][ocomp]) > MachinePrec) {
-                    grad_d->func_ptr->Ncomp = ocomp + 1;
-                    if (inp.isreal()) {
-                        grad_d->func_ptr->isreal = 1;
-                        grad_d->func_ptr->iscomplex = 0;
-                        grad_d->CompD[ocomp] = new FunctionTree<3, double>(inp.CompD[0]->getMRA());
-                        apply(*(grad_d->CompD[ocomp]), oper, *inp.CompD[icomp], d);
-                        if (abs(metric[icomp][ocomp] - 1.0) > MachinePrec) { grad_d->CompD[ocomp]->rescale((metric[icomp][ocomp]).real()); }
-                    } else {
-                        grad_d->func_ptr->isreal = 0;
-                        grad_d->func_ptr->iscomplex = 1;
-                        grad_d->CompC[ocomp] = new FunctionTree<3, ComplexDouble>(inp.CompC[0]->getMRA());
-                        apply(*(grad_d->CompC[ocomp]), oper, *inp.CompC[icomp], d);
-                        if (abs(metric[icomp][ocomp] - 1.0) > MachinePrec) { grad_d->CompC[ocomp]->rescale(metric[icomp][ocomp]); }
-                    }
-                }
-            }
-        }
+        auto *grad_d = new CompFunction<3>();
+        apply(*grad_d, oper, inp, d, metric);
         out.push_back(grad_d);
     }
     return out;

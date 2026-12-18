@@ -104,13 +104,24 @@ template <int D> void testFetch() {
     SECTION("Fetch by coord") {
         Coord<D> r;
         SECTION("Within bounds") {
-            for (int d = 0; d < D; d++) { r[d] = box->getUpperBound(d) - 1.0e-15; }
+            for (int d = 0; d < D; d++) { r[d] = std::nextafter(box->getUpperBound(d), box->getLowerBound(d)); }
             const int last = box->size() - 1;
             REQUIRE(box->getBoxIndex(r) == last);
         }
         SECTION("Out of bounds") {
             for (int d = 0; d < D; d++) { r[d] = -1.0; }
             REQUIRE(box->getBoxIndex(r) == -1);
+        }
+        SECTION("Inner boundary") {
+            // world [-8, 8] with 2 boxes per direction: the boundary is at 0
+            std::array<int, D> corner, nBoxes;
+            corner.fill(-1);
+            nBoxes.fill(2);
+            BoundingBox<D> world(-3, corner, nBoxes);
+            for (int d = 0; d < D; d++) { r[d] = std::nextafter(0.0, -1.0); }
+            REQUIRE(world.getBoxIndex(r) == 0);
+            for (int d = 0; d < D; d++) { r[d] = 0.0; }
+            REQUIRE(world.getBoxIndex(r) == (1 << D) - 1);
         }
     }
     SECTION("Fetch by index") {

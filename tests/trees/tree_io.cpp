@@ -101,4 +101,33 @@ SCENARIO("FunctionTree IO", "[tree_io], [trees]") {
     finalize(&func);
 }
 
+SCENARIO("Complex FunctionTree IO", "[tree_io], [trees]") {
+    MultiResolutionAnalysis<3> *mra = nullptr;
+    initialize(&mra);
+
+    std::function<ComplexDouble(const Coord<3> &)> func = [](const Coord<3> &r) {
+        double g = std::exp(-r[0] * r[0] - r[1] * r[1] - r[2] * r[2]);
+        return ComplexDouble(g, 0.5 * g * r[0] + 0.25 * g);
+    };
+    FunctionTree<3, ComplexDouble> f_tree(*mra);
+    project<3, ComplexDouble>(1.0e-6, f_tree, func);
+
+    WHEN("a complex function is saved and loaded into a new tree") {
+        f_tree.saveTree("fc");
+        FunctionTree<3, ComplexDouble> g_tree(*mra);
+        g_tree.loadTree("fc");
+        THEN("the new tree is identical to the old") {
+            const ComplexDouble ref_charge = f_tree.integrate();
+            const ComplexDouble charge = g_tree.integrate();
+            REQUIRE(g_tree.getNNodes() == f_tree.getNNodes());
+            REQUIRE(g_tree.getSquareNorm() == Catch::Approx(f_tree.getSquareNorm()).epsilon(1.0e-12));
+            REQUIRE(charge.real() == Catch::Approx(ref_charge.real()).margin(1.0e-12));
+            REQUIRE(charge.imag() == Catch::Approx(ref_charge.imag()).margin(1.0e-12));
+        }
+    }
+    remove("fc.tree");
+
+    finalize(&mra);
+}
+
 } // namespace tree_io

@@ -29,157 +29,115 @@
 
 namespace mrcpp {
 
-/** @class ConvolutionOperator
- *  @ingroup operators
+/**
+ * @class ConvolutionOperator
+ * @tparam D Spatial dimension (1, 2, or 3)
  *
- * @brief D-dimensional separable convolution operator built from a 1D Gaussian expansion.
+ * @brief Convolution defined by a Gaussian expansion
  *
- * @tparam D Spatial dimension of the target operator.
- *
- * @details
- * This operator represents a separable convolution constructed from a sum of
- * one–dimensional Gaussian factors:
- *
+ * @details Represents the operator
  * \f[
- *    T \;=\; \sum_{m=1}^{M}
- *    \operatorname{sign}(\alpha_m)
- *    \bigotimes_{d=1}^{D}
- *    T_d\!\left(\beta_m,\;\sqrt[D]{|\alpha_m|}\right),
+ *   (T f)(r) = \int K(r - r') f(r') \, dr' , \qquad
+ *   K(r) = \sum_{m=1}^M \alpha_m \exp \left( - \beta_m |r|^2 \right)
  * \f]
- *
- * where each \f$ T_d(\beta,\alpha) \f$ is the 1D convolution with kernel
- * \f$ k(x_d) = \alpha \exp(-\beta x_d^2) \f$ along coordinate \f$ x_d \f$.
- * The separable rank of the constructed operator equals the number of terms
- * \f$ M \f$ in the 1D Gaussian expansion:
- *
+ * The kernel is passed to the constructor as a one-dimensional Gaussian expansion with the coefficients \f$ \alpha_m \f$ and
+ * exponents \f$ \beta_m \f$. Since a Gaussian is a product of functions of one coordinate, the operator is separable:
  * \f[
- *    \sum_{m=1}^{M} \alpha_m \exp(-\beta_m |x|^2).
+ *   T = \sum_{m=1}^M \bigotimes_{d=1}^D T_d \left( \beta_m, \sqrt[D]{\alpha_m} \right)
  * \f]
+ * where each \f$ T_d ( \beta, \alpha ) \f$ is the convolution operator with the one-dimensional kernel
+ * \f$ \alpha \exp ( - \beta x_d^2 ) \f$. This is the same operator for all directions, so there is one operator tree for each
+ * Gaussian.
  *
- * ### Construction strategy (high level)
- * 1. For each Gaussian term \f$ \alpha_m e^{-\beta_m x^2} \f$ in the 1D expansion,
- *    we rescale its coefficient to \f$ \sqrt[D]{|\alpha_m|} \f$ and keep the sign,
- *    so that the D-fold separable composition recovers the desired amplitude.
- * 2. Each 1D term is projected to a 1D multiresolution function tree using the
- *    same scaling family as the D-D operator (interpolating or Legendre).
- * 3. Cross-correlation machinery lifts each 1D factor into a 2D operator block
- *    (per axis-pair) and the @ref MWOperator backbone assembles the full D-D,
- *    separable operator.
+ * To construct an operator tree, the Gaussian is projected onto a @ref FunctionTree with scaling functions of order 2k+1. The
+ * @ref CrossCorrelationCalculator then computes the matrix elements from the scaling coefficients of this tree.
  *
- * ### Precision control
- * The *build precision* (see @ref setBuildPrec and @ref getBuildPrec) governs:
- *  - the tolerance used when projecting 1D kernel terms to their function trees, and
- *  - the tolerance for assembling/thresholding operator trees.
- * Implementations typically use a tighter internal precision for the kernel
- * projection than for the operator assembly to keep the total error within the
- * requested target.
+ * The derived classes, e.g. @ref PoissonOperator and @ref HelmholtzOperator, define the kernels. An operator with any other kernel
+ * can be constructed directly from its Gaussian expansion.
  *
- * @note All constructors are *non-owning* with respect to the input expansion; the
- * implementation copies kernel terms as needed for projection, and keeps only the
- * operator trees internally.
- *
- * @see ConvolutionOperator::initialize
- * @see ConvolutionOperator::getKernelMRA
- * @see MWOperator
+ * @note The operator has its own precision, which is given in the constructor. It determines the accuracy of the kernel
+ * and the operator trees, and is independent of the precision that is used when the operator is applied.
  */
 template <int D> class ConvolutionOperator : public MWOperator<D> {
 public:
     /**
-     * @brief Build a separable convolution operator on the default operator root/extent.
+     * @brief Construct the operator from a Gaussian expansion
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param[in] kernel Kernel as one-dimensional Gaussian expansion
+     * @param prec Build precision
      *
-     * @param mra     D-dimensional @ref MultiResolutionAnalysis defining the domain and basis.
-     * @param kernel  1D Gaussian expansion providing the separable factors (rank = kernel.size()).
-     * @param prec    Target build precision used to steer kernel projection and operator assembly.
-     *
-     * @details Uses the operator's default root scale (@c mra.getRootScale()) and a
-     * reach chosen by the implementation. For more control over root/reach, use the
-     * other constructor.
+     * @details The operator covers the whole world box. The operator trees are built with the precision @p prec, the Gaussians
+     * are projected with @p prec / 10.
      */
     ConvolutionOperator(const MultiResolutionAnalysis<D> &mra, GaussExp<1> &kernel, double prec);
 
     /**
-     * @brief Build a separable convolution operator with explicit root scale and reach.
+     * @brief Construct the operator from a Gaussian expansion, with given root scale and reach
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param[in] kernel Kernel as one-dimensional Gaussian expansion
+     * @param prec Build precision
+     * @param root Root scale of the operator
+     * @param reach Largest distance at the root scale in number of boxes
      *
-     * @param mra     D-dimensional @ref MultiResolutionAnalysis.
-     * @param kernel  1D Gaussian expansion (rank = kernel.size()).
-     * @param prec    Target build precision.
-     * @param root    Operator root scale (level) to anchor the construction.
-     * @param reach   Operator reach (half-width in levels). Negative value means
-     *                *auto*—deduced from the world box extents.
-     *
-     * @details This variant allows advanced users to control the scale window spanned
-     * by the operator representation, which may be useful when coupling to other
-     * operators or enforcing boundary extents.
+     * @details Used for periodic systems, where the root scale can be coarser than that of the world. The operator trees are
+     * built with the precision @p prec, the Gaussians are projected with @p prec / 100.
      */
     ConvolutionOperator(const MultiResolutionAnalysis<D> &mra, GaussExp<1> &kernel, double prec, int root, int reach);
-
     ConvolutionOperator(const ConvolutionOperator &oper) = delete;
     ConvolutionOperator &operator=(const ConvolutionOperator &oper) = delete;
     virtual ~ConvolutionOperator() = default;
 
-    /// @brief Retrieve the user-requested build precision associated with this operator.
-    double getBuildPrec() const { return this->build_prec; }
+    double getBuildPrec() const { return this->build_prec; } ///< @return Build precision, as given to the constructor
 
 protected:
     /**
-     * @brief Protected convenience constructor for subclasses that defer initialization.
+     * @brief Construct an operator without terms, which covers the whole world box
+     * @param[in] mra MRA of the functions the operator is applied to
      *
-     * @param mra D-dimensional @ref MultiResolutionAnalysis.
-     *
-     * @details Initializes the @ref MWOperator base with default root and reach.
-     * Subclasses must call @ref initialize to populate the separable expansion.
+     * @details The derived class must construct the kernel and call @ref initialize and @ref initOperExp.
      */
     ConvolutionOperator(const MultiResolutionAnalysis<D> &mra)
             : MWOperator<D>(mra, mra.getRootScale(), -10) {}
 
     /**
-     * @brief Protected convenience constructor with explicit root and reach.
+     * @brief Construct an operator without terms, with given root scale and reach
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param root Root scale of the operator
+     * @param reach Largest distance at the root scale in number of boxes
      *
-     * @param mra   D-dimensional @ref MultiResolutionAnalysis.
-     * @param root  Root level.
-     * @param reach Reach (half-width in levels). Negative = auto.
+     * @details The derived class must construct the kernel and call @ref initialize and @ref initOperExp.
      */
     ConvolutionOperator(const MultiResolutionAnalysis<D> &mra, int root, int reach)
             : MWOperator<D>(mra, root, reach) {}
 
     /**
-     * @brief Core build routine that projects 1D kernel terms and assembles operator trees.
+     * @brief Construct one operator tree for each Gaussian of the kernel
+     * @param[in] kernel Kernel as one-dimensional Gaussian expansion
+     * @param k_prec Precision for the projection of the Gaussians
+     * @param o_prec Precision for the construction of the operator trees
      *
-     * @param kernel 1D Gaussian expansion (input rank M).
-     * @param k_prec Precision used when projecting each 1D Gaussian term into a
-     *               1D function tree (typically tighter than @p o_prec).
-     * @param o_prec Precision used when expanding to operator trees and performing
-     *               wavelet transforms/thresholding.
-     *
-     * @details For each term in @p kernel:
-     *  - Coefficient is rescaled to \f$ \sqrt[D]{|\alpha|} \f$ with the original sign,
-     *    ensuring the D-fold separable product reproduces the intended amplitude.
-     *  - The analytic 1D Gaussian is projected to a 1D @ref FunctionTree with tolerance
-     *    @p k_prec.
-     *  - A @ref CrossCorrelationCalculator lifts the 1D representation to a 2D operator
-     *    block; bottom-up wavelet transforms and caching finalize each block.
-     * The set of blocks is stored in the @ref MWOperator base and exposed as a
-     * separable expansion of rank @c kernel.size().
+     * @details The coefficient of each Gaussian is replaced by the D-th root of its absolute value with the original sign,
+     * since the Gaussian is used once in each direction. The Gaussian is then projected onto the MRA given by
+     * @ref getKernelMRA, and transformed to an adaptive operator tree. The trees are added to those that are already
+     * present. The table of terms is not changed, it must be set up with @ref initOperExp afterwards.
      */
     void initialize(GaussExp<1> &kernel, double k_prec, double o_prec);
-
-    /// @brief Store the user-requested build precision (used for reporting/inspection).
-    void setBuildPrec(double prec) { this->build_prec = prec; }
+    void setBuildPrec(double prec) { this->build_prec = prec; } ///< @brief Store the build precision
 
     /**
-     * @brief Build a 1D @ref MultiResolutionAnalysis to discretize kernel factors.
+     * @brief Construct the one-dimensional MRA for the projection of the kernel
      *
-     * @return A 1D MRA whose scaling family matches the D-D operator MRA (Interpolating or Legendre),
-     *         with an order chosen as \f$ 2s+1 \f$ where \f$ s \f$ is the operator scaling order.
+     * @details The scaling functions have order 2k+1 and the same type as those of the functions. The world is an interval at
+     * the root scale of the operator, with reach + 1 boxes on each side of the origin. If the reach is determined by the
+     * world box, the number of boxes on each side is the largest number of root boxes in any direction.
      *
-     * @details The 1D box uses the operator root. Its reach is the operator reach + 1
-     * (or derived from the world box if reach is negative) to ensure kernel support
-     * covers the correlations used during lifting.
+     * @return The MRA of the kernel
+     *
+     * @note Only implemented for uniform scaling factors, the one of the first direction is used.
      */
     MultiResolutionAnalysis<1> getKernelMRA() const;
 
-    /// Target precision requested at construction time; used to steer sub-steps in the build.
-    double build_prec{-1.0};
+    double build_prec{-1.0}; ///< Build precision, as given to the constructor
 };
 
 } // namespace mrcpp

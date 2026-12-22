@@ -23,27 +23,6 @@
  * <https://mrcpp.readthedocs.io/>
  */
 
-/**
- * @file OperatorStatistics.h
- * @brief Thread-aware counters and summaries for multiwavelet operator application.
- *
- * @details
- * This helper aggregates lightweight statistics collected while applying
- * operators to multiwavelet nodes. For performance and thread-safety, counts
- * are first accumulated in per-thread storage and later merged into global
- * totals using @ref flushNodeCounters().
- *
- * Tracked quantities:
- *  - Total number of destination (*f*) nodes where an operator was applied.
- *  - Total number of source (*g*) nodes evaluated.
- *  - Total number of destination nodes marked as “generalized”.
- *  - An 8×8 histogram of component-pair usages (indexed by `(ft, gt)`).
- *
- * The class intentionally avoids synchronization primitives inside hot loops;
- * callers should invoke @ref flushNodeCounters() at safe points to consolidate
- * results and reset per-thread buffers.
- */
-
 #pragma once
 
 #include <Eigen/Core>
@@ -55,72 +34,62 @@ namespace mrcpp {
 
 /**
  * @class OperatorStatistics
- * @brief Collects and reports counters during operator application.
  *
- * @note
- * - Per-thread counters are sized using @c mrcpp_get_max_threads().
- * - Use the stream operator to print a human-readable summary.
+ * @brief Counters for the nodes and components involved in the application of an operator
+ *
+ * @details Each @ref ConvolutionCalculator and @ref DerivativeCalculator has one object of this class. It counts the output nodes
+ * g and the contributions from the input nodes f, in total and for each pair of components. Every thread has its own
+ * counters, so that no locks are needed while the operator is applied. They are added up by @ref flushNodeCounters.
+ *
+ * The calculators print the result in their destructor at print level 10.
  */
 class OperatorStatistics final {
 public:
-    /// Construct an empty statistics object with per-thread accumulators.
-    OperatorStatistics();
-
-    /// Release all dynamically allocated per-thread buffers and histograms.
-    ~OperatorStatistics();
+    OperatorStatistics();  ///< @brief Allocate the counters for all threads and set them to zero
+    ~OperatorStatistics(); ///< @brief Free the counters
 
     /**
-     * @brief Consolidate per-thread counters into global totals and reset locals.
+     * @brief Add the counters of all threads to the total numbers, and set them to zero
      *
-     * @details
-     * After calling this, @c totFCount, @c totGCount, @c totGenCount and
-     * @c totCompCount reflect all work since the previous flush, and the
-     * per-thread buffers are zeroed.
+     * @warning Must not be called while other threads use this object.
      */
     void flushNodeCounters();
 
     /**
-     * @brief Increment destination (*f*)-node counters for the current thread.
-     * @tparam D Spatial dimension of the node.
-     * @tparam T Coefficient/value type stored by the node.
-     * @param fNode Destination node being updated.
-     * @param ft    Destination component bitfield (0–7).
-     * @param gt    Source component bitfield (0–7).
+     * @brief Count one contribution from an input node, for the calling thread
+     * @param[in] fNode Input node
+     * @param ft Component of the input node
+     * @param gt Component of the output node
      *
-     * @details
-     * Increments the per-thread f-node count, updates the (ft,gt) entry of the
-     * per-thread 8×8 histogram, and increments the generalized-node count if
-     * @c fNode.isGenNode() returns true.
+     * @details The contributions from generated nodes are also counted separately.
      */
-    template <int D, typename T>
-    void incrementFNodeCounters(const MWNode<D, T> &fNode, int ft, int gt);
+    template <int D, typename T> void incrementFNodeCounters(const MWNode<D, T> &fNode, int ft, int gt);
 
     /**
-     * @brief Increment source (*g*)-node counters for the current thread.
-     * @tparam D Spatial dimension of the node.
-     * @tparam T Coefficient/value type stored by the node.
-     * @param gNode Source node being processed (unused; for interface symmetry).
+     * @brief Count one output node, for the calling thread
+     * @param[in] gNode Output node (not used)
      */
-    template <int D, typename T>
-    void incrementGNodeCounters(const MWNode<D, T> &gNode);
+    template <int D, typename T> void incrementGNodeCounters(const MWNode<D, T> &gNode);
 
-    /// Print a summary of accumulated totals and the component histogram.
+    /// @brief Print the total numbers
     friend std::ostream &operator<<(std::ostream &o, const OperatorStatistics &os) { return os.print(o); }
 
 protected:
-    int nThreads;                                ///< Number of worker threads.
-    int totFCount;                               ///< Global total of applied *f*-nodes.
-    int totGCount;                               ///< Global total of processed *g*-nodes.
-    int totGenCount;                             ///< Global total of applied generalized nodes.
+    int nThreads;                            ///< Number of threads with own counters
+    int totFCount;                           ///< Total number of contributions from input nodes
+    int totGCount;                           ///< Total number of output nodes
+    int totGenCount;                         ///< Total number of contributions from generated input nodes
+    int *fCount;                             ///< Number of contributions from input nodes for each thread
+    int *gCount;                             ///< Number of output nodes for each thread
+    int *genCount;                           ///< Number of contributions from generated input nodes for each thread
+    Eigen::Matrix<int, 8, 8> *totCompCount;  ///< Total number of contributions, input component as row and output component as column
+    Eigen::Matrix<int, 8, 8> **compCount;    ///< Number of contributions between each pair of components for each thread
 
-    int *fCount;                                 ///< Per-thread *f*-node counters (size = nThreads).
-    int *gCount;                                 ///< Per-thread *g*-node counters (size = nThreads).
-    int *genCount;                               ///< Per-thread generalized-node counters (size = nThreads).
-
-    Eigen::Matrix<int, 8, 8> *totCompCount;      ///< Global (ft,gt) 8×8 usage histogram.
-    Eigen::Matrix<int, 8, 8> **compCount;        ///< Per-thread 8×8 usage histograms.
-
-    /// Internal pretty-printer used by the stream operator.
+    /**
+     * @brief Print the total numbers
+     * @param[in,out] o Output stream
+     * @return The output stream
+     */
     std::ostream &print(std::ostream &o) const;
 };
 

@@ -31,61 +31,40 @@ namespace mrcpp {
 
 /**
  * @class DerivativeOperator
- * @ingroup operators
+ * @tparam D Spatial dimension (1, 2, or 3)
  *
- * @brief Common base for derivative-type multiwavelet operators.
+ * @brief Base class for the derivative operators
  *
- * @tparam D Spatial dimension of the operator (1, 2, or 3).
+ * @details A derivative operator consists of a single @ref OperatorTree, which represents the derivative in one dimension. The
+ * direction is chosen when the operator is applied with `mrcpp::apply`. In the other directions the function is not changed.
  *
- * @details
- * This abstract helper stores metadata and provides a thin interface for
- * operators that represent spatial derivatives in the multiwavelet (MW)
- * framework. It derives from @ref MWOperator and adds a single piece of
- * state: the derivative @ref order, which subclasses set appropriately
- * (e.g., 1 for first derivative, 2 for Laplacian-like second derivative
- * components, etc.).
+ * The derived classes construct the operator tree in different ways:
+ * - @ref ABGVOperator by integration by parts with boundary values, for the first derivative of functions with discontinuities
+ *   or cusps
+ * - @ref PHOperator and @ref BSOperator from tabulated matrices, for smooth functions and also for higher derivatives
  *
- * The constructor simply forwards the *scale window* to the base:
- * - @p root : the coarsest scale at which the operator is anchored,
- * - @p reach : the number of levels (half-width) the operator spans
- *   around @p root (default = 1).
- *
- * Concrete implementations such as @ref ABGVOperator and @ref BSOperator
- * specialize initialization, bandwidth, and stencil construction, while
- * reusing this small common interface.
- *
- * @see MWOperator, ABGVOperator, BSOperator
+ * @note Unlike for the @ref ConvolutionOperator, no precision is needed to apply these operators: the grid of the result follows
+ * from the grid of the input function.
  */
 template <int D> class DerivativeOperator : public MWOperator<D> {
 public:
     /**
-     * @brief Construct a derivative operator shell on a given scale window.
-     *
-     * @param mra   D-dimensional @ref MultiResolutionAnalysis that defines the
-     *              domain and scaling basis for the operator.
-     * @param root  Root scale (coarsest level) of the operator.
-     * @param reach Scale reach around @p root (default = 1). A reach of @c r
-     *              allows interaction across \f$ 2r+1 \f$ adjacent levels.
-     *
-     * @note This constructor does not assemble any stencil; subclasses call
-     *       their own initialization routines and may update @ref order.
+     * @brief Construct an operator without operator tree
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param root Root scale of the operator
+     * @param reach Largest distance at the root scale in number of boxes (-10: determined by the world box)
      */
     DerivativeOperator(const MultiResolutionAnalysis<D> &mra, int root, int reach = 1)
             : MWOperator<D>(mra, root, reach) {}
 
-    DerivativeOperator(const DerivativeOperator &oper) = delete;             ///< Non-copyable
-    DerivativeOperator &operator=(const DerivativeOperator &oper) = delete;  ///< Non-assignable
+    DerivativeOperator(const DerivativeOperator &oper) = delete;
+    DerivativeOperator &operator=(const DerivativeOperator &oper) = delete;
     ~DerivativeOperator() override = default;
 
-    /**
-     * @brief Return the derivative order encoded by this operator.
-     * @returns Integer derivative order (1 by default; subclasses may set 2, 3, ...).
-     */
-    int getOrder() const { return order; }
+    int getOrder() const { return order; } ///< @return Order of the derivative
 
 protected:
-    /** @brief Derivative order metadata (default = 1). Subclasses should set this. */
-    int order{1};
+    int order{1}; ///< Order of the derivative, set by the derived class
 };
 
 } // namespace mrcpp

@@ -29,97 +29,42 @@
 
 namespace mrcpp {
 
-/** @class DerivativeConvolution
- * @ingroup operators
+/**
+ * @class DerivativeConvolution
+ * @tparam D Spatial dimension (1, 2, or 3)
  *
- * @brief Separable convolution operator that approximates a spatial derivative
- *        using a differentiated Gaussian kernel.
+ * @brief Convolution with an approximation of the derivative of the delta function
  *
- * @tparam D Spatial dimension of the target operator (1, 2, or 3).
- *
- * @details
- * This class implements a *proof-of-concept* derivative as a convolution with the
- * derivative of a narrow Gaussian. In distributional terms one would like to have
- * \f$ \partial_x \delta \f$; numerically, we approximate it by
- * a derivative-of-Gaussian (DoG) kernel that is narrow enough to capture the
- * local derivative while remaining representable on the multiwavelet grid.
- *
- * Formally, for one Cartesian component:
+ * @details The derivative of a function can be written as a convolution, with the derivative of the delta function as
+ * kernel. The @ref DerivativeKernel approximates the delta function by a narrow Gaussian:
  * \f[
- *   (D^x f)(\mathbf r)
- *   \;\approx\;
- *   \int_{\mathbb R^D}
- *     \frac{\partial}{\partial x}
- *     \left[\alpha\, e^{-\beta \lvert \mathbf r - \mathbf r' \rvert^2}\right]
- *     f(\mathbf r') \, d\mathbf r'
- *   \;=\; (k'_x * f)(\mathbf r).
+ *   \frac{d}{dx} \delta(x-x') \approx \frac{d}{dx} \sqrt{\frac{\beta}{\pi}} \exp \left( -\beta (x-x')^2 \right)
  * \f]
- * In MRCPP this is realized as a @ref ConvolutionOperator with a 1D DoG kernel;
- * the D-dimensional operator is assembled as a separable tensor product across
- * coordinates and lifted to the multiwavelet basis.
  *
- * ### Responsibilities and division of labor
- * - **This class**: chooses a derivative-like kernel and exposes convenient
- *   constructors. It does not change application logic.
- * - **@ref ConvolutionOperator**: projects the 1D kernel to a function tree,
- *   lifts to operator trees via cross-correlation, transforms/caches in the MW basis,
- *   and manages rank/separability.
- *
- * ### Precision handling
- * The constructors accept a *build precision* that governs the narrowness of the
- * DoG kernel and the tolerances used during kernel projection and operator assembly:
- * tighter precision ⇒ narrower kernel ⇒ closer to an ideal derivative, but with
- * higher resolution demands and potentially larger operator bandwidth.
- *
- * @note This operator is primarily for validation/experiments. For production
- *       use consider:
- *       - @ref ABGVOperator for cuspy/discontinuous functions.
- *       - @ref BSOperator for sufficiently smooth functions.
- *
- * @see ConvolutionOperator, ABGVOperator, BSOperator
+ * @note This is NOT the recommended derivative operator for practical calculations, it is a proof-of-concept operator. Use
+ * the @ref ABGVOperator for functions with cusps and the @ref BSOperator for smooth functions.
  */
 template <int D> class DerivativeConvolution final : public ConvolutionOperator<D> {
 public:
     /**
-     * @brief Build a derivative-convolution operator on the default root/reach.
-     *
-     * @param mra  D-dimensional @ref MultiResolutionAnalysis that defines the domain
-     *             and the scaling basis used by the operator.
-     * @param prec Target build precision controlling kernel narrowness and
-     *             assembly tolerances (tighter ⇒ narrower DoG).
-     *
-     * @details
-     * Internally constructs a single-term derivative kernel (derivative of a Gaussian)
-     * with parameters derived from @p prec, then delegates to
-     * @ref ConvolutionOperator::initialize to:
-     *  - project the 1D kernel to a function tree,
-     *  - lift it to separable operator blocks via cross-correlation,
-     *  - transform and cache in the multiwavelet basis.
-     *
-     * @warning Very small @p prec values produce *very* narrow kernels that may
-     *          require deeper trees and higher-order bases to avoid under-resolution.
+     * @brief Construct the operator with the exponent \f$ \beta = 10/prec \f$
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param prec Build precision
      */
     DerivativeConvolution(const MultiResolutionAnalysis<D> &mra, double prec);
 
     /**
-     * @brief Build a derivative-convolution operator with an explicit scale window.
+     * @brief Construct the operator with the exponent \f$ \beta = 100/prec \f$, and given root scale and reach
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param prec Build precision
+     * @param root Root scale of the operator
+     * @param reach Largest distance at the root scale in number of boxes
      *
-     * @param mra   D-dimensional @ref MultiResolutionAnalysis.
-     * @param prec  Target build precision (as above).
-     * @param root  Operator root level (coarsest active scale).
-     * @param reach Operator reach in levels; negative values trigger auto-detection
-     *              from the domain extents.
-     *
-     * @details
-     * Use this overload to constrain the operator to a chosen scale window; useful for
-     * benchmarking, domain-decomposition experiments, or when composing multiple
-     * operators with controlled supports. Kernel choice and assembly otherwise mirror
-     * the simpler constructor.
+     * @details Used for periodic systems, where the root scale can be coarser than that of the world.
      */
     DerivativeConvolution(const MultiResolutionAnalysis<D> &mra, double prec, int root, int reach);
-
-    DerivativeConvolution(const DerivativeConvolution &oper) = delete;            ///< Non-copyable
-    DerivativeConvolution &operator=(const DerivativeConvolution &oper) = delete; ///< Non-assignable
+    DerivativeConvolution(const DerivativeConvolution &oper) = delete;
+    DerivativeConvolution &operator=(const DerivativeConvolution &oper) = delete;
 };
 
 } // namespace mrcpp

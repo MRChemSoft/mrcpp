@@ -23,32 +23,6 @@
  * <https://mrcpp.readthedocs.io/>
  */
 
-/**
- * @file IdentityConvolution.h
- * @brief Separable convolution operator that approximates the identity (Dirac delta)
- *        using a narrow Gaussian kernel.
- *
- * @details
- * This header declares @ref mrcpp::IdentityConvolution, a thin convenience wrapper
- * around @ref mrcpp::ConvolutionOperator that realizes an identity-like operator via
- * a single Gaussian kernel, separably assembled in D dimensions.
- *
- * The kernel approximation is
- * \f[
- *   \delta(\mathbf r - \mathbf r')
- *   \;\approx\;
- *   \alpha \exp\!\bigl(-\beta\lVert \mathbf r - \mathbf r' \rVert^2\bigr),
- * \f]
- * which, in the MRCPP framework, is projected to a 1D function tree and lifted to
- * D-dimensional operator blocks by cross-correlation. The resulting operator is
- * bandwidth-limited and numerically stable for use in multiresolution workflows.
- *
- * The constructor takes a *build precision* that governs the kernel’s narrowness
- * and the tolerances used during projection and assembly. Tighter precision yields
- * a Gaussian closer to a true delta (hence a better identity approximation), at the
- * cost of higher resolution demands.
- */
-
 #pragma once
 
 #include "ConvolutionOperator.h"
@@ -57,54 +31,39 @@ namespace mrcpp {
 
 /**
  * @class IdentityConvolution
- * @ingroup operators
- * @brief Convolution with an identity (delta-like) kernel.
+ * @tparam D Spatial dimension (1, 2, or 3)
  *
- * @tparam D Spatial dimension of the target operator (1, 2, or 3).
+ * @brief Convolution with an approximation of the delta function
  *
- * @details
- * The operator is represented as a separable sum (rank-1 in the default realization)
- * of 1D Gaussian convolutions identical along each Cartesian direction. It is mainly
- * intended for diagnostics and algorithmic baselines; for strict identity action,
- * prefer direct coefficient transfers when applicable.
- *
- * The underlying kernel is the Gaussian surrogate of the Dirac delta,
- * \f$ I(\mathbf r-\mathbf r') \approx \alpha e^{-\beta \lVert \mathbf r-\mathbf r' \rVert^2} \f$,
- * with parameters chosen from the requested build precision.
- *
- * @see ConvolutionOperator
+ * @details The kernel of the identity operator is the delta function. The @ref IdentityKernel approximates it
+ * by a single narrow Gaussian with the integral 1:
+ * \f[
+ *   \delta(r-r') \approx \left( \frac{\beta}{\pi} \right)^{D/2} \exp \left( -\beta |r-r'|^2 \right)
+ * \f]
+ * The operator thus smoothes a function slightly, and approaches the identity when the exponent \f$ \beta \f$ increases. The
+ * exponent is determined by the build precision.
  */
 template <int D> class IdentityConvolution final : public ConvolutionOperator<D> {
 public:
     /**
-     * @brief Build an identity-like convolution operator on the default root/reach.
-     *
-     * @param mra  D-dimensional @ref MultiResolutionAnalysis defining domain and basis.
-     * @param prec Target build precision controlling the closeness to the delta function
-     *             (narrowness of the Gaussian) and assembly tolerances.
-     *
-     * @details
-     * Internally constructs a single-term Gaussian kernel and invokes
-     * @ref ConvolutionOperator::initialize to assemble the separable operator blocks.
+     * @brief Construct the operator with the exponent \f$ \beta = \sqrt{10/prec} \f$
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param prec Build precision
      */
     IdentityConvolution(const MultiResolutionAnalysis<D> &mra, double prec);
 
     /**
-     * @brief Build an identity-like convolution operator with explicit scale window.
+     * @brief Construct the operator with the exponent \f$ \beta = \sqrt{100/prec} \f$, and given root scale and reach
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param prec Build precision
+     * @param root Root scale of the operator
+     * @param reach Largest distance at the root scale in number of boxes
      *
-     * @param mra   D-dimensional @ref MultiResolutionAnalysis.
-     * @param prec  Target build precision (as above).
-     * @param root  Operator root level (coarsest scale at which the operator resides).
-     * @param reach Operator half-bandwidth at @p root (useful for periodic domains).
-     *
-     * @details
-     * Use this overload to confine the operator to a specific scale window—particularly
-     * helpful under periodic boundary conditions or when coordinating multiple operators.
+     * @details Used for periodic systems, where the root scale can be coarser than that of the world.
      */
     IdentityConvolution(const MultiResolutionAnalysis<D> &mra, double prec, int root, int reach = 1);
-
-    IdentityConvolution(const IdentityConvolution &oper) = delete;            ///< Non-copyable
-    IdentityConvolution &operator=(const IdentityConvolution &oper) = delete; ///< Non-assignable
+    IdentityConvolution(const IdentityConvolution &oper) = delete;
+    IdentityConvolution &operator=(const IdentityConvolution &oper) = delete;
 };
 
 } // namespace mrcpp

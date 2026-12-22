@@ -82,9 +82,14 @@ public:
      * @param[in] sh_mem Pointer to MPI shared memory block
      * @param[in] name Optional textual name of the function
      *
-     * @details Only available for complex coefficients.
-     * If a shared memory pointer is provided the tree will be allocated in this
-     * shared memory window, otherwise it will be local to each MPI process.
+     * @details Only available for complex coefficients. The new tree gets the union
+     * of the two grids, and both input trees must have the same MRA. If a shared memory
+     * pointer is provided the coefficients will be allocated in this shared memory
+     * window, otherwise they will be local to each MPI process.
+     *
+     * @warning This constructor also computes the coefficients. With shared memory only one
+     * of the sharing ranks may call it: the others construct an empty shared tree, and all
+     * of them call @ref share_tree afterwards.
      */
     template <typename U = T,
               typename = std::enable_if_t<std::is_same_v<U, ComplexDouble>>>
@@ -454,16 +459,20 @@ public:
     FunctionTree<D, double> *Imag();
 
     /**
-     * @brief Deep-copy this tree into a complex-valued tree.
+     * @brief Copy this real tree into a new complex tree
      *
-     * @details Exact copy into a complex tree, with imaginary parts set to zero
+     * @details Only available for real coefficients. Copies nodes and coefficients, with
+     * imaginary parts set to zero.
+     *
      * @return Pointer to a new tree, to be deleted by the caller
      */
     template <typename U = T,
               typename = std::enable_if_t<std::is_same_v<U, double>>>
         FunctionTree<D, ComplexDouble>* CopyTreeToComplex();
     /**
-     * @brief Deep-copy this tree into a new real-valued tree.
+     * @brief Copy this real tree into a new real tree
+     *
+     * @details Only available for real coefficients. Copies nodes and coefficients.
      *
      * @return Pointer to a new tree, to be deleted by the caller
      */

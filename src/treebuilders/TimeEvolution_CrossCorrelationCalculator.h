@@ -39,16 +39,18 @@ namespace mrcpp {
  *
  * @brief Calculator for the operator tree of the free-particle time evolution operator
  *
- * @details The matrix elements between the scaling functions of two boxes of size h with distance l are the same integrals as in
- * the @ref CrossCorrelationCalculator, but with the kernel
+ * @details The matrix elements between the scaling functions of two boxes of size h (the children of the operator node)
+ * with distance l are the same integrals as in the @ref CrossCorrelationCalculator, but with the kernel
  * \f[
  *   g(u) = \frac{1}{\sqrt{4 \pi i a}} \exp \left( \frac{i u^2}{4a} \right) , \qquad a = \frac{t}{h^2}
  * \f]
- * in units of the box size. They are computed in one of two ways, depending on how fast the phase of the kernel changes:
- * - If it changes by at most one radian per box, \f$ (|l|+1)/(2a) \leq 1 \f$, with a series of power integrals. The coefficients
- *   are those of @ref SchrodingerEvolution_CrossCorrelation, the power integrals are computed by @ref JpowerIntegrals.
- * - Otherwise the kernel is projected onto scaling functions of order 2k+1 by quadrature. The matrix elements are then computed
- *   with the matrices of @ref CrossCorrelation, as for the other convolution operators.
+ * in units of the box size. They are computed in one of two ways, depending on how fast the phase of the kernel
+ * changes:
+ * - If it changes by at most one radian per box, \f$ (|l|+1)/(2a) \leq 1 \f$, with a series of power integrals. The
+ *   coefficients are those of @ref SchrodingerEvolution_CrossCorrelation, the power integrals are computed by
+ *   @ref JpowerIntegrals.
+ * - Otherwise the kernel is projected onto scaling functions of order 2k+1 by quadrature. The matrix elements are then
+ *   computed with the matrices of @ref CrossCorrelation, as for the other convolution operators.
  *
  * The calculator is used by the @ref TimeEvolutionOperator.
  *
@@ -77,7 +79,8 @@ public:
      * @brief Compute the matrix elements for the four children of a node
      * @param[in,out] node Operator node
      *
-     * @details The matrix elements are stored as scaling coefficients of the children, before the transform to the node itself.
+     * @details The matrix elements are stored as scaling coefficients of the children, before the transform to the node
+     * itself.
      */
     void applyCcc(MWNode<2, ComplexDouble> &node);
 

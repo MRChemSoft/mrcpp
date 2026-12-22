@@ -41,8 +41,8 @@ namespace mrcpp {
  * \f[
  *   g(r) = \sum_i c_i f_i(r)
  * \f]
- * by adding the scaling and wavelet coefficients of the corresponding nodes. No evaluation at quadrature points is needed. The
- * calculator is used by the function `add`.
+ * by adding the scaling and wavelet coefficients of the corresponding nodes. The calculator is used by the function
+ * `add`.
  *
  * Complex functions that are marked as conjugated (@ref MWTree::conjugate) enter with their complex conjugate. The
  * coefficients \f$ c_i \f$ are never conjugated.
@@ -51,8 +51,8 @@ template <int D, typename T> class AdditionCalculator final : public TreeCalcula
 public:
     /**
      * @brief Construct an addition calculator over a set of input trees
-     * @param[in] inp Vector of (coefficient, tree) pairs to be summed, the trees must exist as long as the calculator. Missing
-     * nodes are generated
+     * @param[in] inp Vector of (coefficient, tree) pairs to be summed. The vector is copied, the trees must exist as
+     * long as the calculator. Missing nodes are generated
      * @param conjugate If true, the complex conjugate of all functions is taken (in addition to their own mark, two
      * conjugations cancel)
      */

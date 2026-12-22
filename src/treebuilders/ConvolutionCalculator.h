@@ -40,26 +40,28 @@ namespace mrcpp {
  *
  * @brief Calculator for the application of a convolution operator
  *
- * @details Computes the nodes of the output function g = O f in the non-standard form of the operator. The operator is applied
- * separately at each scale: a node of g gets contributions from the nodes of f at the same scale, within the band width of
- * the operator. The T component, which connects scaling functions with scaling functions, is only used at the root scale
- * of the operator. The contributions of all scales must therefore be added up afterwards with
- * @ref MWTree::mwTransform (`TopDown`).
+ * @details Computes the nodes of the output function g = O f in the non-standard form of the operator. The operator is
+ * applied separately at each scale: a node of g gets contributions from the nodes of f at the same scale, within the
+ * band width of the operator. The T component, which connects scaling functions with scaling functions, is only used at
+ * the coarsest scale. This is the root scale of the operator, or that of the output tree if the input nodes are
+ * restricted (@ref startManipulateOperator). The contributions of all scales must therefore be added up afterwards with
+ * @ref MWTree::mwTransform (`TopDown`, without overwriting).
  *
  * A contribution is skipped if its estimated norm is below a threshold. The estimate is the product of the norms of the
- * operator components in all directions, the norm of the input component and the number of contributing components
- * within the band width. The threshold is
+ * operator components in all directions, the norm of the input component and the band size factor
+ * (@ref calcBandSizeFactor). The threshold is
  * \f[
  *   \epsilon \, \| g \| / \sqrt{M}
  * \f]
- * where \f$ \epsilon \f$ is the precision, M the number of terms of the operator and \f$ \| g \| \f$ the approximate norm of the
- * output tree while it is built (@ref TreeBuilder). As long as this norm is undefined, nothing is skipped.
+ * where \f$ \epsilon \f$ is the precision, multiplied by the factor from @ref setPrecFunction if there is one, M the
+ * number of terms of the operator and \f$ \| g \| \f$ the approximate norm of the output tree while it is built
+ * (@ref TreeBuilder). As long as this norm is undefined, this threshold is not used.
  *
- * The calculator is used by the function `apply` and its variants. Statistics are printed at print level 10, the time used
- * by each thread at level 20.
+ * The calculator is used by the function `apply` and its variants. Statistics are printed at print level 10, the time
+ * used by each thread at level 20.
  *
- * @warning The band widths of the operator must have been computed (@ref MWOperator::calcBandWidths) before the calculator is
- * constructed.
+ * @warning The band widths of the operator must have been computed (@ref MWOperator::calcBandWidths) before the
+ * calculator is constructed, and must not be changed until the calculation is finished.
  */
 template <int D, typename T> class ConvolutionCalculator final : public TreeCalculator<D, T> {
 public:
@@ -68,7 +70,8 @@ public:
      * @param p Precision of the screening, relative to the norm of the output function
      * @param[in] o Convolution operator, must exist as long as the calculator
      * @param[in,out] f Input function, must exist as long as the calculator. Missing nodes are generated
-     * @param depth Number of depths for which the band sizes are computed (at most `MaxDepth`)
+     * @param depth Number of depths for which the band sizes are computed. Must be larger than the depth of all output
+     * nodes below the root scale of the operator (aborts if larger than `MaxDepth`)
      */
     ConvolutionCalculator(double p, ConvolutionOperator<D> &o, FunctionTree<D, T> &f, int depth = MaxDepth);
     ~ConvolutionCalculator() override; ///< @brief Print the statistics
@@ -78,16 +81,21 @@ public:
      * @param[in,out] tree Output tree
      *
      * @details These are all nodes of the tree, not only the end nodes, since each scale has its own contribution. For
-     * periodic systems the nodes at the negative scales down to the root scale of the operator are included, unless the input
-     * nodes are restricted. They are created in both trees if necessary.
+     * periodic systems the nodes at the negative scales down to the root scale of the operator are included, unless the
+     * input nodes are restricted. They are created in both trees if necessary, and stay there until the caller deletes
+     * them with @ref FunctionTree::deleteGeneratedParents.
      *
-     * @return New vector with the nodes, must be deleted by the caller
+     * @return New vector with pointers to the nodes. The caller must delete the vector, not the nodes
      */
     MWNodeVector<D, T> *getInitialWorkVector(MWTree<D, T> &tree) const override;
 
     /**
      * @brief Set a function that scales the precision of the screening for each output node
-     * @param[in] prec_func Function that returns the factor for a given node index
+     * @param[in] prec_func Function that returns the factor for a given node index. It is copied, data that it refers
+     * to must exist as long as the calculator
+     *
+     * @warning The function is called by several threads at the same time. It must not change common data without
+     * protection.
      */
     void setPrecFunction(const std::function<double(const NodeIndex<D> &idx)> &prec_func) { this->precFunc = prec_func; }
 
@@ -95,8 +103,9 @@ public:
      * @brief Restrict the input nodes to those inside or outside of the unit cell
      * @param excUnit True: only nodes inside of the unit cell, false: only nodes outside
      *
-     * @details Used to compute the near field and the far field of periodic systems separately. Aborts during the calculation
-     * if the root scale of the operator is positive, or if it is negative and the nodes outside are requested.
+     * @details Used to compute the near field and the far field of periodic systems separately. Aborts during the
+     * calculation if the root scale of the operator is positive, or if it is negative and the nodes outside are
+     * requested.
      */
     void startManipulateOperator(bool excUnit) {
         this->manipulateOperator = true;
@@ -127,25 +136,28 @@ private:
      * @param[in] gNode Output node
      * @param[out] idx_band Index of each input node, the indices are appended
      *
-     * @details The largest band width of all terms and directions at this scale is used. The nodes are limited by the borders of
-     * the world, or by the reach of the operator for periodic systems. For periodic images the index differs from the
-     * index stored in the node.
+     * @details The largest band width of all terms and directions at this scale is used. The nodes are limited by the
+     * borders of the world, or by the reach of the operator for periodic systems. For periodic images the index differs
+     * from the index stored in the node.
      *
-     * @return New vector with the input nodes, must be deleted by the caller
+     * @return New vector with pointers to the input nodes. The caller must delete the vector, not the nodes
      */
     MWNodeVector<D, T> *makeOperBand(const MWNode<D, T> &gNode, std::vector<NodeIndex<D>> &idx_band);
 
     /**
-     * @brief Collect all input nodes in a range of indices, recursively over the directions
+     * @brief Collect the input nodes in a range of indices, recursively over the directions
      * @param[in,out] band Vector to which the nodes are appended
      * @param[in,out] idx_band Vector to which the indices are appended
      * @param[in,out] idx Lower corner of the range, unchanged at the end
      * @param[in] nbox Number of nodes in each direction
      * @param dim Present direction, the recursion starts with D-1
+     *
+     * @details If the input nodes are restricted, only those inside or outside of the unit cell are collected, see
+     * @ref startManipulateOperator.
      */
     void fillOperBand(MWNodeVector<D, T> *band, std::vector<NodeIndex<D>> &idx_band, NodeIndex<D> &idx, const int *nbox, int dim);
 
-    void initTimers();        ///< @brief Create the timers for all threads
+    void initTimers();        ///< @brief Create `mrcpp_get_max_threads()` timers of each kind
     void clearTimers();       ///< @brief Delete all timers
     void printTimers() const; ///< @brief Print the timers at print level 20
 
@@ -169,9 +181,9 @@ private:
      * @param depth Depth below the root scale of the operator
      * @param[in] bw Band widths of the term
      *
-     * @details For band widths that are not negative, the factor for a pair of components is the number of nodes within the band
-     * width times the number of pairs of components. The borders of the world are ignored, so it can be too large. The last
-     * column is the maximum of the row.
+     * @details For band widths that are not negative, the factor for a pair of components is the number of nodes within
+     * the band width times the number of pairs of components. The borders of the world are ignored, so it can be too
+     * large. The last column is the maximum of the row.
      */
     void calcBandSizeFactor(Eigen::MatrixXi &bs, int depth, const BandWidth &bw);
 
@@ -180,6 +192,7 @@ private:
      * @param[in,out] node Output node
      */
     void calcNode(MWNode<D, T> &node) override;
+
     /// @brief Print and reset the timers after each iteration
     void postProcess() override {
         printTimers();
@@ -204,16 +217,19 @@ private:
     void applyOperator(int i, OperatorState<D, T> &os);
 
     /**
-     * @brief Multiply the input coefficients with the operator matrices of all directions, and add the result to the output node
+     * @brief Multiply the input coefficients with the operator matrices of all directions, and add the result to the
+     * output node
      * @param[in,out] os State with the coefficients and matrices
      */
     void tensorApplyOperComp(OperatorState<D, T> &os);
 
     /**
-     * @brief Create the nodes at the negative scales down to the root scale of the operator, in the input and output tree
+     * @brief Create the nodes at the negative scales down to the root scale of the operator, in the input and output
+     * tree
      * @param[in,out] tree Output tree
      *
-     * @details Used for periodic systems. Nothing is done if the input nodes are restricted, see @ref startManipulateOperator.
+     * @details Used for periodic systems. Nothing is done if the input nodes are restricted, see
+     * @ref startManipulateOperator.
      */
     void touchParentNodes(MWTree<D, T> &tree) const;
 };

@@ -37,12 +37,14 @@ namespace mrcpp {
  *
  * @details The matrix elements of the convolution between the scaling functions of two boxes at the same scale n are
  * \f[
- *   \int \int \phi^n_{i, l_0}(x) \, K(x - y) \, \phi^n_{j, l_1}(y) \, dx \, dy
+ *   \int \int \phi^n_{i, l_1}(x) \, K(x - y) \, \phi^n_{j, l_0}(y) \, dx \, dy
  * \f]
- * They depend only on the distance between the boxes. The kernel is given as a @ref FunctionTree, with scaling functions of
- * order 2k+1. The integrals of products of three scaling functions are tabulated in @ref CrossCorrelation. The matrix
- * elements are therefore obtained by multiplying these matrices with the scaling coefficients of two neighbouring nodes of
- * the kernel. The result is transformed to the components T, B, C and A of the operator node.
+ * where \f$ l_1 \f$ is the box of the output function (direction 1 of the operator tree) and \f$ l_0 \f$ that of the
+ * input function (direction 0). They depend only on \f$ l_1 - l_0 \f$. The kernel is given as a @ref FunctionTree, with
+ * scaling functions of order 2k+1. The integrals of products of three scaling functions are tabulated in
+ * @ref CrossCorrelation. The matrix elements are therefore obtained by multiplying these matrices with the scaling
+ * coefficients of two neighbouring nodes of the kernel. The result is transformed to the components T, B, C and A of
+ * the operator node.
  *
  * The calculator is used by the @ref ConvolutionOperator for each term of the kernel.
  *
@@ -69,9 +71,11 @@ private:
     /**
      * @brief Compute the matrix elements for the four children of a node
      * @param[in,out] node Operator node
-     * @param[in] ccc Cache with the cross-correlation matrices for the type of the scaling basis
+     * @param[in,out] ccc Cache with the cross-correlation matrices for the type of the scaling basis, which are loaded
+     * if necessary
      *
-     * @details The matrix elements are stored as scaling coefficients of the children, before the transform to the node itself.
+     * @details The matrix elements are stored as scaling coefficients of the children, before the transform to the node
+     * itself.
      */
     template <int T> void applyCcc(MWNode<2> &node, CrossCorrelationCache<T> &ccc);
 };

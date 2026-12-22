@@ -36,9 +36,9 @@ namespace mrcpp {
  *
  * @brief Calculator for the projection of an analytic function onto the multiwavelet basis
  *
- * @details The function is evaluated at the quadrature points of the children of a node, which gives the scaling coefficients of
- * the children. These are transformed to the scaling and wavelet coefficients of the node itself. The calculator is used by
- * the function `project`.
+ * @details The function is evaluated at the quadrature points of the children of a node, which gives the scaling
+ * coefficients of the children. These are transformed to the scaling and wavelet coefficients of the node itself. The
+ * calculator is used by the function `project`.
  *
  * @warning The function is evaluated by several threads at the same time.
  */

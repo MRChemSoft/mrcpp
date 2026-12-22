@@ -38,11 +38,11 @@ namespace mrcpp {
  * \f[
  *   \int_0^1 \phi_i(x) \, f'(x) \, dx = \phi_i(1) \, f(1) - \phi_i(0) \, f(0) - \int_0^1 \phi_i'(x) \, f(x) \, dx
  * \f]
- * The boundary value f(1) is the weighted average of the values from this box and from its right neighbour, with the weights
- * 1-a and a. The value f(0) is that from this box and from its left neighbour, with the weights 1-b and b.
+ * The boundary value f(1) is the weighted average of the values from this box and from its right neighbour, with the
+ * weights 1-a and a. The value f(0) is that from this box and from its left neighbour, with the weights 1-b and b.
  *
- * For a node of the operator tree at scale n the matrix elements are multiplied by \f$ 2^{n+1} \f$, and transformed to the
- * components T, B, C and A of the operator node. The calculator is used by the @ref ABGVOperator.
+ * For a node of the operator tree at scale n the matrix elements are multiplied by \f$ 2^{n+1} \f$, and transformed to
+ * the components T, B, C and A of the operator node. The calculator is used by the @ref ABGVOperator.
  */
 class ABGVCalculator final : public TreeCalculator<2> {
 public:

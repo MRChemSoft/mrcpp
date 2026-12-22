@@ -37,12 +37,16 @@ namespace mrcpp {
  *
  * @brief Calculator for the application of a derivative operator
  *
- * @details Computes the derivative of a function in one direction. Unlike in the @ref ConvolutionCalculator, all four components of
- * the operator are applied at the scale of the end nodes, so there are no contributions from other scales. In the other
- * directions the coefficients are not changed. No contribution is skipped because of its size, so there is no precision.
+ * @details Computes the derivative of a function in one direction. Unlike in the @ref ConvolutionCalculator, all four
+ * components of the operator are applied at the scale of the end nodes, so there are no contributions from other
+ * scales. In the other directions the coefficients are not changed. There is no screening with a precision. The result
+ * is divided by the scaling factor of the world in this direction, to the power of the order of the operator.
  *
- * The calculator is used by the functions `apply`, `divergence` and `gradient` on a fixed grid, which must already be large enough
- * for the result. Statistics are printed at print level 10, the time used by each thread at level 20.
+ * The functions `apply`, `divergence` and `gradient` use it on a fixed grid: that of the input function, extended by
+ * the band width. Statistics are printed at print level 10, the time used by each thread at level 20.
+ *
+ * @warning The band widths of the operator must have been computed with @ref MWOperator::calcBandWidths, and must not
+ * be changed until the calculation is finished.
  */
 template <int D, typename T> class DerivativeCalculator final : public TreeCalculator<D, T> {
 public:
@@ -58,17 +62,19 @@ public:
     /**
      * @brief Get the nodes that are computed
      * @param[in] tree Output tree
-     * @return New vector with the end nodes of the tree, must be deleted by the caller
+     * @return New vector with pointers to the end nodes of the tree. The caller must delete the vector, not the nodes
      */
     MWNodeVector<D, T> *getInitialWorkVector(MWTree<D, T> &tree) const override;
 
     /**
-     * @brief Compute the derivative of a single node, without the tree
+     * @brief Compute the derivative of a single node, from a given input node instead of the input function
      * @param[in] fNode Input node, with computed norms
-     * @param[out] gNode Output node, the coefficients are overwritten
+     * @param[out] gNode Output node, not the same as @p fNode. The coefficients are overwritten and the norms computed
      *
-     * @warning Only for operators that do not couple neighbouring nodes, e.g. @ref ABGVOperator with a = b = 0. Band widths are not
-     * needed.
+     * @details Both nodes must refer to a tree, copies of tree nodes are allowed.
+     *
+     * @warning Only for operators that do not couple neighbouring nodes, e.g. @ref ABGVOperator with a = b = 0. Band
+     * widths are not needed.
      */
     void calcNode(MWNode<D, T> &fNode, MWNode<D, T> &gNode);
 
@@ -85,12 +91,13 @@ private:
     /**
      * @brief Collect the input nodes within the band width around an output node, in the direction of the derivative
      * @param[in] gNode Output node
-     * @param[out] idx_band Index of each input node, the indices are appended
+     * @param[out] idx_band Index of each input node, the indices are appended. For periodic images it differs from the
+     * index stored in the node
      * @return Vector with the input nodes, without those outside of the world
      */
     MWNodeVector<D, T> makeOperBand(const MWNode<D, T> &gNode, std::vector<NodeIndex<D>> &idx_band);
 
-    void initTimers();        ///< @brief Create the timers for all threads
+    void initTimers();        ///< @brief Create `mrcpp_get_max_threads()` timers of each kind
     void clearTimers();       ///< @brief Delete all timers
     void printTimers() const; ///< @brief Print the timers at print level 20
 
@@ -111,13 +118,13 @@ private:
      * @brief Apply the operator, for a given pair of nodes and components
      * @param[in,out] os State with the present nodes and components
      *
-     * @details Nothing is done if the nodes are outside of the band width, or if they or their components differ in one of the
-     * other directions.
+     * @details Nothing is done if the nodes are outside of the band width, or if they or their components differ in one
+     * of the other directions.
      */
     void applyOperator(OperatorState<D, T> &os);
 
     /**
-     * @brief Apply the operator to the output node at the same position, for a given pair of components
+     * @brief Apply the operator between two nodes at the same position, for a given pair of components
      * @param[in,out] os State with the present nodes and components
      *
      * @details The band width is taken to be zero.

@@ -40,13 +40,13 @@ namespace mrcpp {
  * these values, and the result is transformed back to the scaling and wavelet coefficients of the node.
  * The calculator is used by the function `treeMap`.
  *
- * @warning The map is evaluated by several threads at the same time.
+ * @warning The map is evaluated by several threads at the same time. It must not change common data without protection.
  */
 template <int D, typename T> class MapCalculator final : public TreeCalculator<D, T> {
 public:
     /**
      * @brief Construct the calculator for a given map and input function
-     * @param fm Map m
+     * @param fm Map m, data that it refers to must exist as long as the calculator
      * @param[in,out] inp Input function, must exist as long as the calculator. Missing nodes are generated
      */
     MapCalculator(FMap<T, T> fm, FunctionTree<D, T> &inp)
@@ -56,6 +56,7 @@ public:
 private:
     FunctionTree<D, T> *func; ///< Input function
     FMap<T, T> fmap;          ///< Map m
+
     /**
      * @brief Compute one node of the output function
      * @param[in,out] node_o Output node

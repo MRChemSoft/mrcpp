@@ -37,9 +37,9 @@ namespace mrcpp {
  * @brief Calculator for the operator tree of the smoothing derivative of Pavel Holoborodko
  *
  * @details The matrix elements between the scaling functions of two boxes are nonzero only for the same box and the two
- * neighbours. They are tabulated for boxes of size one, for each polynomial order, and are read from file. For a node of the
- * operator tree at scale n they are multiplied by \f$ 2^{p(n+1)} \f$, where p is the order of the derivative. The result is
- * transformed to the components T, B, C and A of the operator node.
+ * neighbours. They are tabulated for boxes of size one, separately for each available polynomial order, and are read
+ * from file. For a node of the operator tree at scale n they are multiplied by \f$ 2^{p(n+1)} \f$, where p is the order
+ * of the derivative. The result is transformed to the components T, B, C and A of the operator node.
  *
  * The calculator is used by the @ref PHOperator.
  */

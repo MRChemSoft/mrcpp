@@ -41,9 +41,9 @@ namespace mrcpp {
  * \f[
  *   g(r) = \prod_i c_i f_i(r)
  * \f]
- * The input functions are evaluated at the quadrature points of the children of a node. The values are multiplied, and the
- * result is transformed back to the scaling and wavelet coefficients of the node. The calculator is used by the function
- * `multiply`.
+ * The input functions are evaluated at the quadrature points of the children of a node. The values are multiplied, and
+ * the result is transformed back to the scaling and wavelet coefficients of the node. The calculator is used by the
+ * function `multiply`.
  *
  * Complex functions that are marked as conjugated (@ref MWTree::conjugate) enter with their complex conjugate. The
  * coefficients \f$ c_i \f$ are never conjugated.
@@ -52,7 +52,8 @@ template <int D, typename T> class MultiplicationCalculator final : public TreeC
 public:
     /**
      * @brief Construct the calculator for given factors
-     * @param[in] inp Coefficients and functions, which must exist as long as the calculator. Missing nodes are generated
+     * @param[in] inp Coefficients and functions. The vector is copied, the trees must exist as long as the calculator.
+     * Missing nodes are generated
      * @param conjugate If true, the complex conjugate of the first function is taken (in addition to its own mark, two
      * conjugations cancel)
      */

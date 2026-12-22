@@ -198,6 +198,8 @@ void share_function(CompFunction<3> &func, int src, int tag, MPI_Comm comm);
  * @details The contributions are added on the union of the grids. They must all have the same type. If the function of
  * rank 0 is zero, its metadata are replaced as well.
  *
+ * @warning The trees must not have generated nodes, see @ref FunctionTree::deleteGenerated.
+ *
  * @warning Collective: all ranks of the communicator must call it. On the other ranks the function can contain a part
  * of the sum afterwards.
  */
@@ -207,6 +209,8 @@ void reduce_function(double prec, CompFunction<3> &func, MPI_Comm comm);
  * @brief Send a function from rank 0 to all other ranks
  * @param[in,out] func Function, on all ranks except 0 overwritten as in @ref recv_function
  * @param comm Communicator
+ *
+ * @warning The trees must not have generated nodes, see @ref FunctionTree::deleteGenerated.
  *
  * @warning Collective: all ranks of the communicator must call it.
  */
@@ -219,6 +223,8 @@ void broadcast_function(CompFunction<3> &func, MPI_Comm comm);
  * @param comm Communicator
  *
  * @details Only the nodes are sent. Their coefficients are not defined afterwards and must not be used.
+ *
+ * @warning The trees must not have generated nodes, see @ref FunctionTree::deleteGenerated.
  *
  * @warning Collective: all ranks of the communicator must call it. On the other ranks the grid can contain a part of
  * the union afterwards.
@@ -235,6 +241,8 @@ template <typename T> void reduce_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tree, 
  *
  * @details Without MPI the union of the grids of all functions is computed.
  *
+ * @warning The trees must not have generated nodes, see @ref FunctionTree::deleteGenerated.
+ *
  * @warning Collective: all workers must call it.
  */
 template <typename T> void allreduce_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tree, std::vector<FunctionTree<3, T>> &Phi, MPI_Comm comm);
@@ -245,6 +253,8 @@ template <typename T> void allreduce_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tre
  * @param[in,out] tree Tree, on all ranks except 0 replaced by the nodes of rank 0. The coefficients are then not
  * defined and must not be used
  * @param comm Communicator
+ *
+ * @warning The trees must not have generated nodes, see @ref FunctionTree::deleteGenerated.
  *
  * @warning Collective: all ranks of the communicator must call it.
  */
@@ -260,6 +270,8 @@ template <typename T> void broadcast_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tre
  *
  * @details Only the first component of each function is taken into account. Without MPI the union of the grids of all
  * functions is computed.
+ *
+ * @warning The trees must not have generated nodes, see @ref FunctionTree::deleteGenerated.
  *
  * @warning Collective: all workers must call it.
  */

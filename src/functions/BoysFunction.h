@@ -57,11 +57,11 @@ public:
     double evalf(const Coord<1> &r) const override;
 
 private:
-    const int order;
+    const int order; ///< Order n of the Boys function
 
-    const double prec;
+    const double prec; ///< Precision for the projection of the integrand
 
-    MultiResolutionAnalysis<1> MRA;
+    MultiResolutionAnalysis<1> MRA; ///< MRA on [0,1] where the integrand is projected
 };
 
 } // namespace mrcpp

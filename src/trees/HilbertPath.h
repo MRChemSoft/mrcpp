@@ -79,7 +79,7 @@ public:
         this->path = p.path;
         return *this;
     }
-    short int getPath() const { return this->path; } ///< @return the current path */
+    short int getPath() const { return this->path; } ///< @return the current path
     /**
      * @brief Get path index of selected child
      *
@@ -106,15 +106,14 @@ private:
     /// Current Hilbert orientation state (table row selector).
     short int path{0};
 
-    /**
-     * @name Lookup tables (declared in header, defined in the .cpp)
-     * Each table has 2^D columns (up to 8 for D=3) and one row per state.
-     * 
+    /*
+     * Lookup tables (declared in header, defined in the .cpp)
+     * Each table has 8 columns, of which the first 2^D are used, and one row per state
+     * (1, 4 and 12 states for D = 1, 2 and 3).
      */
     static const short int pTable[][8]; ///< Next-state table: state × h -> state'
     static const int zTable[][8];       ///< Mapping: state × h -> z
     static const int hTable[][8];       ///< Mapping: state × z -> h
-    /** @} */
 };
 
 } // namespace mrcpp

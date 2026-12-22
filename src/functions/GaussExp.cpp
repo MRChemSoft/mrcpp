@@ -39,6 +39,7 @@ using namespace Eigen;
 
 namespace mrcpp {
 
+/// @brief Default parameter of @ref GaussExp::calcScreening
 template <int D> double GaussExp<D>::defaultScreening = 10.0;
 
 template <int D> GaussExp<D>::GaussExp(int nTerms) {

@@ -32,12 +32,14 @@ namespace mrcpp {
 
 /**
  * @class OperatorTree
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ *
  * @brief Base class for 2D operator trees in non-standard form
  *
  * @details
  * The tree is organized like any MW tree (roots/branches/leaves) but stores
  * operator coefficients. A per-depth **band width** (distance from the main
- * diagonal in translation space) can be estimated to prune negligible corner
+ * diagonal in translation space) can be estimated to prune negligible off-diagonal
  * blocks during application.
  */
 template <typename T = double> class OperatorTree : public MWTree<2, T> {
@@ -45,7 +47,7 @@ public:
     /**
      * @brief Construct an operator tree
      * @param[in] mra  Multi-resolution analysis (domain + basis) shared by the tree
-     * @param[in] np   “Norm precision” used when estimating/screening norms
+     * @param[in] np   “Norm precision” used when estimating/screening norms (aborts if negative)
      * @param[in] name Optional diagnostic name
      */
     OperatorTree(const MultiResolutionAnalysis<2> &mra, double np, const std::string &name = "nn");
@@ -61,24 +63,29 @@ public:
 
     /**
      * @brief Release any existing @ref BandWidth object and set the pointer to null
-     * @details Call this if the operator has changed and band widths must be recomputed
+     * @details Not needed before @ref calcBandWidth, which does the same
      */
     void clearBandWidth();
 
     /** @brief Calculates band widths of the non-standard form matrices
      *
-     * @param[in] prec: Precision used for thresholding
+     * @param[in] prec: Precision used for thresholding (negative: the norm precision of the tree)
      *
      * @details It is starting from \f$ l = 0 \f$ and updating the band width value each time we encounter
-     * considerable value while keeping increasing \f$ l \f$, that stands for the distance to the diagonal
+     * considerable value while keeping increasing \f$ l \f$, that stands for the distance to the diagonal.
+     * It stops at the first \f$ l \f$ without a considerable value. Considerable means a component norm above
+     * prec \f$ / (8 \cdot 2^{depth}) \f$, but at least above `MachinePrec`. This is repeated for each depth.
+     *
+     * @note Call @ref setupOperNodeCache first.
      */
     virtual void calcBandWidth(double prec = -1.0);
 
     /** @brief Checks if the distance to diagonal is bigger than the operator band width.
      *
      * @param[in] oTransl: distance to diagonal
-     * @param[in] o_depth: scaling order
-     * @param[in] idx: index corresponding to one of the matrices \f$ A, B, C \f$ or \f$ T \f$.ì
+     * @param[in] o_depth: depth in the operator tree, counted from its root scale
+     * @param[in] idx: index corresponding to one of the matrices \f$ A, B, C \f$ or \f$ T \f$,
+     * from 0 for \f$ T \f$ to 3 for \f$ A \f$ (see @ref OperatorNode::getComponent).
      *
      * @returns True if \b oTransl is outside of the band and False otherwise
      */
@@ -86,12 +93,13 @@ public:
 
     /** @brief Cleans up end nodes.
      *
-     * @param[in] trust_scale: there is no cleaning down below \b trust_scale (it speeds up operator building).
+     * @param[in] trust_scale: there is no cleaning down below \b trust_scale (it speeds up operator building),
+     * counted as a depth below the root scale.
      *
      * @details Traverses the tree and rewrites end nodes having branch node twins,
-     * i. e. identical with respect to scale and translation.
+     * i. e. identical with respect to scale and distance to the diagonal.
      * This method is very handy, when an adaptive operator construction
-     * can make a significunt noise at low scaling depth.
+     * can make a significant noise at low scaling depth.
      * Its need comes from the fact that mwTransform up cannot override
      * rubbish that can potentially stick to end nodes at a particular level,
      * and as a result spread further up to the root with mwTransform.
@@ -143,13 +151,8 @@ public:
     /**
      * @brief Regenerate all s/d-coeffs by backtransformation, starting at the bottom and thus purifying all coefficients
      * 
-     * @param overwrite If @c true, child coefficients may overwrite parent storage
-     * 
-     * @details Option to overwrite or add up existing
-     * coefficients of BranchNodes (can be used after operator application).
-     * Reimplementation of MWTree::mwTransform() without OMP, as calculation
-     * of OperatorNorm is done using random vectors, which is non-deterministic
-     * in parallel. FunctionTrees should be fine.
+     * @details Existing coefficients of BranchNodes are overwritten.
+     * Reimplementation of MWTree::mwTransformUp() without OMP.
      */    
     void mwTransformUp() override;
 
@@ -157,13 +160,12 @@ public:
     /**
      * @brief Regenerate all scaling coeffs by MW transformation of existing s/w-coeffs on coarser scales, starting at the rootNodes
      * 
-     * @param overwrite If @c true, child coefficients may overwrite existing scaling coefficients
+     * @param overwrite If @c true, the existing coefficients of the children are overwritten (the wavelet
+     * coefficients with zero), otherwise the new scaling coefficients are added to them
      * 
      * @details Option to overwrite or add up existing
-     * coefficients of BranchNodes (can be used after operator application).
-     * Reimplementation of MWTree::mwTransform() without OMP, as calculation
-     * of OperatorNorm is done using random vectors, which is non-deterministic
-     * in parallel. FunctionTrees should be fine.
+     * scaling coefficients (can be used after operator application).
+     * Reimplementation of MWTree::mwTransformDown() without OMP.
      */
     void mwTransformDown(bool overwrite) override;
 

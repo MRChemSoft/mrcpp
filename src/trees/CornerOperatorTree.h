@@ -30,6 +30,7 @@
 namespace mrcpp {
 
 /** @class CornerOperatorTree
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
  *
  * @brief Special case of the OperatorTree class
  *
@@ -38,7 +39,7 @@ namespace mrcpp {
  */
 template <typename T = double> class CornerOperatorTree final : public OperatorTree<T> {
 public:
-    /// Inherit the valid constructorfrom OperatorTree.
+    /// Inherit the valid constructor from OperatorTree.
     using OperatorTree<T>::OperatorTree;
 
     CornerOperatorTree(const CornerOperatorTree<T> &tree) = delete;
@@ -47,21 +48,26 @@ public:
 
     /** 
      * @brief Calculates band widths of the non-standard form matrices
-     * @param prec Precision used for thresholding
+     * @param prec Precision used for thresholding (negative: the norm precision of the tree)
      *
-     * @details It is starting from \f$ l = 2^n \f$ and updating the band width value each time we encounter
-     * considerable value while keeping decreasing down to \f$ l = 0 \f$, that stands for the distance to the diagonal.
-     * This procedure is repeated for each matrix \f$ A, B \f$ and \f$ C \f$.
+     * @details For each depth and each matrix \f$ T, A, B \f$ and \f$ C \f$ two distances to the diagonal
+     * are stored: the largest one with a considerable value as the band width, and the smallest one as the inner
+     * edge, below which the corner matrices vanish. Considerable means a component norm above prec/10, but
+     * at least above `MachinePrec`, at every depth.
+     *
+     * @note Call @ref setupOperNodeCache first.
      */
     void calcBandWidth(double prec = -1.0) override;
 
     /** 
-     * @brief Checks if the distance to diagonal is lesser than the operator band width
+     * @brief Checks if the distance to diagonal lies outside the band of considerable values
      * @param oTransl distance to diagonal
-     * @param o_depth scaling order
-     * @param idx index corresponding to one of the matrices \f$ A, B, C \f$ or \f$ T \f$
+     * @param o_depth depth in the operator tree, counted from its root scale
+     * @param idx index corresponding to one of the matrices \f$ A, B, C \f$ or \f$ T \f$,
+     * from 0 for \f$ T \f$ to 3 for \f$ A \f$ (see @ref OperatorNode::getComponent)
      *
-     * @returns True if @p oTransl is outside of the corner band (close to diagonal) and False otherwise.
+     * @returns True if @p oTransl is larger than the band width or, for \f$ A, B, C \f$, smaller than
+     * the inner edge (close to diagonal), and False otherwise.
      */
     bool isOutsideBand(int oTransl, int o_depth, int idx) override;
 

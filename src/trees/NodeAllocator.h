@@ -43,13 +43,13 @@ namespace mrcpp {
  * Nodes and their coefficient arrays are organized in **chunks** to reduce
  * allocation overhead and improve spatial locality. Indices into this storage
  * are referred to as *serial indices* (`sIdx`), which are stable within a
- * given tree instance until compaction or reassembly occurs.
+ * given tree instance until compaction occurs.
  *
- * ### Thread-safety
- * When MRCPP is built with OpenMP support (`MRCPP_HAS_OMP`), critical regions
- * in the allocator use locks to avoid races during allocation and pointer
- * retrieval. Callers are still responsible for higher-level synchronization
- * of tree edits.
+ * Thread-safety: When MRCPP is built with OpenMP support (`MRCPP_HAS_OMP`),
+ * @ref alloc, @ref dealloc, @ref init, @ref compress, @ref reassemble,
+ * @ref getNode_p and @ref getCoef_p hold a lock of the allocator to avoid races
+ * during allocation and pointer retrieval. The other functions take no lock.
+ * Callers are still responsible for higher-level synchronization of tree edits.
  */
 template <int D, typename T> class NodeAllocator final {
 public:
@@ -75,6 +75,8 @@ public:
      * 
      * @details Reserves space for chunk pointers to avoid excessive reallocation,
      * but does not allocate any chunks until needed.
+     *
+     * @note Only for D = 2, aborts otherwise.
      */
     NodeAllocator(OperatorTree<T> *tree, SharedMemory<T> *mem, int coefsPerNode, int nodesPerChunk);
 
@@ -84,14 +86,14 @@ public:
     /// Non-assignable.
     NodeAllocator<D, T> &operator=(const NodeAllocator<D, T> &tree) = delete;
 
-    /// Destructor; releases all owned chunks (nodes and coefficients).
+    /// Destructor; releases all owned chunks (nodes and coefficients). Shared coefficients are not released.
     ~NodeAllocator();
 
 
     /**
      * @brief Get pointer to a node object by serial index
      * @param[in] sIdx Serial index of the node
-     * @return Pointer to the @ref MWNode instance.
+     * @return Pointer to the @ref MWNode instance, or `nullptr` if @p sIdx is out of range.
      */
     MWNode<D, T> *getNode_p(int sIdx);
 
@@ -99,7 +101,7 @@ public:
     /**
      * @brief Get pointer to the coefficient array for a node
      * @param[in] sIdx Serial index of the node
-     * @return Pointer to 'T[coefsPerNode]' or 'nullptr' if unavailable.
+     * @return Pointer to 'T[coefsPerNode]' or 'nullptr' if @p sIdx is out of range.
      */
     T *getCoef_p(int sIdx);
 
@@ -107,25 +109,22 @@ public:
 
     /**
      * @brief Allocate a consecutive block of nodes
-     * @param[in] nNodes Number of nodes to allocate
-     * @param[in] coefs  If 'true', also ensure coefficient storage is available
+     * @param[in] nNodes Number of nodes to allocate, at most one chunk (@ref getMaxNodesPerChunk)
+     * @param[in] coefs  If 'true', a new chunk also gets coefficient storage
      * @return Serial index ('sIdx') of the first newly allocated node (the top of the stack)
      * 
      * @details Allocates a block of @p nNodes consecutive nodes, returning 
-     * the serial index of the first node in the block. If `coefs` is true,
-     * coefficient arrays are also allocated for each node. If there is not
-     * enough space in existing chunks, new chunks are allocated to satisfy
-     * the request
-     * 
+     * the serial index of the first node in the block. The block always lies
+     * within one chunk. If there is not enough space in existing chunks, a new
+     * chunk is allocated to satisfy the request, together with a coefficient
+     * chunk if `coefs` is true.
+     *
+     * Aborts if @p nNodes is not between 1 and the chunk size, or if the shared
+     * memory block is too small for a new coefficient chunk.
+     *
      * @warning Does not initialize the node objects; caller is responsible
      * for placement-new or similar
-     * 
-     * @warning If insufficient space is available, and allocation of new
-     * chunks fails, an exception is thrown and no nodes are allocated.
-     * 
-     * @throw std::bad_alloc if memory allocation fails.
-     * @throw std::runtime_error if insufficient space is available after
-     *         attempting to allocate new chunks.
+     *
      * @note May grow the underlying chunk arrays if space is exhausted.
      */
     int alloc(int nNodes, bool coefs = true);
@@ -133,45 +132,56 @@ public:
     /**
      * @brief Deallocate a node at serial index
      * @param[in] sIdx Serial index of the node to free
-     * @details Marks the node at serial index @p sIdx as free for future
-     * allocations. Does not destroy the node object or its coefficient array.
-     * It also updates the number of allocated nodes.
+     * @details Destroys the node object, including its lock, and marks the slot at
+     * serial index @p sIdx as free. The coefficient array of the slot is not freed.
+     * It also updates the number of allocated nodes. The slot is used again by
+     * @ref alloc once all slots above it are free too, or by @ref compress.
+     * Aborts if @p sIdx is invalid.
      *
      * @warning Does not shrink chunks; it only marks the slot as free.
      *
-     * @throw std::out_of_range if @p sIdx is invalid.
+     * @warning The node must not be used or locked afterwards.
      */
     void dealloc(int sIdx);
 
     /**
      * @brief Deallocate coefficient arrays for all nodes
      * @note Node objects remain allocated; only their coefficient buffers are freed.
+     *
+     * @warning Takes no lock: no other thread may use the allocator at the same time.
+     *
+     * @warning Shared coefficients are freed by deleting the @ref SharedMemory object, which
+     * is a collective operation of all ranks that share the memory.
      */
     void deallocAllCoeff();
 
     /**
      * @brief Pre-allocate a number of chunks
-     * @param[in] nChunks Number of chunks to append
+     * @param[in] nChunks Total number of chunks required, including the existing ones
      * @param[in] coefs   If 'true', allocate coefficient chunks as well
      *
-     * @details It reinitializes the allocator, allocating @p nChunks chunks
-     * (both nodes and coefficients, if @p coefs is true). It resized the
-     * stackStatus vectors with the new total capacity, and resets the
-     * allocation stack.
-     * 
-     * @note This method clears any previously allocated nodes and
-     * their coefficient buffers.
+     * @details It reinitializes the allocator, appending chunks until there are
+     * @p nChunks (both nodes and coefficients, if @p coefs is true). Existing
+     * chunks are kept. All slots are marked as free. Aborts if nChunks <= 0.
      *
-     * @throw If nChunks <= 0
+     * @note Typically followed by filling the chunks with the nodes of another
+     * tree and calling @ref reassemble.
+     *
+     * @warning All nodes must be deleted before: this method does not destroy them,
+     * and it does not reset the number of nodes.
      */
     void init(int nChunks, bool coefs = true);
 
     /**
      * @brief Fill all holes in the chunks with occupied nodes, then remove all empty chunks
-     * @return Number of nodes deleted during compaction
+     * @return Number of chunks deleted during compaction
      *
      * @details After compaction, serial indices may change internally; users
-     * should refresh any external mappings that depend on 'sIdx'.
+     * should refresh any external mappings that depend on 'sIdx'. The end node
+     * table of the tree is made again. Nothing is done if no chunk can be saved.
+     *
+     * @warning Nodes are moved in memory: pointers and references to nodes and
+     * coefficients from before the call are no longer valid.
      */
     int compress();
 
@@ -179,16 +189,20 @@ public:
      * @brief Drop trailing unused chunks to release memory.
      * @return Number of chunks deleted
      * 
-     * @details Scans chunks from the end towards the beginning, deleting any
-     * chunks that are completely unused. Stops when a chunk with at least
-     * one occupied node is found.
+     * @details Deletes all chunks after the one with the last occupied node.
+     * Shared coefficients are not freed, only the end of the used part of the
+     * shared memory is moved back.
+     *
+     * @warning Takes no lock: no other thread may use the allocator at the same time.
      */
     int deleteUnusedChunks();
 
     /**
      * @brief Traverse tree and redefine pointer, counter and tables
-     * @details Typically invoked after operations that reorder nodes without
-     * using @ref compress 
+     * @details Typically invoked after the chunks have been filled with the nodes of
+     * another tree, read from file or received from another MPI rank. The root
+     * nodes must come first. Pointers, node locks, node counters, end node table and
+     * square norm of the tree are set from the serial indices and norms of the nodes.
      */
     void reassemble();
 
@@ -210,7 +224,7 @@ public:
     /// @return Pointer to the i-th node chunk (contiguous block).
     MWNode<D, T> *getNodeChunk(int i) { return this->nodeChunks[i]; }
 
-    /// Print allocator status (chunks, usage, sizes) to stdout.
+    /// Print status, serial indices and @ref NodeIndex of every slot, chunk by chunk.
     void print() const;
 
 protected:
@@ -220,7 +234,7 @@ protected:
     int coefsPerNode{0};     ///< Number of coefficients per node.
     int maxNodesPerChunk{0}; ///< Capacity (in nodes) of each chunk.
 
-    std::vector<int> stackStatus{};          ///< Slot state (occupied/free).
+    std::vector<int> stackStatus{};          ///< Slot state (1: occupied, 0: free).
     std::vector<T *> coefChunks{};           ///< Coefficient chunk base pointers.
     std::vector<MWNode<D, T> *> nodeChunks{};///< Node chunk base pointers.
 
@@ -241,14 +255,14 @@ protected:
     /// Internal: get node pointer w/o locking (caller must synchronize).
     MWNode<D, T> *getNodeNoLock(int sIdx);
 
-    /// Move a block of nodes within chunks (used by @ref compress).
+    /// Move a block of sibling nodes to free slots (used by @ref compress). Shared coefficients are copied by rank 0 only.
     void moveNodes(int nNodes, int srcIdx, int dstIdx);
     /// Append a new chunk; if `coefs` is true, also append a coefficient chunk.
     void appendChunk(bool coefs);
 
-    /// Find next contiguous range of free slots starting at or after `sIdx`.
+    /// Find next free slot at or after `sIdx` with room for `nNodes` slots in the same chunk (at or above the stack top if none).
     int findNextAvailable(int sIdx, int nNodes) const;
-    /// Find next occupied slot at or after `sIdx`.
+    /// Find next occupied slot at or after `sIdx` (at or above the stack top if none).
     int findNextOccupied(int sIdx) const;
 
 #ifdef MRCPP_HAS_OMP

@@ -40,6 +40,7 @@ using namespace Eigen;
 
 namespace mrcpp {
 
+/// @brief Cache of the Legendre polynomials on [-1,1], with the degree as id
 using LegendreCache = ObjectCache<LegendrePoly>;
 
 LegendrePoly::LegendrePoly(int k, double n, double l)

@@ -59,7 +59,9 @@ template <int D, typename T = double>
 using FunctionTreeVector = std::vector<CoefsFunctionTree<D, T>>;
 
 /** @brief Remove all entries in the vector
- *  @param[in] fs: Vector to clear
+ *  @tparam D Spatial dimension (1, 2, or 3)
+ *  @tparam T Coefficient type (e.g. double, ComplexDouble)
+ *  @param[in,out] fs: Vector to clear
  *  @param[in] dealloc: Option to free FunctionTree pointer before clearing
  */
 template <int D, typename T>
@@ -147,7 +149,7 @@ FunctionTree<D, T> &get_func(FunctionTreeVector<D, T> &fs, int i) {
 }
 
 /**
- * @brief Access the FunctionTree at a given position (non-const).
+ * @brief Access the FunctionTree at a given position (const).
  *
  * @tparam D Spatial dimension (1, 2, or 3)
  * @tparam T Coefficient type (e.g. double, ComplexDouble)

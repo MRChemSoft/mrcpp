@@ -43,8 +43,8 @@ namespace mrcpp {
 template <int D, typename T>
 MWTree<D, T>::MWTree(const MultiResolutionAnalysis<D> &mra, const std::string &n)
         : MRA(mra)
-        , order(mra.getOrder())                          /// polynomial order
-        , kp1_d(math_utils::ipow(mra.getOrder() + 1, D)) /// nr of scaling coefficients \f$ (k+1)^D \f$
+        , order(mra.getOrder())                          // polynomial order
+        , kp1_d(math_utils::ipow(mra.getOrder() + 1, D)) // nr of scaling coefficients (k+1)^D
         , name(n)
         , squareNorm(-1.0)
         , rootBox(mra.getWorldBox()) {

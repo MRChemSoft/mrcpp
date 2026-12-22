@@ -107,10 +107,10 @@ public:
      * @details
      * Comparison rules (by order):
      *  1. NodeIndex with smallest N is considered smallest
-     *  2. NodeIndex with the first component of L be smaller is considered smaller
+     *  2. For equal N, the NodeIndex is smaller for which the first differing component of L is smaller
      *
      * @note
-     * Strict weak ordering provides strict weak ordering to enables usage in std::map
+     * Provides strict weak ordering, which enables usage in std::map
      */
     bool operator<(const NodeIndex<D> &idy) const {
         const NodeIndex<D> &idx = *this;
@@ -144,7 +144,7 @@ public:
     int &operator[](int d) { return this->L[d]; }
 
     /**
-     * @brief Const version of @ref &operator[]
+     * @brief Const version of the indexing operator
      * @param[in] d Index of wanted component
      * @return Translation vector component @p d
     */
@@ -153,7 +153,7 @@ public:
     /**
      * @brief Creates output stream of NodeIndex in readable format
      * @param o Output stream
-     * @return A formatted version of @o
+     * @return The output stream @p o
      * 
      * @details
      * Prints NodeIndex on the form "[ N | L0, L1, ... ]"
@@ -166,7 +166,7 @@ public:
     }
 
 private:
-    short int N{0};         ///< Length scale index 2^N
+    short int N{0};         ///< Length scale index, box length 2^(-N)
     std::array<int, D> L{}; ///< Translation index [x,y,z,...]
 };
 
@@ -187,7 +187,8 @@ template <int D> std::ostream &operator<<(std::ostream &o, const NodeIndex<D> &i
  * @return True if related
  *
  * @details @p a and @p b are related if they follow the relation rules described
- * in the @ref child() and @ref parent() constructors
+ * in the @ref NodeIndex::child and @ref NodeIndex::parent constructors, over any
+ * number of scales, or if they are equal
  */
 template <int D> bool related(const NodeIndex<D> &a, const NodeIndex<D> &b) {
     const auto &sr = (a.getScale() < b.getScale()) ? a : b;

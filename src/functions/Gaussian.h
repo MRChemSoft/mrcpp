@@ -39,7 +39,6 @@ namespace mrcpp {
  * @class Gaussian
  * 
  * @tparam D Spatial dimension (1, 2, or 3)
- * @tparam T Coefficient type (e.g. double, ComplexDouble)
  *
  * @brief Represent and manipulate Gaussian-type functions (GTFs)
  * 
@@ -47,9 +46,9 @@ namespace mrcpp {
  * representing Gaussian-type functions (GTFs) in D dimensions.
  * A GTF is defined as
  * \f$ f(\mathbf{r}) = C \prod_{d=0}^{D-1} g_d(r_d) \f$, where
- * \f$ g_d(r_d) = (r_d - p_d)^{\alpha_d} \exp[-\beta_d (r_d - p_d)^2] \f$.
- * Here, C is a global coefficient, p_d is the center position along axis d,
- * \alpha_d is the exponent for the monomial term, and \beta_d is the exponent for the Gaussian envelope.
+ * \f$ g_d(r_d) = (r_d - p_d)^{a_d} \exp[-\alpha_d (r_d - p_d)^2] \f$.
+ * Here, C is a global coefficient, \f$ p_d \f$ is the center position along axis d,
+ * \f$ a_d \f$ is the power of the monomial term, and \f$ \alpha_d \f$ is the exponent for the Gaussian envelope.
  * 
  * The class provides methods for evaluating the function at given points,
  * computing overlap integrals with other Gaussian functions, differentiating
@@ -79,7 +78,7 @@ public:
     Gaussian(const std::array<double, D> &a, double c, const Coord<D> &r, const std::array<int, D> &p);
 
     Gaussian<D> &operator=(const Gaussian<D> &gp) = delete; ///< Non-assignable; use clones.
-    virtual Gaussian<D> *copy() const = 0;                  ///< Virtual copy (clone).
+    virtual Gaussian<D> *copy() const = 0;                  ///< Virtual copy (clone), to be deleted by the caller.
     virtual ~Gaussian() = default;
 
     /** @name Evaluation API (to be implemented by subclasses) */
@@ -97,13 +96,15 @@ public:
      * @param dim Axis index in [0, D-1].
      * 
      * @return The value of the 1D Gaussian factor g_dim(r), dim = {0, .., D-1} -> x,y,z...
+     *
+     * @note The factor of direction 0 contains the global coefficient, the other factors do not.
      */
     virtual double evalf1D(double r, int dim) const = 0;
 
     /**
      * @brief Evaluate a set of points in D dimensions, arranged in the matrix form
      * @param[in] points Matrix (N×D): column d holds all coordinates along axis d.
-     * @param[out] values Matrix (N×D): on return, values(i,d) = evalf1D(points(i,d), d).
+     * @param[out] values Matrix (N×D): on return, values(i,d) = evalf1D(points(i,d), d). Must have the size of @p points on input.
      *
      * @note This does *not* multiply across dimensions; it only fills the
      *       per-axis factors column-wise for later tensor products.
@@ -126,17 +127,17 @@ public:
     virtual double calcSquareNorm() const = 0;
 
     
-    /// @brief Represent as a sum of Gaussians (pure or polynomial-times-Gaussian), suitable for pairwise operations; implemented by subclass
+    /// @brief Represent as a sum of Gaussians with a monomial in front (@ref GaussFunc), suitable for pairwise operations; implemented by subclass
     virtual GaussExp<D> asGaussExp() const = 0;
 
     /** @brief Generates a GaussExp that is semi-periodic around a unit-cell
      *
      * @returns Semi-periodic version of a Gaussian around a unit-cell
      * @param[in] period: The period of the unit cell
-     * @param[in] nStdDev: Number of standard diviations covered in each direction. Default 4.0
+     * @param[in] nStdDev: Number of standard deviations covered in each direction. Default 4.0
      *
-     * @details nStdDev = 1, 2, 3 and 4 ensures atleast 68.27%, 95.45%, 99.73% and 99.99% of the
-     * integral is conserved with respect to the integration limits.
+     * @details For a Gaussian without monomial, nStdDev = 1, 2, 3 and 4 ensures that in each direction at least
+     * 68.27%, 95.45%, 99.73% and 99.99% of the integral is conserved with respect to the integration limits.
      */
     GaussExp<D> periodify(const std::array<double, D> &period, double nStdDev = 4.0) const;
     ///@}
@@ -155,11 +156,16 @@ public:
     /** @name Screening and normalization */
     ///@{
     /**
-     * @brief Build ±nσ bounds around the center on each axis and enable screening
+     * @brief Build bounds around the center on each axis and enable screening
      *
-     * @param stdDeviations Number of standard deviations n used for the box
-     * 
-     * @note Used to cheaply cull tiles/intervals that cannot contribute
+     * @param stdDeviations Screening parameter s > 0, determines the size of the box
+     *
+     * @details The bounds on axis d are \f$ p_d \pm \sqrt{s/\alpha_d} \f$, which is \f$ \sqrt{2s} \f$ times the
+     * standard deviation \f$ \sigma_d = 1/\sqrt{2\alpha_d} \f$ in each direction. They are computed from the present
+     * center and exponents.
+     *
+     * @note With screening enabled the function evaluates to zero outside the bounds. @ref checkScreen uses them to
+     * cheaply cull tiles/intervals that cannot contribute.
      */
     void calcScreening(double stdDeviations);
 
@@ -178,6 +184,12 @@ public:
     /**
      * @brief Complete-the-square product of two *pure* Gaussians into *this*.
      *        Polynomial factors are handled in derived types (GaussFunc/GaussPoly).
+     * @param[in] lhs First Gaussian
+     * @param[in] rhs Second Gaussian
+     *
+     * @details Sets exponents, center and coefficient of *this*. The coefficients of @p lhs and @p rhs are NOT
+     * included: the new coefficient is \f$ \prod_d \exp[-\mu_d R_d^2] \f$, where R is the distance between the centers
+     * and \f$ \mu_d \f$ the reduced exponent \f$ \alpha_d \beta_d / (\alpha_d + \beta_d) \f$ of the two Gaussians.
      */
     void multPureGauss(const Gaussian<D> &lhs, const Gaussian<D> &rhs);
 
@@ -190,10 +202,13 @@ public:
 
     /** @name Screening access */
     ///@{
-    bool getScreen() const { return screen; }
+    bool getScreen() const { return screen; } ///< @return Whether screening is enabled
     /**
      * @brief Tile-level culling test for dyadic box at scale n and translation l
-     * @return True if the box is completely outside the screening bounds and can be skipped
+     * @param n Scale, the box has side length \f$ 2^{-n} \f$
+     * @param[in] l Translation, array of length D
+     * @return True if the box is completely outside the screening bounds and can be skipped, always false if
+     *         screening is disabled
      */
     bool checkScreen(int n, const int *l) const;
     ///@}
@@ -203,11 +218,11 @@ public:
     /** @name Parameter accessors */
     ///@{
     int getPower(int i) const { return power[i]; }                    ///< Get monomial power on axis i
-    double getCoef() const { return coef; }                   ///< Get monomial coefficient
-    double getExp(int i) const { return alpha[i]; }                   ///< Get monomial exponent on axis i
+    double getCoef() const { return coef; }                   ///< Get global coefficient
+    double getExp(int i) const { return alpha[i]; }                   ///< Get Gaussian exponent on axis i
     const std::array<int, D> &getPower() const { return power; }                      ///< Get monomial powers on the axis in an array
-    const std::array<double, D> &getPos() const { return pos; }                   ///< Get monomial positions on the axis in an array
-    std::array<double, D> getExp() const { return alpha; }                    ///< Get monomial exponent on the axis in an array
+    const std::array<double, D> &getPos() const { return pos; }                   ///< Get center coordinates in an array
+    std::array<double, D> getExp() const { return alpha; }                    ///< Get Gaussian exponents on the axis in an array
     ///@}
 
     /** @name Parameter mutators */
@@ -224,13 +239,13 @@ public:
     /** @brief Stream pretty-printer (delegates to virtual print()). */
     friend std::ostream &operator<<(std::ostream &o, const Gaussian<D> &gauss) { return gauss.print(o); }
 
-    friend class GaussExp<D>; ///< Allows GaussExp to access internals when assembling expansions.
+    friend class GaussExp<D>; ///< Allows GaussExp to call `isVisibleAtScale` and `isZeroOnInterval`.
 
 protected:
     /** @name Core parameters (POD) */
     ///@{
     bool screen;                 ///< If true, use [A,B] screening in fast checks (set via calcScreening / setScreen)
-    double coef;                 ///< Global scale factor (α in the docs above)
+    double coef;                 ///< Global scale factor (C in the docs above)
     std::array<int, D> power;    ///< Monomial powers per axis (non-negative integers)
     std::array<double, D> alpha; ///< Exponents per axis (>0). Controls width: σ_d = 1/√(2 α_d)
     Coord<D> pos;                ///< Center coordinates

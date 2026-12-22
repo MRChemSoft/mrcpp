@@ -44,15 +44,17 @@ namespace mrcpp {
  * @details
  * - Monodimensional Gaussian expansion:
  *
- * \f$ g(x) = \sum_{m=1}^M g_m(x) = \sum_{m=1}^M \alpha_m e^{-\beta (x-x^0)^2} \f$
+ * \f$ g(x) = \sum_{m=1}^M g_m(x) = \sum_{m=1}^M \alpha_m e^{-\beta_m (x-x_m)^2} \f$
  *
  * - Multidimensional Gaussian expansion:
  *
  * \f$ G(x) = \sum_{m=1}^M G_m(x) = \sum_{m=1}^M \prod_{d=1}^D g_m^d(x^d) \f$
  *
  * Each Gaussian-type functions (GTFs) is represented by a @ref Gaussian<D>
- * (base class) and is concretely either a pure Gaussian @ref GaussFunc<D> or a
+ * (base class) and is concretely either a Gaussian times a monomial @ref GaussFunc<D> or a
  * Gaussian times a Cartesian polynomial @ref GaussPoly<D>.
+ *
+ * @note Derivatives and products with other Gaussians are only implemented for expansions of @ref GaussFunc<D>.
  */
 template <int D> class GaussExp : public RepresentableFunction<D, double> {
 public:
@@ -60,9 +62,8 @@ public:
      * @brief Construct a Gaussian expansion and initialize each GTF to `nullptr`
      *
      * @param nTerms Number of GTFs (default 0)
-     * @param prec Unused here
      *
-     * @note After construction, populate GTFs via @ref setFunc or @ref append.
+     * @note After construction, populate the @p nTerms GTFs via @ref setFunc. @ref append adds further GTFs at the end.
      */
     GaussExp(int nTerms = 0);
 
@@ -83,8 +84,9 @@ public:
     /**
      * @brief Coulomb repulsion energy between all pairs in the Gaussian expansion, including self-interaction
      * @note Each GTF must be normalized to unit charge
-     * \f$ c = (\alpha/\pi)^{D/2} \f$ for this to be correct!
-     * Currently this function is only implemented for `D=3`.
+     * \f$ c = (\alpha/\pi)^{D/2} \f$, with all powers zero, for this to be correct!
+     * Currently this function is only implemented for `D=3` and isotropic exponents.
+     * @return Sum of @ref GaussFunc::calcCoulombEnergy over all i and j, where each pair \f$ i \neq j \f$ counts twice
      */
     double calcCoulombEnergy() const;
 
@@ -99,7 +101,7 @@ public:
 
     /**
      * @brief Build bounds around the center on each axis and enable screening for each GTF
-     * @param nStdDev Number of standard deviations used for the box
+     * @param nStdDev Screening parameter, determines the size of the box
      * @note See the implementation of GTF in @ref Gaussian<D>::calcScreening.
      */
     void calcScreening(double nStdDev = defaultScreening);
@@ -114,7 +116,7 @@ public:
     /**
      * @brief Generates a Gaussian expansion that is semi-periodic around a unit-cell
      * @param[in] period: The period of the unit cell
-     * @param[in] nStdDev: Number of standard diviations covered in each direction. Default 4.0
+     * @param[in] nStdDev: Number of standard deviations covered in each direction. Default 4.0
      * @return Semi-periodic version of a Gaussian expansion around a unit-cell
      *
      * @note See the implementation of each GTF in @ref Gaussian<D>::periodify.
@@ -161,6 +163,7 @@ public:
      * @brief Build a new Gaussian expansion by multiplying this expansion and a single @ref GaussPoly
      * @param g The single @ref GaussPoly
      * @return The new Gaussian expansion \f$ (\sum_{i} f_{i}) g = \sum_{i} g f_{i} \f$
+     * @warning Products with a @ref GaussPoly are currently not implemented.
      */
     GaussExp<D> mult(GaussPoly<D> &g);
 
@@ -178,7 +181,7 @@ public:
     /**
      * @brief Overload the + operator to return a new Gaussian expansion formed by combining this expansion with the other
      * @param g The other Gaussian expansion
-     * @return The new Gaussian expansion \f$ (\sum_{i} f_{i})(\sum_{j} g_{j}) = \sum_{ij} f_{i} g_{j} \f$
+     * @return The new Gaussian expansion with all GTFs from this expansion and the other
      */
     GaussExp<D> operator+(GaussExp<D> &g) { return this->add(g); }
     /**
@@ -203,6 +206,7 @@ public:
      * @brief Overload the * operator to return a new Gaussian expansion formed by multiplying this expansion and a single @ref GaussPoly
      * @param g The single @ref GaussPoly
      * @return The new Gaussian expansion \f$ (\sum_{i} f_{i}) g = \sum_{i} g f_{i} \f$
+     * @warning Products with a @ref GaussPoly are currently not implemented.
      */
     GaussExp<D> operator*(GaussPoly<D> &g) { return this->mult(g); }
     /**
@@ -218,7 +222,7 @@ public:
     /// @brief Get screening parameter
     double getScreening() const { return screening; }
 
-    /// @brief Get monomial exponent on the axis for the i-th GTF
+    /// @brief Get Gaussian exponents (one per axis) for the i-th GTF
     std::array<double, D> getExp(int i) const { return this->funcs[i]->getExp(); }
 
     /// @brief Get coefficient for the i-th GTF
@@ -255,9 +259,9 @@ public:
     void setFunc(int i, const GaussPoly<D> &g, double c = 1.0);
 
     /**
-     * @brief Set a single GTF for the i-th GTF in the expansion and scale its coefficient by a scalar
+     * @brief Set a @ref GaussFunc for the i-th GTF in the expansion and scale its coefficient by a scalar
      * @param i The i-th GTF
-     * @param g The @ref GaussPoly
+     * @param g The @ref GaussFunc
      * @param c The scalar
      * @note Existing i-th GTF will be deleted
      */
@@ -268,7 +272,7 @@ public:
 
     /**
      * @brief Enable/disable screening for this expansion and forward to all GTFs
-     * @details Conventionally, a positive @ref screening means "enabled" and
+     * @details Conventionally, a positive `screening` means "enabled" and
      * a negative value means "disabled".
      */
     void setScreen(bool screen);
@@ -319,11 +323,11 @@ public:
     friend class Gaussian<D>;
 
 protected:
-    std::vector<Gaussian<D> *> funcs;
+    std::vector<Gaussian<D> *> funcs; ///< The GTFs (owned), `nullptr` if not set
 
-    static double defaultScreening;
+    static double defaultScreening; ///< Default parameter of @ref calcScreening, initially 10
 
-    double screening{0.0};
+    double screening{0.0}; ///< Parameter of the last @ref calcScreening, negative if screening is disabled
 
     /**
      * @brief Implementation of stream printing (called by operator<<)
@@ -341,10 +345,10 @@ protected:
     bool isVisibleAtScale(int scale, int nPts) const override;
 
     /**
-     * @brief Quick check whether the expansion is essentially zero on [la,lb] per axis
-     * @param la Lower bounds array of length D
-     * @param øb Upper bounds array of length D
-     * @return true only if each GTF is effectively zero on [la,lb]
+     * @brief Quick check whether the expansion is essentially zero on [lb,ub] per axis
+     * @param lb Lower bounds array of length D
+     * @param ub Upper bounds array of length D
+     * @return true only if each GTF is effectively zero on [lb,ub]
      */
     bool isZeroOnInterval(const double *lb, const double *ub) const override;
 };

@@ -36,11 +36,11 @@ namespace function_utils {
  * gaussian distributions by means of the Obara-Saika recursive
  * scheme
  *
- * \f$ [ S_{ij} = \int_{-\infty}^{+\infty} \,\mathrm{d} x
+ * \f[ S_{ij} = \int_{-\infty}^{+\infty} \,\mathrm{d} x
  * (x-x_a)^{p_a}
  * (x-x_b)^{p_b}
  * e^{-c_a (x-x_a)^2}
- * e^{-c_b (x-x_b)^2} \f$
+ * e^{-c_b (x-x_b)^2} \f]
  *
  * @param power_a \f$ p_a     \f$
  * @param power_b \f$ p_b     \f$

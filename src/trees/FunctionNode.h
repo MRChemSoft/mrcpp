@@ -85,7 +85,7 @@ public:
      * @brief Generates child nodes with the @ref FlagGenNode bit flag set, and
      * abort if this node is already a branch node (see @ref FlagBranchNode)
      *
-     * @details This routine creates general or redundant child nodes for
+     * @details This routine creates generated child nodes for
      * temporary use. As a result, the tree's node counter remains unchanged,
      * and this node is marked only as a branch node (see @ref FlagBranchNode).
      */
@@ -103,7 +103,7 @@ public:
     /**
      * @brief Recursive deallocation of children and all their descendants.
      *
-     * @details This routine uses base class function @ref MWTree<D, T>::deleteChildren
+     * @details This routine uses base class function @ref MWNode<D, T>::deleteChildren
      * for the deallocation. Finally, this node is marked as an end node (see
      * @ref FlagEndNode).
      */
@@ -114,39 +114,56 @@ public:
      * @return The integral of type @p T
      *
      * @details Wrapper for function integration, that requires different
-     * methods depending on scaling type @ref FuncType. Integrates the function
+     * methods depending on scaling type `FuncType`. Integrates the function
      * represented on the node on the full support of the node. This routine
      * will return zero if the node does not have coeffcients, and abort if the
      * node has invalid type of scaling basis (Legendre or Interpol; see
      * MRCPP/constants.h).
+     *
+     * @note With scaling factors \f$ s_d \f$ of the world box the result lacks
+     * the factor \f$ \sqrt{\prod_d s_d} \f$, which @ref FunctionTree::integrate
+     * includes.
      */
     T integrate() const;
 
     /**
-     * @brief Set values from a vector to the node's coefficients, and update
-     * metadata of the node
-     * @param vec Column vector
+     * @brief Compute the node's coefficients from a vector of function values,
+     * and update metadata of the node
+     * @param[in] vec Function values in the quadrature points of the children, in
+     * the order of @ref MWNode<D, T>::getExpandedChildPts
      *
-     * @details This routine calls @ref MWTree<D, T>::setCoefBlock to set
-     * values from the vector, and update metadata of the node by caling
-     * @ref MWTree<D, T>::cvTransform, and @ref MWTree<D, T>::mwTransform. The
+     * @details This routine calls @ref MWNode<D, T>::setCoefBlock to set
+     * values from the vector, and transforms them to coefficients by calling
+     * @ref MWNode<D, T>::cvTransform, and @ref MWNode<D, T>::mwTransform. The
      * node is marked as having coefficients, and its square norm and component
-     * norms are also computed by @ref MWTree<D, T>::calcNorms.
+     * norms are also computed by @ref MWNode<D, T>::calcNorms.
      */
     void setValues(const Eigen::Matrix<T, Eigen::Dynamic, 1> &vec);
 
     /**
-     * @brief Extract the node's coefficients into a vector
-     * @param[out] vec Column vector resized to the number of coefficients of
-     * the node, see @ref MWTree<D, T>::getNCoefs
+     * @brief Compute the function values in the quadrature points of the children
+     * @param[out] vec Function values, resized to \f$ 2^D(k+1)^D \f$, in the order
+     * of @ref MWNode<D, T>::getExpandedChildPts
+     *
+     * @warning The coefficients of a regular node are transformed in place and
+     * back again: no other thread may use the node at the same time.
      */
     void getValues(Eigen::Matrix<T, Eigen::Dynamic, 1> &vec);
 
     /**
-     * @brief Get coefficients corresponding to absolute value of function
-     * @param[out] absCoefs Coefficients of type @p T
+     * @brief Get coefficients corresponding to the squared absolute value of function
+     * @param[out] absCoefs Coefficients of type @p T, an array with room for all
+     * coefficients of the node, see @ref MWNode<D, T>::getNCoefs
      *
-     * @note The absolute value of function is computed using std::norm().
+     * @details The function values in the quadrature points of the children are
+     * replaced by their squared absolute values, computed using std::norm(), and
+     * transformed back to coefficients. The coefficients of the node are unchanged.
+     *
+     * @note The node must have all \f$ 2^D(k+1)^D \f$ coefficients, that is, it
+     * must not be a generated node.
+     *
+     * @warning The coefficient pointer of the node is replaced during the
+     * calculation: no other thread may use the node at the same time.
      */
     void getAbsCoefs(T *absCoefs);
 
@@ -203,11 +220,12 @@ protected:
 
     /**
      * @brief Evaluate function at a point
-     * @param[in,out] r The point in space
+     * @param r The point in space, divided by the scaling factors of the world box
      * @return The evaluated result of type @p T
      *
-     * @details Evaluate all polynomials defined on the node found by
-     * @ref MWTree<D, T>::getChildIndex. Trigger an error if the node does not
+     * @details Evaluate all polynomials defined on the child node found by
+     * @ref MWNode<D, T>::getChildIndex, see @ref evalScaling. The children are
+     * generated if they do not exist. Print an error if the node does not
      * have coefficients. For periodic systems, the coordinate r will be mapped
      * to the [-1, 1] periodic cell if it is outside the unit cell, see
      * @ref periodic::coord_manipulation.
@@ -215,9 +233,12 @@ protected:
     T evalf(Coord<D> r);
 
     /**
-     * @brief Function evaluation
-     * @param[in] r Coordinate where the evaluation is performed at
+     * @brief Function evaluation, using the scaling part of the node only
+     * @param[in] r Coordinate where the evaluation is performed at, divided by the scaling factors of the world box
      * @return The evaluated result of type @p T
+     *
+     * @note With scaling factors \f$ s_d \f$ of the world box the result lacks the
+     * factor \f$ 1/\sqrt{\prod_d s_d} \f$, which @ref FunctionTree::evalf includes.
      */
     T evalScaling(const Coord<D> &r) const;
 
@@ -227,7 +248,7 @@ protected:
     /**
      * @brief Update the coefficients of the node by an MW transform of the
      * scaling coefficients of the children
-     * @note There is a specialization for @p D = 3,
+     * @note There is a specialization for @p D = 3 and real coefficients,
      * see @ref FunctionNode<3>::reCompress.
      */
     void reCompress() override;
@@ -241,8 +262,10 @@ protected:
      * integrate, as the work is already done when calculating its
      * coefficients. The coefficients of the node is defined as the projection
      * integral \f$ s_i = \int f(x)\phi_i(x)\mathrm{d}x \f$ and since the first
-     * Legendre function is the constant 1, the first coefficient is simply the
-     * integral of \f$ f(x) \f$.
+     * Legendre function is the constant \f$ 2^{Dn/2} \f$ on a node at scale
+     * \f$ n \f$, the integral of \f$ f(x) \f$ is simply
+     * \f$ 2^{-Dn/2} \f$ times the first coefficient. See @ref integrate for
+     * scaling factors.
      */
     T integrateLegendre() const;
 
@@ -252,20 +275,21 @@ protected:
      *
      * @details Integrate the function represented on the node on the full
      * support of the node. A bit more involved than in the Legendre basis, as
-     * is requires some coupling of quadrature weights.
+     * it requires some coupling of quadrature weights. See @ref integrate for
+     * scaling factors.
      */
     T integrateInterpolating() const;
 
     /**
-     * @brief Function integration, Interpolating basis
+     * @brief Function integration, from function values
      * @return The integral of type @p T
      *
-     * @details Integrate the function represented on the node on the full
-     * support of the node. A bit more involved than in the Legendre basis, as
-     * is requires some coupling of quadrature weights.
+     * @details Integrate by Gauss quadrature over the quadrature points of the
+     * children. The node must hold function values (see @ref getValues) in place
+     * of its coefficients, e.g. attached by @ref MWNode<D, T>::attachCoefs. This
+     * works for both types of scaling basis. The scaling factors of the world box
+     * are not included.
      */
-    //FIXME This routine has exactly the same documentation comment as
-    //      integrateInterpolating() in FunctionNode.cpp.
     T integrateValues() const;
 };
 
@@ -295,7 +319,8 @@ template <int D> double dot_scaling(const FunctionNode<D, double> &bra, const Fu
  * basis on the node on the full support of the nodes. The scaling basis is
  * fully orthonormal, and the inner product is simply the dot product of the
  * coefficient vectors. Assumes the nodes have identical support.
- * @note Conjugate of bra will be taken in case of complex values.
+ * @note Conjugate of bra will be taken in case of complex values. A tree flagged as
+ * conjugated (see @ref MWTree::setConjugate) enters conjugated once more.
  */
 template <int D> ComplexDouble dot_scaling(const FunctionNode<D, ComplexDouble> &bra, const FunctionNode<D, ComplexDouble> &ket);
 
@@ -310,7 +335,8 @@ template <int D> ComplexDouble dot_scaling(const FunctionNode<D, ComplexDouble> 
  * basis on the node on the full support of the nodes. The scaling basis is
  * fully orthonormal, and the inner product is simply the dot product of the
  * coefficient vectors. Assumes the nodes have identical support.
- * @note Conjugate of bra will be taken in case of complex values.
+ * @note Conjugate of bra will be taken in case of complex values. A tree flagged as
+ * conjugated (see @ref MWTree::setConjugate) enters conjugated once more.
  */
 template <int D> ComplexDouble dot_scaling(const FunctionNode<D, ComplexDouble> &bra, const FunctionNode<D, double> &ket);
 
@@ -325,7 +351,8 @@ template <int D> ComplexDouble dot_scaling(const FunctionNode<D, ComplexDouble> 
  * basis on the node on the full support of the nodes. The scaling basis is
  * fully orthonormal, and the inner product is simply the dot product of the
  * coefficient vectors. Assumes the nodes have identical support.
- * @note Conjugate of bra will be taken in case of complex values.
+ * @note The bra is real. The ket is only conjugated if its tree is flagged as conjugated
+ * (see @ref MWTree::setConjugate).
  */
 template <int D> ComplexDouble dot_scaling(const FunctionNode<D, double> &bra, const FunctionNode<D, ComplexDouble> &ket);
 
@@ -341,6 +368,7 @@ template <int D> ComplexDouble dot_scaling(const FunctionNode<D, double> &bra, c
  * basis on the node on the full support of the nodes. The wavelet basis is
  * fully orthonormal, and the inner product is simply the dot product of the
  * coefficient vectors. Assumes the nodes have identical support.
+ * The result is zero if one of the nodes is a generated node.
  * @note Conjugate of bra will be taken in case of complex values.
  */
 template <int D> double dot_wavelet(const FunctionNode<D, double> &bra, const FunctionNode<D, double> &ket);
@@ -356,7 +384,9 @@ template <int D> double dot_wavelet(const FunctionNode<D, double> &bra, const Fu
  * basis on the node on the full support of the nodes. The wavelet basis is
  * fully orthonormal, and the inner product is simply the dot product of the
  * coefficient vectors. Assumes the nodes have identical support.
- * @note Conjugate of bra will be taken in case of complex values.
+ * The result is zero if one of the nodes is a generated node.
+ * @note Conjugate of bra will be taken in case of complex values. A tree flagged as
+ * conjugated (see @ref MWTree::setConjugate) enters conjugated once more.
  */
 template <int D> ComplexDouble dot_wavelet(const FunctionNode<D, ComplexDouble> &bra, const FunctionNode<D, ComplexDouble> &ket);
 
@@ -371,7 +401,9 @@ template <int D> ComplexDouble dot_wavelet(const FunctionNode<D, ComplexDouble> 
  * basis on the node on the full support of the nodes. The wavelet basis is
  * fully orthonormal, and the inner product is simply the dot product of the
  * coefficient vectors. Assumes the nodes have identical support.
- * @note Conjugate of bra will be taken in case of complex values.
+ * The result is zero if one of the nodes is a generated node.
+ * @note Conjugate of bra will be taken in case of complex values. A tree flagged as
+ * conjugated (see @ref MWTree::setConjugate) enters conjugated once more.
  */
 template <int D> ComplexDouble dot_wavelet(const FunctionNode<D, ComplexDouble> &bra, const FunctionNode<D, double> &ket);
 
@@ -386,11 +418,10 @@ template <int D> ComplexDouble dot_wavelet(const FunctionNode<D, ComplexDouble> 
  * basis on the node on the full support of the nodes. The wavelet basis is
  * fully orthonormal, and the inner product is simply the dot product of the
  * coefficient vectors. Assumes the nodes have identical support.
- * @note Conjugate of bra will be taken in case of complex values.
+ * The result is zero if one of the nodes is a generated node.
+ * @note The bra is real. The ket is only conjugated if its tree is flagged as conjugated
+ * (see @ref MWTree::setConjugate).
  */
 template <int D> ComplexDouble dot_wavelet(const FunctionNode<D, double> &bra, const FunctionNode<D, ComplexDouble> &ket);
-
-//FIXME There are template specializations in FunctionNode.cpp, do we
-//      need to document them as well?
 
 } // namespace mrcpp

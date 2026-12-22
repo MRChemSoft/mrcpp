@@ -62,7 +62,7 @@ public:
     /**
      * @brief Check whether the row for @p depth is effectively empty
      * @param depth Depth to test
-     * @return True if @p depth is out of range or the last values of the row is < 0
+     * @return True if @p depth is out of range or the last value of the row (the cached maximum) is < 0
      */
     bool isEmpty(int depth) const;
 
@@ -75,21 +75,21 @@ public:
     /**
      * @brief Cached maximum width for a depth.
      * @param depth Depth to query.
-     * @return Max width at @p depth, or -1 if @p depth is out of range.
+     * @return Max width at @p depth, or -1 if @p depth is out of range or the row is empty.
      */
     int getMaxWidth(int depth) const { return (depth > getDepth()) ? -1 : this->widths(depth, 4); }
 
     /**
      * @brief Component width accessor.
      * @param depth Depth index
-     * @param index Component index
-     * @return Width for (@p depth, @p index), or -1 if @p depth is out of range.
+     * @param index Component in {0, 1, 2, 3}, in the order of @ref OperatorNode::getComponent
+     * @return Width for (@p depth, @p index), or -1 if @p depth is out of range or no width is set.
      */
     int getWidth(int depth, int index) const { return (depth > getDepth()) ? -1 : this->widths(depth, index); }
 
     /**
      * @brief Set component width and update the cached per-depth maximum.
-     * @param depth Depth to modify (0..getDepth()).
+     * @param depth Depth to modify.
      * @param index Component in {0, 1, 2, 3}.
      * @param wd    Non-negative band width.
      */

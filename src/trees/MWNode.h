@@ -63,7 +63,7 @@ public:
     /**
      * @brief MWNode copy constructor
      * @param[in] node  The original node
-     * @param allocCoef If true, allocate MW coefficients and copy from the original node
+     * @param allocCoef If true, allocate MW coefficients
      * @param SetCoef   If true and @p allocCoef is true, copy coefficients
      *
      * @details Creates loose nodes and optionally copy coefs. The node
@@ -74,7 +74,7 @@ public:
 
     MWNode<D, T> &operator=(const MWNode<D, T> &node) = delete;
 
-    /// @brief Recursive deallocation of a node and all its decendants
+    /// @brief Destructor, frees the coefficients of a loose node (child nodes are not deleted)
     virtual ~MWNode();
 
     /*
@@ -92,7 +92,7 @@ public:
     void setSerialIx(int Ix) { this->serialIx = Ix; }                                               ///< @param Ix The index in the serial tree
 
     const NodeIndex<D> &getNodeIndex() const { return this->nodeIndex; }                            ///< @return The index (scale and translation) for this node
-    const HilbertPath<D> &getHilbertPath() const { return this->hilbertPath; }                      // TODO document this
+    const HilbertPath<D> &getHilbertPath() const { return this->hilbertPath; }                      ///< @return The Hilbert path of this node (defines the Hilbert order of its children)
 
     Coord<D> getCenter() const;         ///< @return The coordinates of the centre of the node
     Coord<D> getUpperBounds() const;    ///< @return The upper bounds of the D-interval defining the node
@@ -100,17 +100,19 @@ public:
 
     /**
      * @brief Test if a given coordinate is within the boundaries of the node
-     * @param[in] r Point coordinates
+     * @param[in] r Point coordinates, divided by the scaling factors of the world box
      */
     bool hasCoord(const Coord<D> &r) const;
 
+    /// @brief Test if two nodes are compatible with respect to NodeIndex and tree
     /// @warning This method is currently not implemented.
     bool isCompatible(const MWNode<D, T> &node);
 
     /**
-     * @brief Test if the node is decending from a given NodeIndex, that is, if they have
-     * overlapping support
+     * @brief Test if a given NodeIndex is descending from this node, that is, if it has the
+     * same or a finer scale and lies within the support of this node
      * @param[in] idx the NodeIndex of the requested node
+     * @return True also if @p idx is the index of this node
      */
     bool isAncestor(const NodeIndex<D> &idx) const;
 
@@ -118,68 +120,72 @@ public:
     bool isDecendant(const NodeIndex<D> &idx) const;
 
     double getSquareNorm() const { return this->squareNorm; }                                                       ///< @return Squared norm of all 2^D (k+1)^D coefficients
-    double getMaxSquareNorm() const { return (maxSquareNorm > 0.0) ? maxSquareNorm : calcScaledSquareNorm(); }      ///< @return Largest squared norm among itself and descendants.
-    double getMaxWSquareNorm() const { return (maxWSquareNorm > 0.0) ? maxWSquareNorm : calcScaledWSquareNorm(); }  ///< @return Largest wavelet squared norm among itself and descendants.
+    double getMaxSquareNorm() const { return (maxSquareNorm > 0.0) ? maxSquareNorm : calcScaledSquareNorm(); }      ///< @return Largest scaled squared norm among itself and descendants
+    double getMaxWSquareNorm() const { return (maxWSquareNorm > 0.0) ? maxWSquareNorm : calcScaledWSquareNorm(); }  ///< @return Largest scaled wavelet squared norm among itself and descendants
 
     /**
      * @brief Calculate and return the squared scaling norm
-     * @return The scaling norm
+     * @return The squared scaling norm, or -1 if the norms are undefined
     */
     double getScalingNorm() const;
     /**
      * @brief Calculate and return the squared wavelet norm
-     * @return The squared wavelet norm
+     * @return The squared wavelet norm, or -1 if the norms are undefined
      */
     virtual double getWaveletNorm() const;
     /**
      * @param i The component index
-     * @return The squared norm of the component at the given index
+     * @return The norm (NOT the squared norm!) of the component at the given index, or -1 if undefined
      */
     double getComponentNorm(int i) const { return this->componentNorms[i]; }
 
     int getNCoefs() const { return this->n_coefs; }                 ///< @return The number of coefficients
     /**
-     * @brief Wraps the MW coefficients into an Eigen vector object
-     * @param[out] c The coefficient matrix
+     * @brief Copies the MW coefficients into an Eigen vector object
+     * @param[out] c The coefficient vector
      */
     void getCoefs(Eigen::Matrix<T, Eigen::Dynamic, 1> &c) const;
 
     void printCoefs() const; ///< @brief Printout of node coefficients
 
-    T *getCoefs() { return this->coefs; }               ///< @return The 2^D (k+1)^D MW coefficients
-    const T *getCoefs() const { return this->coefs; }   ///< @return The 2^D (k+1)^D MW coefficients
+    T *getCoefs() { return this->coefs; }               ///< @return The 2^D (k+1)^D MW coefficients (generated nodes: only the (k+1)^D scaling coefficients)
+    const T *getCoefs() const { return this->coefs; }   ///< @return The 2^D (k+1)^D MW coefficients (generated nodes: only the (k+1)^D scaling coefficients)
 
     /**
-     * @brief Returns the quadrature points of this node
+     * @brief Returns the quadrature points of this node for each cartesian direction
      *
      * @param[out] pts Quadrature points in a \f$ d \times (k+1) \f$ matrix form
      *
      * @details The original quadrature points are fetched and then
      * dilated and translated. For each cartesian direction \f$ \alpha =
      * x,y,z... \f$ the set of quadrature points becomes \f$ x^\alpha_i =
-     * 2^{-n} (x_i + l^\alpha \f$. By taking all possible
+     * 2^{-n} (x_i + l^\alpha) \f$. By taking all possible
      * \f$(k+1)^d\f$ combinations, they will then define a d-dimensional
      * grid of quadrature points.
+     *
+     * @note The scaling factors of the world box are not included.
      */
     void getPrimitiveQuadPts(Eigen::MatrixXd &pts) const;
 
     /**
-     * @brief Returns the quadrature points of this node
+     * @brief Returns the quadrature points of the children of this node for each cartesian direction
      *
-     * @param[out] pts Quadrature points in a \f$ d \times (k+1) \f$ matrix form
+     * @param[out] pts Quadrature points in a \f$ d \times 2(k+1) \f$ matrix form
      *
      * @details The original quadrature points are fetched and then
      * dilated and translated to match the quadrature points in the
      * children of this node. For each cartesian direction \f$ \alpha = x,y,z... \f$
      * the set of quadrature points becomes \f$ x^\alpha_i = 2^{-n-1} (x_i + 2 l^\alpha + t^\alpha) \f$, where \f$ t^\alpha =
-     * 0,1 \f$. By taking all possible \f$(k+1)^d\f$ combinations, they will
+     * 0,1 \f$. By taking all possible \f$2^d(k+1)^d\f$ combinations, they will
      * then define a d-dimensional grid of quadrature points for the child
      * nodes.
+     *
+     * @note The scaling factors of the world box are not included.
      */
     void getPrimitiveChildPts(Eigen::MatrixXd &pts) const;
 
     /**
-     * @brief Returns the quadrature points of this node
+     * @brief Returns the d-dimensional grid of quadrature points of this node
      *
      * @param[out] pts Expanded quadrature points in a \f$ d \times
      * (k+1)^d \f$ matrix form
@@ -187,18 +193,22 @@ public:
      * @details The primitive quadrature points are used to obtain a
      * tensor-product representation collecting all \f$ (k+1)^d \f$
      * vectors of quadrature points.
+     *
+     * @note The scaling factors of the world box are not included.
      */
     void getExpandedQuadPts(Eigen::MatrixXd &pts) const;
 
     /**
-     * @brief Returns the quadrature points of this node
+     * @brief Returns the d-dimensional grid of quadrature points of the children of this node
      *
      * @param[out] pts Expanded quadrature points in a \f$ d \times
      * 2^d(k+1)^d \f$ matrix form
      *
      * @details The primitive quadrature points of the children are used to obtain a
      * tensor-product representation collecting all \f$ 2^d (k+1)^d \f$
-     * vectors of quadrature points.
+     * vectors of quadrature points, one child after the other.
+     *
+     * @note The scaling factors of the world box are not included.
      */
     void getExpandedChildPts(Eigen::MatrixXd &pts) const;
 
@@ -263,19 +273,23 @@ public:
      * @param[in] coefs The coefficients to attach
      *
      * @note The number of coefficients must remain the same.
+     *
+     * @warning The previous coefficients are not freed, and the norms are not updated. A loose node deletes the
+     * attached array in its destructor: attach a null pointer first if the array belongs to someone else. For a
+     * node in a tree, attach the original coefficients again after use.
      */
     void attachCoefs(T *coefs);
 
-    void calcNorms();   ///< @brief Calculate and store square norm and component norms, if allocated.
-    void zeroNorms();   ///< @brief Set all norms to zero.
-    void clearNorms();  ///< @brief Set all norms to Undefined.
+    void calcNorms();   ///< @brief Calculate and store square norm and component norms (the node must have coefficients).
+    void zeroNorms();   ///< @brief Set square norm and component norms to zero.
+    void clearNorms();  ///< @brief Set square norm and component norms to Undefined (-1).
 
     /*
      * Implemented in child classes
      */
-    virtual void createChildren(bool coefs);
-    virtual void genChildren();
-    virtual void genParent();
+    virtual void createChildren(bool coefs);    ///< @brief Create children as regular nodes of the tree, with allocated coefficients if @p coefs is true
+    virtual void genChildren();                 ///< @brief Generate children with allocated coefficients (temporary nodes in function trees)
+    virtual void genParent();                   ///< @brief Generate a parent for a node without parent (used for periodic systems)
 
     /**
      * @brief Recursive deallocation of children and all their descendants
@@ -290,6 +304,7 @@ public:
     /**
      * @brief Coefficient-Value transform
      * @param operation Forward (coef->value) or backward (value->coef)
+     * @param firstchild If true, transform only the block of the first child; the other blocks are not usable afterwards
      *
      * @details This routine transforms the scaling coefficients of the node to the
      * function values in the corresponding quadrature roots (of its children).
@@ -297,7 +312,7 @@ public:
      * @note This routine assumes a 0/1 (scaling on child 0 and 1)
      *       representation, instead of s/d (scaling and wavelet).
      */
-    virtual void cvTransform(int operation, bool firstchild = false); // TODO document firstchild parameter
+    virtual void cvTransform(int operation, bool firstchild = false);
 
     /**
      * @brief Multiwavelet transform
@@ -308,9 +323,8 @@ public:
      * wavelet) representation. Bit manipulation is used in order to
      * determine the correct filters and whether to apply them or just
      * pass to the next couple of indexes. The starting coefficients are
-     * preserved until the application is terminated, then they are
-     * overwritten. With minor modifications this code can also be used
-     * for the inverse mw transform (just use the transpose filters) or
+     * overwritten. The inverse mw transform is done in the same way with
+     * the transpose filters. With minor modifications this code can also be used
      * for the application of an operator (using A, B, C and T parts of an
      * operator instead of G1, G0, H1, H0). This is the version where the
      * three directions are operated one after the other. Although this
@@ -328,20 +342,22 @@ public:
      * Recursive routine to find the node with a given NodeIndex. When an EndNode is
      * found, do not generate any new node, but rather give the value of the norm
      * assuming the function is uniformly distributed within the node.
+     *
+     * @return The norm (NOT the squared norm!)
      */
     double getNodeNorm(const NodeIndex<D> &idx) const;
 
     /*
      * Getters and setters
      */
-    bool hasParent() const { return (parent != nullptr) ? true : false; }   ///< @return Whether the node hsa a parent
+    bool hasParent() const { return (parent != nullptr) ? true : false; }   ///< @return Whether the node has a parent
     bool hasCoefs() const { return (this->status & FlagHasCoefs); }         ///< @return Whether the node has coefficients
     bool isEndNode() const { return (this->status & FlagEndNode); }         ///< @return Whether the node is an end node
     bool isGenNode() const { return (this->status & FlagGenNode); }         ///< @return Whether the node is a generated node
     bool isRootNode() const { return (this->status & FlagRootNode); }       ///< @return Whether the node is a root node
     bool isLeafNode() const { return not(this->status & FlagBranchNode); }  ///< @return Whether the node is a leaf node
     bool isAllocated() const { return (this->status & FlagAllocated); }     ///< @return Whether the node is fully allocated
-    bool isBranchNode() const { return (this->status & FlagBranchNode); }   ///< @return Whether the node is a leaf node
+    bool isBranchNode() const { return (this->status & FlagBranchNode); }   ///< @return Whether the node is a branch node
     bool isLooseNode() const { return (this->status & FlagLooseNode); }     ///< @return Whether the node is a loose node
 
     /**
@@ -351,13 +367,13 @@ public:
      */
     bool checkStatus(unsigned char mask) const { return (mask == (this->status & mask)); }
 
-    void setHasCoefs() { SET_BITS(status, FlagHasCoefs | FlagAllocated); }  ///< @brief Marks the node as having coefficients
+    void setHasCoefs() { SET_BITS(status, FlagHasCoefs | FlagAllocated); }  ///< @brief Marks the node as having coefficients, and as allocated
     void setIsEndNode() { SET_BITS(status, FlagEndNode); }                  ///< @brief Marks the node as an end node
     void setIsGenNode() { SET_BITS(status, FlagGenNode); }                  ///< @brief Marks the node as a generated node
     void setIsRootNode() { SET_BITS(status, FlagRootNode); }                ///< @brief Marks the node as a root node
     void setIsLeafNode() { CLEAR_BITS(status, FlagBranchNode); }            ///< @brief Marks the node as a leaf node
     void setIsAllocated() { SET_BITS(status, FlagAllocated); }              ///< @brief Marks the node as allocated
-    void setIsBranchNode() { SET_BITS(status, FlagBranchNode); }            ///< @brief Marks the node as a leaf node
+    void setIsBranchNode() { SET_BITS(status, FlagBranchNode); }            ///< @brief Marks the node as a branch node
     void setIsLooseNode() { SET_BITS(status, FlagLooseNode); }              ///< @brief Marks the node as a loose node
     void clearHasCoefs() { CLEAR_BITS(status, FlagHasCoefs); }              ///< @brief Clears the mark for having coefficients
     void clearIsEndNode() { CLEAR_BITS(status, FlagEndNode); }              ///< @brief Clears the mark for being an end node
@@ -365,6 +381,7 @@ public:
     void clearIsRootNode() { CLEAR_BITS(status, FlagRootNode); }            ///< @brief Clears the mark for being a root node
     void clearIsAllocated() { CLEAR_BITS(status, FlagAllocated); }          ///< @brief Clears the mark for being allocated
 
+    /// @brief Print the node content, see @ref print
     friend std::ostream &operator<<(std::ostream &o, const MWNode<D, T> &nd) { return nd.print(o); }
 
     // Friend classes that are allowed to operate on internals.
@@ -377,10 +394,11 @@ public:
     friend class FunctionNode<D, T>;
     friend class OperatorNode<T>;
     friend class DerivativeCalculator<D, T>;
-    bool isComplex = false;                 // TODO put as one of the flags
+    // TODO put as one of the flags
+    bool isComplex = false;                 ///< Flag for complex coefficients (currently not used)
     friend class FunctionTree<D, double>;   // required if a ComplexDouble tree access a double node from another tree!
     friend class FunctionTree<D, ComplexDouble>;
-    int childSerialIx{-1};                  ///< index of first child in a serial tree, or -1 for leaf nodes/end nodes
+    int childSerialIx{-1};                  ///< index of first child in a serial tree, or -1 for leaf nodes
 
 protected:
     MWTree<D, T> *tree{nullptr};            ///< Tree the node belongs to
@@ -388,11 +406,11 @@ protected:
     MWNode<D, T> *children[1 << D];         ///< Array of 2^D children (valid if branch node)
 
     double squareNorm{-1.0};                ///< Squared norm of all 2^D (k+1)^D coefficients
-    double componentNorms[1 << D];          ///< Squared norms of the separated 2^D components
-    double maxSquareNorm{-1.0};             ///< Maximum squared norm among the node and descendants
-    double maxWSquareNorm{-1.0};            ///< Maximum wavelet squared norm among the node and descendants
+    double componentNorms[1 << D];          ///< Norms (NOT squared) of the separated 2^D components
+    double maxSquareNorm{-1.0};             ///< Maximum scaled squared norm among the node and descendants, see @ref setMaxSquareNorm
+    double maxWSquareNorm{-1.0};            ///< Maximum scaled wavelet squared norm among the node and descendants
                                             ///< NB: must be set before used.
-    T *coefs{nullptr};                      ///< The 2^D (k+1)^D MW coefficients
+    T *coefs{nullptr};                      ///< The 2^D (k+1)^D MW coefficients (generated nodes: only the (k+1)^D scaling coefficients)
                                             ///< For example, in case of a one dimensional function \f$ f \f$
                                             ///< this array equals \f$ s_0, \ldots, s_k, d_0, \ldots, d_k \f$,
                                             ///< where scaling coefficients \f$ s_j = s_{jl}^n(f) \f$
@@ -444,14 +462,14 @@ protected:
     MWNode(MWNode<D, T> *parent, int cIdx);
 
     // Implemented in child classes
-    virtual void dealloc();
+    virtual void dealloc(); ///< @brief Remove the node from the tree and give its memory back to the NodeAllocator
 
     /**
      * @brief Recurse down until an EndNode is found, and then crop children below the given precision threshold
-     * @param prec The required precision
+     * @param prec The required precision, must be positive
      * @param splitFac Factor used in the split check (larger factor means tighter threshold for finer nodes)
      * @param absPrec Flag to switch from relative (false) to absolute (true) precision.
-     * @return Whether the crop was successful
+     * @return Whether the node is an EndNode afterwards
      */
     bool crop(double prec, double splitFac, bool absPrec);
 
@@ -477,15 +495,18 @@ protected:
     virtual void freeCoefs();
 
     /**
-     * @brief recursively set maxSquaredNorm and maxWSquareNorm of parent and descendants
+     * @brief recursively set maxSquareNorm and maxWSquareNorm of this node and its descendants
      *
      * @details
      * normalization is such that a constant function gives constant value,
-     * i.e. *not* same normalization as a squareNorm
+     * i.e. *not* same normalization as a squareNorm: the squared norms are scaled by \f$ 2^{Dn} \f$.
+     *
+     * @note The values are not updated when the coefficients or the descendants change later. Without this
+     * call @ref getMaxSquareNorm and @ref getMaxWSquareNorm return the scaled squared norms of the node alone.
      */
     void setMaxSquareNorm();
 
-    /// @brief Recursively reset maxSquaredNorm and maxWSquareNorm of parent and descendants to value -1
+    /// @brief Recursively reset maxSquareNorm and maxWSquareNorm of this node and its descendants to value -1
     void resetMaxSquareNorm();
 
     /// @return The scaled square norm.
@@ -523,7 +544,7 @@ protected:
     /**
      * @brief Forward MW transform to compute scaling coefficients of a single child
      * @param[in] cIdx The child index
-     * @param[in] overwrite If true, the coefficients of the children are
+     * @param[in] overwrite If true, the scaling coefficients of the child are
      * overwritten. If false, the values are summed to the already present
      * ones.
      *
@@ -534,6 +555,7 @@ protected:
     virtual void giveChildCoefs(int cIdx, bool overwrite = true);
 
     /** @brief Backward MW transform to compute scaling/wavelet coefficients of a parent
+     * @param overwrite Not used, the coefficients of the parent are always overwritten
      *
      * @details Takes a MWParent and generates coefficients, reverse operation from
      * giveChildrenCoefs.
@@ -564,7 +586,8 @@ protected:
 
     /**
      * @brief Routine to find the path along the tree
-     * @param[in] r The sought after node through the coordinates of a point in space
+     * @param[in] r The sought after node through the coordinates of a point in space,
+     * divided by the scaling factors of the world box
      *
      * @details Given a point in space, determines which child should be followed
      * to get to the corresponding terminal node.
@@ -575,17 +598,19 @@ protected:
      * @brief Fast check whether two nodes lie in different branches
      * @param rhs The node to compare against
      * @return true if two nodes lie in different branches
+     *
+     * @warning This method is currently not implemented.
      */
     bool diffBranch(const MWNode<D, T> &rhs) const;
 
     /**
      * @brief Node retriever that ALWAYS returns the requested node
      *
-     * @param[in] r The coordinates of a point in the node
-     * @param depth The depth to descend
+     * @param[in] r The coordinates of a point in the node, divided by the scaling factors of the world box
+     * @param depth The depth of the requested node, relative to the root scale
      * @return The node at the given coordinates
      *
-     * @details Recursive routine to find and return the node with a given NodeIndex.
+     * @details Recursive routine to find and return the node at a given depth that contains a given point.
      * This routine always returns the appropriate node, and will generate nodes
      * that does not exist. Recursion starts at this node and ASSUMES the
      * requested node is in fact decending from this node.
@@ -595,6 +620,7 @@ protected:
     /**
      * @brief Node retriever that ALWAYS returns the requested node, possibly without coefs
      * @param[in] idx The NodeIndex of the requested node
+     * @param create If true, missing nodes are created as regular nodes, otherwise as generated nodes
      * @return The node at the given node index
      *
      * @details Recursive routine to find and return the node with a given NodeIndex. This
@@ -602,6 +628,9 @@ protected:
      * does not exist. Recursion starts at this node and ASSUMES the requested
      * node is in fact descending from this node.
      * If create = true, the nodes are permanently added to the tree.
+     *
+     * @warning With create = true several threads must not create nodes in the same tree at
+     * the same time, see @ref threadSafeCreateChildren.
      */
     MWNode<D, T> *retrieveNode(const NodeIndex<D> &idx, bool create = false);
 
@@ -645,8 +674,8 @@ protected:
 
     /**
      * @brief Node retriever that returns requested Node or EndNode (const version)
-     * @param[in] r The coordinates of a point in the node
-     * @param depth The depth to descend
+     * @param[in] r The coordinates of a point in the node, divided by the scaling factors of the world box
+     * @param depth The depth of the requested node, relative to the root scale (negative: return the EndNode)
      * @return The node at the given coordinates
      *
      * @details Recursive routine to find and return the node given the
@@ -660,8 +689,8 @@ protected:
 
     /**
      * @brief Node retriever that returns requested Node or EndNode
-     * @param[in] r The coordinates of a point in the node
-     * @param depth The depth to descend
+     * @param[in] r The coordinates of a point in the node, divided by the scaling factors of the world box
+     * @param depth The depth of the requested node, relative to the root scale (negative: return the EndNode)
      * @return The node at the given coordinates
      *
      * @details Recursive routine to find and return the node given the
@@ -678,8 +707,8 @@ protected:
      * @param[in] idx The NodeIndex of the requested node
      * @return The requested node
      *
-     * @details Recursive routine to find and return the node given the
-     * coordinates of a point in space.  This routine returns the
+     * @details Recursive routine to find and return the node with a
+     * given NodeIndex.  This routine returns the
      * appropriate Node, or the EndNode on the path to the requested node,
      * and will never create or return GenNodes.  Recursion starts at at
      * this node and ASSUMES the requested node is in fact decending from
@@ -692,8 +721,8 @@ protected:
      * @param[in] idx The NodeIndex of the requested node
      * @return The requested node
      *
-     * @details Recursive routine to find and return the node given the
-     * coordinates of a point in space.  This routine returns the
+     * @details Recursive routine to find and return the node with a
+     * given NodeIndex.  This routine returns the
      * appropriate Node, or the EndNode on the path to the requested node,
      * and will never create or return GenNodes.  Recursion starts at at
      * this node and ASSUMES the requested node is in fact decending from
@@ -702,29 +731,32 @@ protected:
     MWNode<D, T> *retrieveNodeOrEndNode(const NodeIndex<D> &idx);
 
     /**
-     * @brief Creates scaling coefficients of children
+     * @brief Creates children and their scaling coefficients
      *
      * @details If the node is a leaf node, it takes the scaling&wavelet
-     * coefficients of the parent and it generates the scaling
+     * coefficients of this node and it generates the scaling
      * coefficients for the children and stores
-     * them consecutively in the corresponding block of the parent,
-     * following the usual bitwise notation. The new node is permanently added to the tree.
+     * them in the children. The new nodes are permanently added to the tree.
+     * The lock of this node is held meanwhile, so that several threads can ask for the same children.
+     *
+     * @warning Only this node is locked, but new nodes also change the node counter of the tree, see
+     * @ref MWTree::incrementNodeCount. Children of different nodes must not be created at the same time.
      */
     void threadSafeCreateChildren();
 
     /**
-     * @brief Generates scaling coefficients of children
+     * @brief Generates children and their scaling coefficients
      *
      * @details If the node is a leaf node, it takes the scaling&wavelet
-     * coefficients of the parent and it generates the scaling
+     * coefficients of this node and it generates the scaling
      * coefficients for the children and stores
-     * them consecutively in the corresponding block of the parent,
-     * following the usual bitwise notation.
+     * them in the children. The new nodes are generated nodes.
+     * The lock of this node is held meanwhile, so that several threads can ask for the same children.
      */
     void threadSafeGenChildren();
 
 
-    /// @brief Deallocation of all generated nodes
+    /// @brief Deallocation of all generated nodes below this node
     void deleteGenerated();
 
     /**
@@ -734,13 +766,13 @@ protected:
     virtual std::ostream &print(std::ostream &o) const;
 
     // Bit flags describing node state
-    static const unsigned char FlagBranchNode = B8(00000001);
-    static const unsigned char FlagGenNode    = B8(00000010);
-    static const unsigned char FlagHasCoefs   = B8(00000100);
-    static const unsigned char FlagAllocated  = B8(00001000);
-    static const unsigned char FlagEndNode    = B8(00010000);
-    static const unsigned char FlagRootNode   = B8(00100000);
-    static const unsigned char FlagLooseNode  = B8(01000000);
+    static const unsigned char FlagBranchNode = B8(00000001); ///< Node has children (not set: leaf node)
+    static const unsigned char FlagGenNode    = B8(00000010); ///< Generated node: temporary node below an end node, with scaling coefficients only
+    static const unsigned char FlagHasCoefs   = B8(00000100); ///< Coefficients are set
+    static const unsigned char FlagAllocated  = B8(00001000); ///< Memory for the coefficients is allocated
+    static const unsigned char FlagEndNode    = B8(00010000); ///< End node: finest regular node in its branch, may have generated children
+    static const unsigned char FlagRootNode   = B8(00100000); ///< Root node of the tree
+    static const unsigned char FlagLooseNode  = B8(01000000); ///< Loose node: not part of the tree, allocates and frees its own coefficients
 
 private:
     unsigned char status{0};  ///< Bit mask of @ref FlagBranchNode, @ref FlagGenNode, etc.

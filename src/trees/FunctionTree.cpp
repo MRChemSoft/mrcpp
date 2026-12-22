@@ -415,7 +415,6 @@ template <int D, typename T> void FunctionTree<D, T>::loadTree(const std::string
     print::time(10, "Time rewrite pointers", t2);
 }
 
-/** @returns Integral of the function over the entire computational domain */
 template <int D, typename T> T FunctionTree<D, T>::integrate() const {
 
     T result = 0.0;
@@ -454,7 +453,6 @@ template <int D, typename T> T FunctionTree<D, T>::integrateSide(int dim, bool p
     return jacobian * result;
 }
 
-/** @returns Integral of a representable function over the grid given by the tree */
 template <> double FunctionTree<3, double>::integrateEndNodes(RepresentableFunction_M &f) {
     // traverse tree, and treat end nodes only
     std::vector<FunctionNode<3> *> stack; // node from this

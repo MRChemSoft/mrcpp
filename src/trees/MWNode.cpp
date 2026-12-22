@@ -23,10 +23,6 @@
  * <https://mrcpp.readthedocs.io/>
  */
 
-/**
- *  Simple n-dimensional node
- */
-
 #include "MWNode.h"
 #include "MWTree.h"
 #include "NodeAllocator.h"
@@ -819,8 +815,6 @@ template <int D, typename T> bool MWNode<D, T>::hasCoord(const Coord<D> &r) cons
     return true;
 }
 
-/** Testing if nodes are compatible wrt NodeIndex and Tree (order, rootScale,
- * relPrec, etc). */
 template <int D, typename T> bool MWNode<D, T>::isCompatible(const MWNode<D, T> &node) {
     (void)node;
     NOT_IMPLEMENTED_ABORT;

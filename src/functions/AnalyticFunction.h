@@ -37,7 +37,7 @@ namespace mrcpp {
  * @tparam D Spatial dimension (1, 2, or 3)
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  *
- * @brief Implementation of @ref RepresentableFunction for the datatype double
+ * @brief Implementation of @ref RepresentableFunction for an analytic function given as a callable, e.g. a lambda
  */
 template <int D, typename T = double>
 class AnalyticFunction : public RepresentableFunction<D, T> {
@@ -85,7 +85,7 @@ public:
      *
      * @details Checks if the point is within bounds before evaluating
      * 
-     * @return The function value at point @p r
+     * @return The function value at point @p r, zero if @p r is out of bounds
      */
     T evalf(const Coord<D> &r) const override {
         T val = 0.0;

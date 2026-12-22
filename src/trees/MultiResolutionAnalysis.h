@@ -43,26 +43,26 @@ namespace mrcpp {
  * The MultiResolutionAnalysis (MRA) objects bundles information that must be shared for 
  * compatible functions and operators:
  * - Computational domain (see @ref BoundingBox)
- * - MultiResolution scaling basis, as a polynomial order (see @ref ScalingBasis)
- * - Maximum refinement depth, relative to the world’s root scale (= @ref maxDepth by default)
+ * - MultiResolution scaling basis, type and polynomial order (see @ref ScalingBasis)
+ * - Maximum refinement depth, relative to the world’s root scale (= `MaxDepth` by default)
  * 
  * Class also contains useful functions to compare MRA objects, 
- * find max and min box sizes and print a human readable diagnostic for the MRA.
+ * find max and min distances and print a human readable diagnostic for the MRA.
  */
 template <int D>
 class MultiResolutionAnalysis final {
 public:
     /**
-     * @brief Construct from a symmetric domain and a basis order
+     * @brief Construct from integer domain bounds, equal in all directions, and a basis order
      *
-     * @param[in] bb    2-element integer array defining domain bounds
+     * @param[in] bb    2-element integer array defining domain bounds, {-L, L} or {0, L}
      * @param[in] order Polynomial order of the multiwavelet basis
-     * @param[in] depth Maximum refinement depth (relative to root scale). Default is \ref MaxDepth
+     * @param[in] depth Maximum refinement depth (relative to root scale). Default is `MaxDepth`
      *
      * @details
      * Constructor of the MultiResolutionAnalysis class from scratch.
-     * The scaling basis type is chosen by MRCPP defaults for the given @p order.
-     * The root scale is inferred from @p bb to keep the per-dimension scaling factor in (1, 2).
+     * The scaling basis is an @ref InterpolatingBasis of the given @p order.
+     * The root scale is inferred from @p bb to keep the per-dimension scaling factor in [1, 2).
      */
     MultiResolutionAnalysis(std::array<int, 2> bb, int order, int depth = MaxDepth);
 
@@ -71,10 +71,10 @@ public:
      *
      * @param[in] bb    BoundingBox object representing the computational domain
      * @param[in] order Polynomial order of the multiwavelet basis
-     * @param[in] depth Maximum refinement depth (relative to root scale). Default is \ref MaxDepth
+     * @param[in] depth Maximum refinement depth (relative to root scale). Default is `MaxDepth`
      *
      * @details
-     * Creates a MRA object from pre-existing BoundingBox, @p bb, object with a polynomial, @ref p, order to set the basis 
+     * Creates a MRA object from pre-existing BoundingBox, @p bb, object with an @ref InterpolatingBasis of the given @p order
      * and the maximum amount of allowed refinement in a node, @p depth.
      */
     MultiResolutionAnalysis(const BoundingBox<D> &bb, int order, int depth = MaxDepth);
@@ -84,7 +84,7 @@ public:
      *
      * @param[in] bb    BoundingBox object representing the computational domain
      * @param[in] sb    Polynomial basis (MW) as a ScalingBasis object
-     * @param[in] depth Maximum refinement depth (relative to root scale). Default is \ref MaxDepth
+     * @param[in] depth Maximum refinement depth (relative to root scale). Default is `MaxDepth`
      
      * @details
      * Creates a MRA object from pre-existing BoundingBox, @p bb, and ScalingBasis, @p sb, objects 
@@ -124,8 +124,7 @@ public:
 
     /**
      * @brief Convenience: compute a maximal relevant distance
-     * @return Maximum distance of computational (world) domain
-     * @note The exact definition is basis-dependent
+     * @return Length of the diagonal of the computational (world) domain
      */
     double calcMaxDistance() const;
 
@@ -133,7 +132,7 @@ public:
      * @brief Equality operator for the MultiResolutionAnalysis class (basis, domain, depth)
      *
      * @param[in] mra: MRA object, taken by constant reference
-     * @returns True if both MRAs have the same polynomial basis, computational domain and maximum depth
+     * @returns True if both MRAs have the same polynomial basis, computational domain (as compared by @ref BoundingBox) and maximum depth
      *
      * @note Two MRAs must be equal to allow mixing functions/operators
      */
@@ -142,7 +141,7 @@ public:
     /**
      * @brief Inequality operator for the MultiResolutionAnalysis class (basis, domain, depth)
      * @param[in] mra: MRA object, taken by constant reference
-     * @returns True if MRAs have different polynomial basis, computational domain or maximum depth
+     * @returns True if MRAs have different polynomial basis, computational domain (as compared by @ref BoundingBox) or maximum depth
      */
     bool operator!=(const MultiResolutionAnalysis<D> &mra) const;
 

@@ -28,21 +28,21 @@
  * @brief Iteration helpers for traversing multiwavelet trees.
  *
  * @details
- * This header provides a depth-aware iterator over the nodes of a @ref MWTree.
+ * This header provides a depth-aware iterator over the nodes of a `MWTree`.
  * It supports different **traversal directions** and **node-ordering schemes**,
  * selected via constants defined in @c MRCPP/constants.h:
  * - Traversal mode: @c TopDown or @c BottomUp
  *   In the @c TopDown mode, one iterates from the first root node and recursively 
  *   over the children
  *   In the @c BottomUp mode, one first traverses the tree all the way down to the 
- *   leaves and then starts iteratig from there
+ *   leaves and then starts iterating from there
  * - Iterator type:  @c Lebesgue (Z-order) or @c Hilbert
  *
- * The iterator yields @ref MWNode instances in the requested sequence determined by 
+ * The iterator yields `MWNode` instances in the requested sequence determined by 
  * the parameters above
  *
- * The file contains two classes: @ref TreeIterator and @ref IteratorNode.
- * The @ref TreeIterator is the main interface for users, while the @ref IteratorNode 
+ * The file contains two classes: `TreeIterator` and `IteratorNode`.
+ * The `TreeIterator` is the main interface for users, while the `IteratorNode` 
  * is mainly a placeholder for a few node-specific flags.
  *
  * @par Example
@@ -75,13 +75,13 @@ namespace mrcpp {
  * @tparam T Coefficient type (e.g. double,  ComplexDouble) 
  *
  * @details
- * The iterator traverses the tree starting the root node(s), producing nodes
+ * The iterator traverses the tree starting from the root node(s), producing nodes
  * according to:
  * - a **traversal direction** ( @c TopDown or @c BottomUp), and
  * - an **ordering scheme** within siblings ( @c Lebesgue or @c Hilbert).
  *
  * The behavior can be refined with:
- * - @ref setReturnGenNodes() to toggle inclusion of generated (non-leaf) nodes,
+ * - @ref setReturnGenNodes() to toggle inclusion of generated nodes (below the end nodes),
  * - @ref setMaxDepth() to limit the traversal depth,
  * - @ref setTraverse() / @ref setIterator() to change policies at runtime.
  *
@@ -115,7 +115,7 @@ public:
     void setIterator(int iterator);///< @param iterator set Iterator type (@c Lebesgue or @c Hilbert).
     MWNode<D, T> &getNode() { return *this->state->node; } ///< @return Reference to the node yielded by the last successful @ref next() / @ref nextParent().
     /**
-     * @brief Bind the iterator to a tree and reset traversal state.
+     * @brief Bind the iterator to a tree and reset traversal state, including the depth limit.
      *
      * @param tree Tree to traverse.
      */
@@ -160,9 +160,9 @@ protected:
     int mode;                   ///< Traversal mode (@c TopDown or @c BottomUp).
     int type;                   ///< Iterator type (@c Lebesgue or @c Hilbert).
     int maxDepth;               ///< Max depth limit; negative means unlimited.
-    bool returnGenNodes{true};  ///< If @c true, also return generated (non-leaf) nodes.
+    bool returnGenNodes{true};  ///< If @c true, also return generated nodes (below the end nodes).
     IteratorNode<D, T> *state;                  ///< Current traversal frame.
-    IteratorNode<D, T> *initialState;           ///< Initial frame for the current root.
+    IteratorNode<D, T> *initialState;           ///< First frame (bottom of the stack), for the first root node.
 
     int getChildIndex(int i) const; ///< @brief Map logical child order [0..2^D) to actual child index based on @ref type.
 /**
@@ -174,13 +174,13 @@ protected:
  */
     bool tryParent(); ///< @return @c true if the parent node should be returned.
     bool tryChild(int i);///< @return @c true if the child at index @p i should be returned.
-    bool tryNode(); ///< @return @c true if the current node shuld be returned.
+    bool tryNode(); ///< @return @c true if the current node should be returned.
     bool tryNextRoot(); ///< @return @c true if the next root node should be returned.
     bool tryNextRootParent(); ///< @return @c true if the parent of the next root node is available and should be returned.
 /** @} */
     void removeState(); ///< @brief Remove the current traversal frame from the stack.
-    bool checkDepth(const MWNode<D, T> &node) const; ///< @return @c true if the node is within the max depth limit.
-    bool checkGenerated(const MWNode<D, T> &node) const; ///< @return @c true if the generated nodes should be included.
+    bool checkDepth(const MWNode<D, T> &node) const; ///< @return @c true if the children of the node are within the max depth limit.
+    bool checkGenerated(const MWNode<D, T> &node) const; ///< @return @c false if the children of the node are generated nodes that should not be included.
 };
 
 /**

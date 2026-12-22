@@ -105,11 +105,6 @@ template <int D, typename T> T FunctionNode<D, T>::integrateLegendre() const {
     return two_n * this->getCoefs()[0];
 }
 
-/** Function integration, Interpolating basis.
- *
- * Integrates the function represented on the node on the full support of the
- * node. A bit more involved than in the Legendre basis, as is requires some
- * coupling of quadrature weights. */
 template <int D, typename T> T FunctionNode<D, T>::integrateInterpolating() const {
     int qOrder = this->getKp1();
     getQuadratureCache(qc);
@@ -141,11 +136,6 @@ template <int D, typename T> T FunctionNode<D, T>::integrateInterpolating() cons
     return two_n * sum;
 }
 
-/** Function integration, Interpolating basis.
- *
- * Integrates the function represented on the node on the full support of the
- * node. A bit more involved than in the Legendre basis, as is requires some
- * coupling of quadrature weights. */
 template <int D, typename T> T FunctionNode<D, T>::integrateValues() const {
     int qOrder = this->getKp1();
     getQuadratureCache(qc);
@@ -218,11 +208,8 @@ template <int D, typename T> void FunctionNode<D, T>::getValues(Matrix<T, Eigen:
     }
 }
 
-/**
- * Leaves the original coefficients unchanged.
- * Note that we must use T and not double, even if the norms are double, because
- * the transforms expect T types.
- */
+// Note that we must use T and not double, even if the norms are double, because
+// the transforms expect T types.
 template <int D, typename T> void FunctionNode<D, T>::getAbsCoefs(T *absCoefs) {
     T *coefsTmp = this->coefs;
     for (int i = 0; i < this->n_coefs; i++) absCoefs[i] = coefsTmp[i]; // copy

@@ -23,31 +23,6 @@
  * <https://mrcpp.readthedocs.io/>
  */
 
-/*
- * # RepresentableFunction (interface)
- *
- * Base interface for objects that can be **represented/evaluated** in the
- * multiresolution (multiwavelet) framework. Typical implementations include
- * analytic functors, Gaussian(-like) functions/expansions, polynomials and
- * function trees.
- *
- * ## Bounding box semantics
- * A function may be marked **bounded** on a Cartesian product of *half-open*
- * intervals:
- *
- *   Π_d [ A_d, B_d )
- *
- * The half-open convention prevents double counting on shared cell faces and
- * is used consistently by `outOfBounds()`. If a function is **unbounded**, its
- * bounds pointers are `nullptr` and containment checks always succeed.
- *
- * ## Lifetime & copying
- * - Bounds (arrays `A`, `B` of length `D`) are owned by the instance when set.
- * - The copy constructor **deep-copies** the bounds (if any).
- * - The assignment operator in the base class returns `*this` (does not copy
- *   bounds), leaving copying policy to derived classes if needed.
- */
-
 #pragma once
 
 #include <Eigen/Core>
@@ -62,7 +37,7 @@
 namespace mrcpp {
 
 /**
- * @tparam D Spatial dimension (1, 2, 3, …).
+ * @tparam D Spatial dimension (1, 2, or 3)
  * @tparam T Value type returned by the function (e.g. `double`,
  *           complex types, etc.).
  *
@@ -70,6 +45,13 @@ namespace mrcpp {
  *
  * The class provides **optional bounding boxes** and related helpers, while
  * deferring the actual evaluation to @ref evalf implemented by derived types.
+ * Typical implementations include analytic functors, Gaussian(-like)
+ * functions/expansions, polynomials and function trees.
+ *
+ * A function may be marked **bounded** on a Cartesian product of *half-open*
+ * intervals \f$ \prod_d [A_d, B_d) \f$. The half-open convention prevents double
+ * counting on shared cell faces and is used by @ref outOfBounds. If a function is
+ * **unbounded**, its bounds pointers are `nullptr` and no point is out of bounds.
  */
 template <int D, typename T> class RepresentableFunction {
 public:
@@ -83,7 +65,7 @@ public:
      *
      * If either `a` or `b` is `nullptr`, the function is created unbounded.
      * Otherwise, `A[d]=a[d]` and `B[d]=b[d]` are deep-copied and the function
-     * becomes bounded. Each dimension is validated to satisfy `a[d] ≤ b[d]`.
+     * becomes bounded. An error is printed if `a[d] > b[d]` in any dimension.
      *
      * @param a Lower bounds array of length `D` or `nullptr`.
      * @param b Upper bounds array of length `D` or `nullptr`.
@@ -132,8 +114,10 @@ public:
     /**
      * @brief Set (or overwrite) bounds.
      *
-     * Allocates and stores deep copies of `a` and `b` (length `D`) if not already
-     * bounded. Validates that `a[d] ≤ b[d]` for all `d`.
+     * Stores deep copies of `a` and `b` (length `D`), also if the function is already
+     * bounded. An error is printed if `a[d] > b[d]` in any dimension.
+     *
+     * @warning Neither `a` nor `b` may be `nullptr`.
      */
     void setBounds(const double *a, const double *b);
 
@@ -170,7 +154,7 @@ public:
     const double *getUpperBounds() const { return this->B; }
     /** @} */
 
-    /// @note Bridge/adapter that may require direct access to bounds.
+    /// @note Calls the protected functions `isVisibleAtScale` and `isZeroOnInterval`.
     friend class AnalyticAdaptor<D, T>;
 
 protected:
@@ -183,8 +167,11 @@ protected:
     /** @} */
 
     /**
-     * @brief Optional visibility hint used by some projection routines.
-     * @returns `true` when the function is expected to contribute at a given scale.
+     * @brief Optional visibility hint used when a grid is built from the function (@ref AnalyticAdaptor).
+     * @param scale Scale of the node
+     * @param nQuadPts Number of quadrature points of the node in each direction
+     * @returns `true` when nodes at the given scale are fine enough to see the function, so that they need no
+     *          further refinement. The base implementation always returns `true`.
      */
     virtual bool isVisibleAtScale(int scale, int nQuadPts) const {
         (void)scale;
@@ -194,7 +181,10 @@ protected:
 
     /**
      * @brief Optional fast zero-test on an interval (per dimension).
-     * @returns `true` if the function is provably zero on `[a,b]` (component-wise).
+     * @param a Lower bounds of the interval (length `D`)
+     * @param b Upper bounds of the interval (length `D`)
+     * @returns `true` if the function can be treated as zero on `[a,b]` (component-wise). The base implementation
+     *          always returns `false`.
      */
     virtual bool isZeroOnInterval(const double *a, const double *b) const {
         (void)a;
@@ -207,11 +197,9 @@ protected:
  * @brief Matrix-valued evaluation interface.
  *
  * A companion interface that asks an object to produce a **batch evaluation**
- * over all quadrature points associated with a tree node, returning a matrix
- * whose layout is decided by the concrete implementation.
- *
- * This is useful for high-throughput projection steps where per-point
- * overhead must be minimized.
+ * over all quadrature points associated with a tree node. It is used by
+ * @ref FunctionTree::integrateEndNodes, which reads the values from the first
+ * row of the matrix.
  */
 class RepresentableFunction_M {
 public:
@@ -221,7 +209,8 @@ public:
      * @brief Evaluate at all points described by a node index.
      * @param nIdx Node index (scale and translation), typically defines the
      *             evaluation grid/points.
-     * @returns A matrix of values (shape and semantics are implementation-defined).
+     * @returns A matrix with one column per quadrature point. @ref FunctionTree::integrateEndNodes needs the points
+     *          of all children of the node, child by child, and the function values in the first row.
      */
     virtual Eigen::MatrixXd evalf(mrcpp::NodeIndex<3> nIdx) const = 0;
 };

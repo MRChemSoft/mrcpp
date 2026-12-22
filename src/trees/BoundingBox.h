@@ -44,7 +44,8 @@ namespace mrcpp {
  * @details The computational domain is made up of a collection of D-dimensional
  * boxes on a particular length scale \f$ n \f$. The size of each box is then
  * \f$ [2^{-n}]^D \f$, i.e. higher scale means smaller boxes, and the scale
- * may be negative. The number of boxes can be different in each dimension
+ * may be negative. An optional scaling factor stretches the boxes in each
+ * dimension. The number of boxes can be different in each dimension
  * \f$ [n_x, n_y, \dots] \f$, but they must all be on the same scale (size).
  * Box translations relative to the world origin _must_ be an integer
  * multiple of the given scale size \f$ 2^{-n} \f$.
@@ -57,10 +58,11 @@ public:
      *
      * @details Creates a box with appropriate root scale and scaling
      * factor to fit the given bounds, which applies to _all_ dimensions.
-     * Root scale is chosen such that the scaling factor becomes 1 < sfac < 2.
+     * Root scale is chosen such that the scaling factor becomes 1 <= sfac < 2.
      *
      * @note Limitations: Box must be _either_ [0,L] _or_ [-L,L], with L a positive integer.
-     * This is the most general constructor, which will create a world with no periodic boundary conditions.
+     * Other bounds are corrected with an error message.
+     * This constructor will create a world with no periodic boundary conditions.
      */
     explicit BoundingBox(std::array<int, 2> box);
 
@@ -72,12 +74,12 @@ public:
      * @param sf Scaling factor, default [1.0, 1.0, ...]
      * @param pbc Periodic boundary conditions, default false
      *
-     * @details Creates a box with given parameters. The parameter n defines the length scale, which, together with sf, determines the unit length of each side of the boxes by \f$ [2^{-n}]^D \f$.
+     * @details Creates a box with given parameters. The parameter n defines the length scale, which, together with sf, determines the unit length of each side of the boxes by \f$ sf \cdot 2^{-n} \f$.
      * The parameter l defines the corner translation of the lower corner of the box relative to the world origin.
      * The parameter nb defines the number of boxes in each dimension.
-     * The parameter sf defines the scaling factor, which determines the box translations around the origin, i.e. the amount of boxes around origin.
+     * The parameter sf defines the scaling factor, by which the unit length \f$ 2^{-n} \f$ is multiplied in each dimension.
      * The parameter pbc defines whether the world is periodic or not. In this constructor this value makes all dimensions periodic.
-     * This constructor is used for work in periodic systems.
+     * This constructor is also used for work in periodic systems.
      */
     explicit BoundingBox(int n = 0,
                          const std::array<int, D> &l = {},
@@ -86,7 +88,7 @@ public:
                          bool pbc = false);
 
     /** 
-     * @brief Constructor for BoundingBox objec
+     * @brief Constructor for BoundingBox object
      * @param idx index of the lower corner of the box
      * @param nb Number of boxes, default [1, 1, ...]
      * @param sf Scaling factor, default [1.0, 1.0, ...]
@@ -94,7 +96,7 @@ public:
      * @details Creates a box with given parameters
      * The parameter idx defines the index of the lower corner of the box relative to the world origin.
      * The parameter nb defines the number of boxes in each dimension.
-     * The parameter sf defines the scaling factor, which determines the box translations around the origin, i.e. the amount of boxes around origin.
+     * The parameter sf defines the scaling factor, by which the unit length \f$ 2^{-n} \f$ is multiplied in each dimension.
      * This constructor creates a world with no periodic boundary conditions.
      */
     explicit BoundingBox(const NodeIndex<D> &idx,
@@ -103,11 +105,11 @@ public:
 
     /** 
      * @brief Constructor for BoundingBox object
-     * @param sf Scaling factor, default [1.0, 1.0, ...]
+     * @param sf Scaling factor
      * @param pbc Periodic boundary conditions, default true
      *
-     * @details Creates a box with given parameters.
-     * The parameter sf defines the scaling factor, which determines the box translations around the origin, i.e. the amount of boxes around origin.
+     * @details Creates a single box at scale 0 with its lower corner at the origin.
+     * The parameter sf defines the scaling factor, by which the unit length \f$ 2^{-n} \f$ is multiplied in each dimension.
      * The parameter pbc defines whether the world is periodic or not. In this constructor this value makes all dimensions periodic.
      * This construtor is used for work in periodic systems.
      */
@@ -115,11 +117,11 @@ public:
 
     /** 
      * @brief Constructor for BoundingBox object
-     * @param sf Scaling factor, default [1.0, 1.0, ...]
-     * @param pbc Periodic boundary conditions, default true
+     * @param sf Scaling factor
+     * @param pbc Periodic boundary conditions, one value for each dimension
      *
-     * @details Creates a box with given parameters.
-     * The parameter sf defines the scaling factor, which determines the box translations around the origin, i.e. the amount of boxes around origin.
+     * @details Creates a single box at scale 0 with its lower corner at the origin.
+     * The parameter sf defines the scaling factor, by which the unit length \f$ 2^{-n} \f$ is multiplied in each dimension.
      * The parameter pbc defines whether the world is periodic or not. In this constructor this value makes specific dimensions periodic.
      * This is used for work in periodic systems.
      */
@@ -138,7 +140,7 @@ public:
      * @brief Assignment operator overload for BoundingBox object
      * @param box Other BoundingBox object
      * @details Allocates all parameters in this BoundingBox to be that of the other BoundingBox.
-     * @return New BoundingBox object
+     * @return Reference to this BoundingBox object
      */
     BoundingBox<D> &operator=(const BoundingBox<D> &box);
 
@@ -162,19 +164,19 @@ public:
      * @param bIdx The index of the box we want to fetch the cell index from
      *
      * @details During the adaptive refinement, each original box will contain an increasing number of smaller cells,
-     * each of which will be part of a specific node in the tree. These cells are divided adaptivelly. This function returns the NodeIndex
-     * object of the cell at the lower back corner of the box object indexed by bIdx.
-     * 
-     * @return The NodeIndex object of the index given as it is in the Multiresolutoin analysis
-     * @note Specialized for D=1 below
+     * each of which will be part of a specific node in the tree. These cells are divided adaptively. This function returns the NodeIndex
+     * object of the original box indexed by bIdx, at the root scale. The box index runs fastest in the first dimension.
+     *
+     * @return The NodeIndex object of the index given as it is in the Multiresolution analysis
+     * @note Specialized for D=1 in BoundingBox.cpp
      */
     NodeIndex<D> getNodeIndex(int bIdx) const;
 
     /** 
      * @brief Fetches the index of a box from a given coordinate
      * @param r D-dimensional array representaing a coordinate in the simulation box
-     * @return The index value of the boxes in the position given as it is in the generated world
-     * @note Specialized for D=1 below
+     * @return The index value of the boxes in the position given as it is in the generated world, or -1 if it is outside a non-periodic world
+     * @note Specialized for D=1 in BoundingBox.cpp
      */
     int getBoxIndex(Coord<D> r) const;
 
@@ -185,8 +187,8 @@ public:
      * @details During the multiresolution analysis the boxes will be divided into smaller boxes, which means that each individual box will be part of a specific node in the tree.
      * Each node will get its own index value, but will still be part of one of the original boxes of the world.
      * 
-     * @return The index value of the boxes in which the NodeIndex object is mapping to
-     * @note Specialized for D=1 below
+     * @return The index value of the boxes in which the NodeIndex object is mapping to, or -1 if there is none
+     * @note Specialized for D=1 in BoundingBox.cpp
      */
     int getBoxIndex(NodeIndex<D> nIdx) const;
 
@@ -196,7 +198,7 @@ public:
      * @return Number of boxes along dimension @p d
      */
     int size(int d) const { return this->nBoxes[d]; }
-    int getScale() const { return this->cornerIndex.getScale(); }   ///< @return Root scale \(n\)
+    int getScale() const { return this->cornerIndex.getScale(); }   ///< @return Root scale \f$ n \f$
 
     /**
      * @param d Dimension index
@@ -245,17 +247,17 @@ public:
 protected:
     // Fundamental parameters
     NodeIndex<D> cornerIndex;               ///< Index defining the lower corner of the box
-    std::array<int, D> nBoxes{};            ///< Number of boxes in each dim, last entry total
+    std::array<int, D> nBoxes{};            ///< Number of boxes in each dim
     std::array<double, D> scalingFactor{};  ///< Scaling factors to scale this box by, per dimension
     std::array<bool, D> periodic{};         ///< Sets which dimension has Periodic boundary conditions
 
     // Derived parameters
 
     int totBoxes{1};       ///< Number of total boxes
-    Coord<D> unitLengths;  ///< 1/2^initialScale
+    Coord<D> unitLengths;  ///< Length of one box: scaling factor times 2^(-n), n is the root scale
     Coord<D> boxLengths;   ///< Total length (unitLength times nBoxes)
-    Coord<D> lowerBounds;  ///< Box lower bound (not real)
-    Coord<D> upperBounds;  ///< Box upper bound (not real)
+    Coord<D> lowerBounds;  ///< Box lower bound
+    Coord<D> upperBounds;  ///< Box upper bound
 
     /** 
      * @brief Sets the number of boxes in each dimension
@@ -284,22 +286,23 @@ protected:
      * @param sf Scaling factor, default [1.0, 1.0, ...]
      * 
      * @details This checks that the sf variable has sane values before assigning it to the member variable scalingFactor.
+     * Aborts if a value is not positive, except that all zeros give the default.
      */
     void setScalingFactors(const std::array<double, D> &sf);
 
     /** 
-     * @brief Sets whether all dimensions are periodic
-     * @param pbc Boolean which is used to set all dimension to either periodic or not
+     * @brief Sets which dimensions are periodic
+     * @param periodic D-dimensional array holding boolean values for each dimension
      *
-     * @details This fills in the periodic array with the values from the input.
+     * @details This fills in the periodic array with the values from the input array.
      */
     void setPeriodic(std::array<bool, D> periodic);
 
     /** 
-     * @brief Sets which dimensions are periodic
-     * @param pbc D-dimensional array holding boolean values for each dimension
+     * @brief Sets whether all dimensions are periodic
+     * @param periodic Boolean which is used to set all dimension to either periodic or not
      *
-     * @details This fills in the periodic array with the values from the input array.
+     * @details This fills in the periodic array with the values from the input.
      */
     void setPeriodic(bool periodic);
 

@@ -45,9 +45,11 @@ namespace mrcpp {
  *
  * \f$ g(x) = \alpha P(x-x_0) e^{-\beta (x-x_0)^2} \f$
  *
- * - Multidimensional Gaussian (GaussFunc<D>):
+ * - Multidimensional Gaussian (GaussPoly<D>):
  *
  * \f$ G(x) = \prod_{d=1}^D g^d(x^d) \f$
+ *
+ * The coefficient \f$ \alpha \f$ is common to all directions and enters the product only once.
  */
 
 template <int D> class GaussPoly : public Gaussian<D> {
@@ -55,20 +57,24 @@ public:
     /** 
      * @brief Constructor
      *
-     * @param beta Exponent, \f$ e^{-\beta r^2} \f$
-     * @param alpha Coefficient, \f$ \alpha e^{-r^2} \f$
+     * @param alpha Exponent, \f$ e^{-\alpha r^2} \f$
+     * @param coef Coefficient, \f$ c e^{-r^2} \f$
      * @param[in] pos Position \f$ (x - pos[0]), (y - pos[1]), ... \f$
-     * @param[in] pow Max polynomial degree, \f$ P_0(x), P_1(y), ... \f$
+     * @param[in] power Max polynomial degree, \f$ P_0(x), P_1(y), ... \f$
+     *
+     * @warning The polynomials must be set with @ref setPoly before the function is used.
      */
     GaussPoly(double alpha = 0.0, double coef = 1.0, const Coord<D> &pos = {}, const std::array<int, D> &power = {});
 
     /** 
      * @brief Constructor
      *
-     * @param[in] beta List of exponents, \f$ e^{-\beta r^2} \f$
-     * @param alpha Coefficient, \f$ \alpha e^{-r^2} \f$
+     * @param[in] alpha List of exponents, \f$ e^{-\alpha r^2} \f$
+     * @param coef Coefficient, \f$ c e^{-r^2} \f$
      * @param[in] pos Position \f$ (x - pos[0]), (y - pos[1]), ... \f$
-     * @param[in] pow Max polynomial degree, \f$ P_0(x), P_1(y), ... \f$
+     * @param[in] power Max polynomial degree, \f$ P_0(x), P_1(y), ... \f$
+     *
+     * @warning The polynomials must be set with @ref setPoly before the function is used.
      */
     GaussPoly(const std::array<double, D> &alpha,
               double coef,
@@ -88,14 +94,15 @@ public:
 
     /**
      * @brief Performs a deep copy
-     * @return Pointer to a new GaussFunc<D> copy of this instance
+     * @return Pointer to a new GaussPoly<D> copy of this instance, to be deleted by the caller
      */
     Gaussian<D> *copy() const override;
 
+    /// @brief Destructor, deletes the polynomials
     ~GaussPoly();
 
     /**
-     * @brief Calculates the squared norm of this GaussFunc
+     * @brief Calculates the squared norm of this GaussPoly
      * @return The squared norm
      */
     double calcSquareNorm() const override;
@@ -113,12 +120,14 @@ public:
      * @param dim Axis index in [0, D-1].
      * 
      * @return The value of the 1D Gaussian factor g_dim(r), dim = {0, .., D-1} -> x,y,z...
+     *
+     * @note The factor of direction 0 contains the global coefficient, the other factors do not.
      */
     double evalf1D(double r, int dim) const override;
 
     /**
      * @brief Convert this GaussPoly to a GaussExp object
-     * @return A GaussExp<D> representing this GaussPoly
+     * @return A GaussExp<D> representing this GaussPoly, with one GaussFunc for each monomial with nonzero coefficient
      */
     GaussExp<D> asGaussExp() const override;
 
@@ -128,7 +137,10 @@ public:
     /// @warning This method is currently not implemented.
     void multInPlace(const GaussPoly<D> &rhs);
 
-    /** @brief In-place product operator (delegates to @ref multInPlace). */
+    /**
+     * @brief In-place product operator (delegates to @ref multInPlace).
+     * @warning @ref multInPlace is currently not implemented.
+     */
     void operator*=(const GaussPoly<D> &rhs) { multInPlace(rhs); }
 
     /// @warning This method is currently not implemented.
@@ -151,7 +163,7 @@ public:
 
     /**
      * @brief Operator overload forwarding to mult
-     * @param rhs Scalar to multiply with
+     * @param c Scalar to multiply with
      * @return Resulting GaussPoly<D>
      */
     GaussPoly<D> operator*(double c) { return mult(c); }
@@ -185,22 +197,22 @@ public:
     Polynomial &getPoly(int i) { return *poly[i]; }
 
     /**
-     * @brief Set the power in dimension d
+     * @brief Replace the polynomial in dimension d by a zero polynomial of given size
      * @param d Dimension index
-     * @param power Power to set
+     * @param pow Max polynomial degree, space for pow+1 coefficients is allocated
      */
     void setPow(int d, int pow) override;
 
     /**
-     * @brief Set the powers in all dimensions
-     * @param power Array of powers to set
+     * @brief Replace the polynomials in all dimensions by zero polynomials of given size
+     * @param[in] pow Max polynomial degree in each dimension
      */
     void setPow(const std::array<int, D> &pow) override;
 
     /** 
      * @brief Set polynomial in given dimension
      * @param d Cartesian direction
-     * @param[in] poly Polynomial to set
+     * @param[in] poly Polynomial to set (copied), its order becomes the power in this direction
      */
     void setPoly(int d, Polynomial &poly);
 
@@ -210,25 +222,25 @@ private:
     /**
      * @brief Recursive helper function to fill coefficient and power vectors for all terms
      * @param[out] coefs Vector to fill with coefficients
-     * @param[out] power Vector to fill with power arrays
+     * @param[out] power Vector to fill with power arrays, which are allocated here and must be deleted by the caller
      * @param pow Current power array being built
-     * @param dir Current dimension being processed
+     * @param dir Number of dimensions left to process, start with D
      */
     void fillCoefPowVector(std::vector<double> &coefs, std::vector<int *> &power, int pow[D], int dir) const;
 
     /**
      * @brief Recursive helper function to fill coefficient and power vectors for all terms
      * @param[out] coefs Vector to fill with coefficients
-     * @param[out] power Vector to fill with power arrays
+     * @param[out] power Vector to fill with power arrays, which are allocated here and must be deleted by the caller
      * @param pow Current power array being built
-     * @param dir Current dimension being processed
+     * @param dir Number of dimensions left to process, start with D
      */
     void fillCoefPowVector(std::vector<double> &coefs,
                            std::vector<int *> &power,
                            std::array<int, D> &pow,
                            int dir) const;
 
-    /// @brief Print GaussFunc to output stream
+    /// @brief Print GaussPoly to output stream
     std::ostream &print(std::ostream &o) const override;
 };
 

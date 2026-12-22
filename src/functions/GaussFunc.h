@@ -43,6 +43,8 @@ namespace mrcpp {
  *
  * - Multidimensional Gaussian (GaussFunc<D>):
  * \f$ G(x) = \prod_{d=1}^D g^d(x^d) \f$
+ *
+ * The coefficient \f$ \alpha \f$ is common to all directions and enters the product only once.
  */
 template <int D> class GaussFunc : public Gaussian<D> {
 public:
@@ -77,18 +79,18 @@ public:
 
     /**
      * @brief Performs a deep copy
-     * @return Pointer to a new GaussFunc<D> copy of this instance
+     * @return Pointer to a new GaussFunc<D> copy of this instance, to be deleted by the caller
      */
     Gaussian<D> *copy() const override;
     
     /** 
      * @brief Compute Coulomb repulsion energy between this GaussFunc and another
-     * @param gf Other GaussFunc
-     * @return Coulomb energy
+     * @param[in] rhs Other GaussFunc
+     * @return Coulomb energy \f$ \int \int g_1(r) g_2(r') / |r - r'| dr dr' \f$
      * 
-     * @note Implemented only for D = 3
+     * @note Implemented only for D = 3 and isotropic exponents, aborts otherwise
      * @note Both Gaussians must be normalized to unit charge
-     * \f$ \alpha = (\beta/\pi)^{D/2} \f$ for this to be correct!
+     * \f$ \alpha = (\beta/\pi)^{D/2} \f$, with all powers zero, for this to be correct!
      */
     double calcCoulombEnergy(const GaussFunc<D> &rhs) const;
 
@@ -106,11 +108,13 @@ public:
     double evalf(const Coord<D> &r) const override;
 
     /**
-     * @brief Evaluate the *1D* separable factor along axis @p dim
-     * @param r   Coordinate along axis @p dim
-     * @param dim Axis index in [0, D-1].
+     * @brief Evaluate the *1D* separable factor along axis @p dir
+     * @param r   Coordinate along axis @p dir
+     * @param dir Axis index in [0, D-1].
      * 
-     * @return The value of the 1D Gaussian factor g_dim(r), dim = {0, .., D-1} -> x,y,z...
+     * @return The value of the 1D Gaussian factor g_dir(r), dir = {0, .., D-1} -> x,y,z...
+     *
+     * @note The factor of direction 0 contains the global coefficient, the other factors do not.
      */
     double evalf1D(double r, int dir) const override;
 
@@ -132,6 +136,7 @@ public:
      * @brief Multiplies this GaussFunc in-place with another GaussFunc
      * @param rhs The GaussFunc to multiply with
      * @note The result is stored in this GaussFunc, thus overwriting its previous values
+     * @warning Both GaussFuncs must have the same center, aborts otherwise
      */
     void multInPlace(const GaussFunc<D> &rhs);
 
@@ -164,7 +169,7 @@ public:
 
     /**
      * @brief Operator overload forwarding to mult
-     * @param rhs Scalar to multiply with
+     * @param c Scalar to multiply with
      * @return Resulting GaussFunc<D>
      */
     GaussFunc<D> operator*(double c) { return this->mult(c); }

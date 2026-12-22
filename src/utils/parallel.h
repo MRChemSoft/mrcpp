@@ -1,3 +1,28 @@
+/*
+ * MRCPP, a numerical library based on multiresolution analysis and
+ * the multiwavelet basis which provide low-scaling algorithms as well as
+ * rigorous error control in numerical computations.
+ * Copyright (C) 2021 Stig Rune Jensen, Jonas Juselius, Luca Frediani and contributors.
+ *
+ * This file is part of MRCPP.
+ *
+ * MRCPP is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * MRCPP is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with MRCPP.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * For information on the complete list of contributors to MRCPP, see:
+ * <https://mrcpp.readthedocs.io/>
+ */
+
 #pragma once
 
 #include <Eigen/Core>
@@ -41,12 +66,14 @@ extern std::vector<int> bankmaster; ///< World ranks of all banks, starting with
  * @ref bank_per_node, @ref omp_threads and @ref use_omp_num_threads have been set. `MPI_Init` is called here.
  *
  * The last @ref bank_size processes become banks, which store data for the others (@ref Bank). With more than one
- * process at least one bank is needed, otherwise the calculation is aborted. If there are more than two banks, the one
- * with the lowest rank does not store data, but distributes the tasks of the @ref TaskManager. All other processes are
- * workers and form the communicator @ref comm_wrk. In this communicator the ranks of workers that share memory follow
- * each other. A bank uses one thread by default, the workers get the remaining ones.
+ * process at least one bank and one worker are needed, otherwise the calculation is aborted. If there are more than two
+ * banks, the one with the lowest rank does not store data, but distributes the tasks of the @ref TaskManager. All other
+ * processes are workers and form the communicator @ref comm_wrk. The number of threads follows from
+ * @ref use_omp_num_threads and @ref omp_threads.
  *
- * Without MPI only the number of threads is set to @ref omp::n_threads.
+ * Without MPI the number of threads is set to @ref omp::n_threads and @ref bank_size to 0.
+ *
+ * @warning MPI is started without support for threads (`MPI_Init`): do not call MPI functions in parallel regions.
  *
  * @warning If functions are stored in banks, the default MRA (`SetdefaultMRA`) must be set before this call, since the
  * banks need it to receive functions.
@@ -59,14 +86,17 @@ void initialize();
 /**
  * @brief Close all banks and finalize MPI
  *
- * @details Must be called by all workers at the end of the program. The banks are closed by the @ref grand_master. Does
- * nothing without MPI.
+ * @details Must be called by all workers at the end of the program. Does nothing without MPI.
+ *
+ * @warning The banks are closed as soon as the @ref grand_master calls this function. All workers must have finished
+ * their communication with the banks before, see @ref barrier. All accounts, task managers and functions in shared
+ * memory must be destroyed before.
  */
 void finalize();
 
 /**
  * @brief Wait until all ranks have called this function
- * @param comm Communicator
+ * @param comm Communicator of workers
  */
 void barrier(MPI_Comm comm);
 
@@ -79,8 +109,8 @@ bool share_master();
  * @brief Check whether a function belongs to this worker
  * @param j Index of the function, not negative
  *
- * @details The functions are distributed cyclically: function j belongs to the worker with the rank j modulo
- * @ref wrk_size.
+ * @details The functions are distributed cyclically: function j belongs to the worker with @ref wrk_rank equal to j
+ * modulo @ref wrk_size.
  *
  * @return True if it belongs to this worker
  */
@@ -104,7 +134,7 @@ bool my_func(CompFunction<3> *func);
 
 /**
  * @brief Delete the trees of all functions that do not belong to this worker
- * @param[in,out] Phi Vector of functions, see @ref my_func for their distribution
+ * @param[in,out] Phi Vector of functions. The owner is given by `CompFunction::rank`, not by the position
  */
 void free_foreign(CompFunctionVector &Phi);
 
@@ -115,21 +145,26 @@ void free_foreign(CompFunctionVector &Phi);
  * @param tag First tag of the messages with the trees, see @ref send_tree
  * @param comm Communicator, by default all workers
  *
- * @details The metadata are sent first, with the tag 0, and then the trees, all with the same @p tag. The communication
- * is blocking. The other rank must call @ref recv_function. Does nothing without MPI.
+ * @details The metadata are sent first, with the tag 0, and then the trees one after the other with @ref send_tree,
+ * each with the first tag @p tag. The communication is blocking. The other rank must call @ref recv_function. Does
+ * nothing without MPI.
+ *
+ * @warning The function waits for the other rank. Two ranks that exchange functions must not both send first.
  */
 void send_function(const CompFunction<3> &func, int dst, int tag, MPI_Comm comm = mpi::comm_wrk);
 
 /**
  * @brief Receive a function with all its components from another rank
- * @param[in,out] func Function to be overwritten, either without components or with the same type and number of
- * components as the function that is sent
+ * @param[in,out] func Function to be overwritten, with the same type and number of components as the function that is
+ * sent. A function with one component can also be received by an empty function
  * @param src Rank of the sender in @p comm
  * @param tag First tag of the messages with the trees, the same as in @ref send_function
  * @param comm Communicator, by default all workers
  *
- * @details All metadata are overwritten, including the index `CompFunction::rank`, which determines to which worker
- * the function belongs. Missing trees are allocated. Does nothing without MPI.
+ * @details All metadata are overwritten, including the index `CompFunction::rank`, which determines to which worker the
+ * function belongs, and the flag for shared memory. Does nothing without MPI.
+ *
+ * @warning Do not receive into a function in shared memory.
  */
 void recv_function(CompFunction<3> &func, int src, int tag, MPI_Comm comm = mpi::comm_wrk);
 
@@ -140,7 +175,8 @@ void recv_function(CompFunction<3> &func, int src, int tag, MPI_Comm comm = mpi:
  * @param tag Tag of the messages, see @ref share_tree
  * @param comm Communicator of the ranks that share the memory, usually @ref comm_share
  *
- * @details The nodes of all components are updated with @ref share_tree. The metadata are not sent.
+ * @details The nodes of all components are updated with @ref share_tree. The metadata are not sent: the type and the
+ * number of components must be the same on all ranks, and the trees must be allocated on all of them.
  *
  * @warning Collective: all ranks of the communicator must call it.
  */
@@ -148,12 +184,12 @@ void share_function(CompFunction<3> &func, int src, int tag, MPI_Comm comm);
 
 /**
  * @brief Sum a function over all ranks, with the result on rank 0
- * @param prec Precision for `CompFunction::crop`, which is called after each addition
+ * @param prec Absolute precision for `CompFunction::crop`, which is called after each addition (negative: no cropping)
  * @param[in,out] func Contribution of this rank, on rank 0 replaced by the sum
  * @param comm Communicator
  *
- * @details The contributions are added in pairs: in each step half of the remaining ranks send their function to
- * another one, which adds it on the union of both grids.
+ * @details The contributions are added on the union of the grids. They must all have the same type and number of
+ * components. If the function of rank 0 is zero, its metadata are replaced as well.
  *
  * @warning Collective: all ranks of the communicator must call it. On the other ranks the function can contain a part
  * of the sum afterwards.
@@ -165,8 +201,6 @@ void reduce_function(double prec, CompFunction<3> &func, MPI_Comm comm);
  * @param[in,out] func Function, on all ranks except 0 overwritten as in @ref recv_function
  * @param comm Communicator
  *
- * @details The number of ranks that have the function is doubled in each step.
- *
  * @warning Collective: all ranks of the communicator must call it.
  */
 void broadcast_function(CompFunction<3> &func, MPI_Comm comm);
@@ -177,8 +211,7 @@ void broadcast_function(CompFunction<3> &func, MPI_Comm comm);
  * @param[in,out] tree Tree whose grid is the contribution of this rank, on rank 0 extended to the union
  * @param comm Communicator
  *
- * @details Only the nodes are sent, without coefficients. The ranks are combined in the same way as in
- * @ref reduce_function.
+ * @details Only the nodes are sent. Their coefficients are not defined afterwards and must not be used.
  *
  * @warning Collective: all ranks of the communicator must call it. On the other ranks the grid can contain a part of
  * the union afterwards.
@@ -188,10 +221,12 @@ template <typename T> void reduce_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tree, 
 /**
  * @brief Compute the union of the grids of all functions, with the result on all workers
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
- * @param[in,out] tree Tree whose grid is extended to the union, without coefficients
+ * @param[in,out] tree Tree whose grid is extended to the union. The coefficients must not be used afterwards
  * @param[in] Phi Functions, only those that belong to this worker are used (@ref my_func with the position in the
  * vector)
  * @param comm Communicator, must be @ref comm_wrk
+ *
+ * @details Without MPI the union of the grids of all functions is computed.
  *
  * @warning Collective: all workers must call it.
  */
@@ -200,7 +235,8 @@ template <typename T> void allreduce_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tre
 /**
  * @brief Send the grid of a tree from rank 0 to all other ranks
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
- * @param[in,out] tree Tree, on all ranks except 0 replaced by nodes without coefficients
+ * @param[in,out] tree Tree, on all ranks except 0 replaced by the nodes of rank 0. The coefficients are then not
+ * defined and must not be used
  * @param comm Communicator
  *
  * @warning Collective: all ranks of the communicator must call it.
@@ -210,12 +246,13 @@ template <typename T> void broadcast_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tre
 /**
  * @brief Compute the union of the grids of all functions, with the result on all workers
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
- * @param[in,out] tree Tree whose grid is extended to the union, without coefficients
+ * @param[in,out] tree Tree whose grid is extended to the union. The coefficients must not be used afterwards
  * @param[in] Phi Functions, only those that belong to this worker are used (@ref my_func with the position in the
  * vector)
  * @param comm Communicator, must be @ref comm_wrk
  *
- * @details Only the first component of each function is taken into account.
+ * @details Only the first component of each function is taken into account. Without MPI the union of the grids of all
+ * functions is computed.
  *
  * @warning Collective: all workers must call it.
  */
@@ -223,8 +260,7 @@ template <typename T> void allreduce_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tre
 
 /**
  * @brief Sum a vector over all ranks, element by element
- * @param[in,out] vec Vector with the contribution of this rank, replaced by the sum. Must have the same size on all
- * ranks
+ * @param[in,out] vec Contribution of this rank, replaced by the sum. Must have the same size on all ranks
  * @param comm Communicator
  *
  * @warning Collective: all ranks of the communicator must call it.
@@ -233,8 +269,7 @@ void allreduce_vector(IntVector &vec, MPI_Comm comm);
 
 /**
  * @brief Sum a vector over all ranks, element by element
- * @param[in,out] vec Vector with the contribution of this rank, replaced by the sum. Must have the same size on all
- * ranks
+ * @param[in,out] vec Contribution of this rank, replaced by the sum. Must have the same size on all ranks
  * @param comm Communicator
  *
  * @warning Collective: all ranks of the communicator must call it.
@@ -243,8 +278,7 @@ void allreduce_vector(DoubleVector &vec, MPI_Comm comm);
 
 /**
  * @brief Sum a vector over all ranks, element by element
- * @param[in,out] vec Vector with the contribution of this rank, replaced by the sum. Must have the same size on all
- * ranks
+ * @param[in,out] vec Contribution of this rank, replaced by the sum. Must have the same size on all ranks
  * @param comm Communicator
  *
  * @warning Collective: all ranks of the communicator must call it.
@@ -253,8 +287,7 @@ void allreduce_vector(ComplexVector &vec, MPI_Comm comm);
 
 /**
  * @brief Sum a matrix over all ranks, element by element
- * @param[in,out] vec Matrix with the contribution of this rank, replaced by the sum. Must have the same size on all
- * ranks
+ * @param[in,out] vec Contribution of this rank, replaced by the sum. Must have the same size on all ranks
  * @param comm Communicator
  *
  * @warning Collective: all ranks of the communicator must call it.
@@ -263,8 +296,7 @@ void allreduce_matrix(IntMatrix &vec, MPI_Comm comm);
 
 /**
  * @brief Sum a matrix over all ranks, element by element
- * @param[in,out] mat Matrix with the contribution of this rank, replaced by the sum. Must have the same size on all
- * ranks
+ * @param[in,out] mat Contribution of this rank, replaced by the sum. Must have the same size on all ranks
  * @param comm Communicator
  *
  * @warning Collective: all ranks of the communicator must call it.
@@ -273,8 +305,7 @@ void allreduce_matrix(DoubleMatrix &mat, MPI_Comm comm);
 
 /**
  * @brief Sum a matrix over all ranks, element by element
- * @param[in,out] mat Matrix with the contribution of this rank, replaced by the sum. Must have the same size on all
- * ranks
+ * @param[in,out] mat Contribution of this rank, replaced by the sum. Must have the same size on all ranks
  * @param comm Communicator
  *
  * @warning Collective: all ranks of the communicator must call it.

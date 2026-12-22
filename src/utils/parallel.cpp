@@ -14,7 +14,7 @@
 #define mrcpp_get_max_threads() omp_get_max_threads()
 /** @brief Number of processors that can be used, 1 without OpenMP */
 #define mrcpp_get_num_procs() omp_get_num_procs()
-/** @brief Switch the automatic change of the number of threads on or off, nothing without OpenMP */
+/** @brief Allow (1) or forbid (0) that OpenMP changes the number of threads by itself, empty without OpenMP */
 #define mrcpp_set_dynamic(n) omp_set_dynamic(n)
 #else
 /** @brief Maximum number of threads, 1 without OpenMP */
@@ -25,7 +25,7 @@
 #define mrcpp_get_num_threads() 1
 /** @brief Number of this thread, 0 without OpenMP */
 #define mrcpp_get_thread_num() 0
-/** @brief Switch the automatic change of the number of threads on or off, nothing without OpenMP */
+/** @brief Allow (1) or forbid (0) that OpenMP changes the number of threads by itself, empty without OpenMP */
 #define mrcpp_set_dynamic(n)
 #endif
 
@@ -77,7 +77,7 @@ MPI_Comm comm_bank;
 
 int id_shift; ///< Half of @ref max_tag, to ensure that nodes, orbitals and functions do not collide
 
-extern int metadata_block[3]; ///< Not used here, can add more metadata in future
+extern int metadata_block[3]; ///< Metadata of a block, not used
 extern int const size_metadata = 3; ///< Number of integers in the metadata
 
 void initialize() {

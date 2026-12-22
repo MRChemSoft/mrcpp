@@ -39,7 +39,7 @@ struct mem_struct {
     int chunk_size = 1024 * 1024 * 4; ///< Size of a chunk, as a number of real numbers
     int account = -1;                 ///< Identifier of the account
     /**
-     * @brief Get memory for an array, very large arrays get their own chunk
+     * @brief Get memory for an array. An array that is larger than a chunk gets its own one
      * @param size Number of real numbers
      *
      * @return Pointer to the memory

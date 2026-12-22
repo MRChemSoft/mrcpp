@@ -82,7 +82,7 @@ class Bank {
 public:
     /// @brief Construct a bank without accounts
     Bank() = default;
-    /// @brief Destroy the object, the accounts are not deleted here
+    /// @brief Destroy the bank
     ~Bank();
 
     /**
@@ -97,10 +97,10 @@ public:
      * @brief Tell all banks to stop
      *
      * @warning Must be called by one worker only, after all others have finished their communication with the banks.
-     * This is done by @ref mpi::finalize.
+     * Called by @ref mpi::finalize, which does not wait for the other workers.
      */
     void close();
-    /// @return Maximum size of the data in MB as recorded by the banks, the largest value of all banks
+    /// @return Approximate maximum size of the data in MB, the largest value of all banks
     int get_maxtotalsize();
     /// @return Intended for the present size of the data in each bank, currently always empty
     std::vector<int> get_totalsize();
@@ -115,7 +115,7 @@ private:
      * @param iclient Rank of this process in @p comm
      * @param comm Communicator of the workers that use the account
      *
-     * @return Identifier of the account, the same on all ranks and in all banks (-1 without MPI)
+     * @return Identifier of the account, the same on all ranks and in all banks (not used without MPI)
      *
      * @warning Collective: all ranks of the communicator must call it.
      */
@@ -127,7 +127,7 @@ private:
      * @param iclient Rank of this process in @p comm
      * @param comm Communicator of the workers that use the account
      *
-     * @return Identifier of the new account
+     * @return Identifier of the new account (not used without MPI)
      *
      * @warning Collective: all ranks of the communicator must call it.
      */
@@ -192,13 +192,20 @@ private:
  * @brief Account for functions and arrays in the @ref Bank, used by the workers
  *
  * @details The data are identified by a number that the caller chooses, and every worker of the communicator can read
- * what another one has stored. If an identifier is used again, the old data are overwritten and a warning is printed.
+ * what another one has stored.
  *
  * There are two independent types of data:
- * - functions and arrays, with one identifier (`put_func`, `put_data` etc.),
+ * - functions and arrays, with one identifier (`put_func`, `put_data` etc.), which cannot be used for both,
  * - blocks of node data, with one identifier for the function and one for the node (`put_nodedata`, `get_nodeblock` and
  *   `get_orbblock`). They are used to transpose the data: stored for each function, and read for each node, or the
  *   other way round.
+ *
+ * Each identifier should be used only once. If a function or an array is stored again under the same identifier, it
+ * must have the same type and size: the old data are then overwritten and a warning is printed. Node data must be
+ * stored only once for each function and node. Use @ref clear to start again.
+ *
+ * The functions that store data do not wait until the bank has them. Another worker may not find them yet, unless it
+ * uses a function that waits (`get_func` with @p wait, `get_data`).
  *
  * All data are deleted when the account is closed by all workers.
  *
@@ -206,7 +213,10 @@ private:
  *
  * @warning With MPI there must be at least one bank. This is not the case if the program runs with a single process.
  *
- * @warning All functions communicate with a bank: they are not for use by several threads at the same time.
+ * @warning All functions communicate with a bank: they must not be called in a parallel region of OpenMP.
+ *
+ * @warning Do not copy the object, since each copy closes the account. Two groups of workers must not open accounts at
+ * the same time.
  */
 class BankAccount {
 public:
@@ -220,13 +230,13 @@ public:
     BankAccount(int iclient = wrk_rank, MPI_Comm comm = comm_wrk);
     /// @brief Close the account for this worker, it is removed after all workers have closed it
     ~BankAccount();
-    int account_id = -1; ///< Identifier of the account, the same on all workers (-1 without MPI)
+    int account_id = -1; ///< Identifier of the account, the same on all workers (not used without MPI)
     /**
      * @brief Delete all data and continue with a new, empty account
      * @param i Rank of this process in @p comm
      * @param comm Communicator, the same as in the constructor
      *
-     * @details The identifier @ref account_id changes.
+     * @details With MPI the identifier @ref account_id changes.
      *
      * @warning Collective: all ranks of the communicator must call it.
      */
@@ -239,12 +249,12 @@ public:
      * @param id Identifier of the function, not negative
      * @param[in,out] orb Function to be overwritten, see @ref recv_function
      *
-     * @return 1 if the function was found, 0 if not. In this case the argument is not changed (always 1 without MPI)
+     * @return 1 if the function was found, 0 if not (the argument is then unchanged). Always 1 without MPI
      */
     int get_func_del(int id, CompFunction<3> &orb);
 
     /**
-     * @brief Store a function in a bank
+     * @brief Store a copy of a function in a bank
      * @param id Identifier of the function, not negative
      * @param[in] func Function
      *
@@ -256,10 +266,10 @@ public:
      * @brief Get a function
      * @param id Identifier of the function, not negative
      * @param[in,out] func Function to be overwritten, see @ref recv_function
-     * @param wait Zero: return immediately if the function is not stored, otherwise: wait until another worker has
-     * stored it
+     * @param wait Zero: return immediately if the function is not stored, otherwise: wait until a worker has stored it,
+     * for ever if none does
      *
-     * @return 1 if the function was found, 0 if not. In this case the argument is not changed (always 1 without MPI)
+     * @return 1 if the function was found, 0 if not (the argument is then unchanged). Always 1 without MPI
      */
     int get_func(int id, CompFunction<3> &func, int wait = 0);
 
@@ -274,14 +284,14 @@ public:
     int put_data(int id, int size, double *data);
 
     /**
-     * @brief Store an array in a bank under a given identifier
+     * @brief Intended to store an array of complex numbers under a given identifier
      * @param id Identifier of the array, not negative
      * @param size Number of elements
      * @param[in] data Array with complex numbers
      *
      * @return Always 1
      *
-     * @note Not tested.
+     * @note Not tested, do not use it.
      */
     int put_data(int id, int size, ComplexDouble *data);
 
@@ -291,69 +301,69 @@ public:
      * @param size Number of elements, must be the same as in `put_data`
      * @param[out] data Array for the real numbers
      *
-     * @details If there are no data yet, this function waits until another worker has stored them.
+     * @details If there are no data yet, this function waits until a worker has stored them, for ever if none does.
      *
      * @return Always 1
      */
     int get_data(int id, int size, double *data);
 
     /**
-     * @brief Get an array that is stored under a given identifier
+     * @brief Intended to get an array of complex numbers that is stored under a given identifier
      * @param id Identifier of the array, not negative
      * @param size Number of elements, must be the same as in `put_data`
      * @param[out] data Array for the complex numbers
      *
-     * @details If there are no data yet, this function waits until another worker has stored them.
-     *
      * @return Always 1
+     *
+     * @note Not tested, do not use it.
      */
     int get_data(int id, int size, ComplexDouble *data);
 
     /**
-     * @brief Store an array in a bank under the index of a node
+     * @brief Intended to store an array in a bank under the index of a node
      * @param nIdx Index of the node
      * @param size Number of elements
      * @param[in] data Array with real numbers
      *
      * @return Always 1
      *
-     * @note Not tested.
+     * @note Not tested, do not use it.
      */
     int put_data(NodeIndex<3> nIdx, int size, double *data);
 
     /**
-     * @brief Store an array in a bank under the index of a node
+     * @brief Intended to store an array in a bank under the index of a node
      * @param nIdx Index of the node
      * @param size Number of elements
      * @param[in] data Array with complex numbers
      *
      * @return Always 1
      *
-     * @note Not tested.
+     * @note Not tested, do not use it.
      */
     int put_data(NodeIndex<3> nIdx, int size, ComplexDouble *data);
 
     /**
-     * @brief Get an array by the index of a node
+     * @brief Intended to get an array by the index of a node
      * @param nIdx Index of the node
      * @param size Number of elements
      * @param[out] data Array for the real numbers
      *
      * @return Always 1
      *
-     * @note Currently not used.
+     * @note Not tested, do not use it.
      */
     int get_data(NodeIndex<3> nIdx, int size, double *data);
 
     /**
-     * @brief Get an array by the index of a node
+     * @brief Intended to get an array by the index of a node
      * @param nIdx Index of the node
      * @param size Number of elements
      * @param[out] data Array for the complex numbers
      *
      * @return Always 1
      *
-     * @note Currently not used.
+     * @note Not tested, do not use it.
      */
     int get_data(NodeIndex<3> nIdx, int size, ComplexDouble *data);
 
@@ -363,9 +373,6 @@ public:
      * @param nodeid Identifier of the node, not negative
      * @param size Number of elements, must be the same for all functions on this node
      * @param[in] data Array with real numbers
-     *
-     * @details The data can be read as part of a block that contains either all functions on the node
-     * (`get_nodeblock`), or all nodes of the function (`get_orbblock`).
      *
      * @return Always 1
      */
@@ -378,45 +385,43 @@ public:
      * @param size Number of elements, must be the same for all functions on this node
      * @param[in] data Array with complex numbers
      *
-     * @details The data can be read as part of a block that contains either all functions on the node
-     * (`get_nodeblock`), or all nodes of the function (`get_orbblock`).
-     *
      * @return Always 1
      */
     int put_nodedata(int id, int nodeid, int size, ComplexDouble *data);
 
     /**
-     * @brief Get the data of a function on one node
+     * @brief Intended to get the data of a function on one node, which must have been stored before
      * @param id Identifier of the function
      * @param nodeid Identifier of the node, not negative
      * @param size Number of elements
-     * @param[out] data Array for the real numbers, filled with zeros if nothing is stored for the node
-     * @param idVec Not used
+     * @param[out] data Array for the real numbers
+     * @param[in] idVec Not used
      *
      * @return Always 1
      *
-     * @note Currently not used.
+     * @note Not tested, do not use it.
      */
     int get_nodedata(int id, int nodeid, int size, double *data, std::vector<int> &idVec);
 
     /**
-     * @brief Get the data of a function on one node
+     * @brief Intended to get the data of a function on one node, which must have been stored before
      * @param id Identifier of the function
      * @param nodeid Identifier of the node, not negative
      * @param size Number of elements
-     * @param[out] data Array for the complex numbers, filled with zeros if nothing is stored for the node
-     * @param idVec Not used
+     * @param[out] data Array for the complex numbers
+     * @param[in] idVec Not used
      *
      * @return Always 1
      *
-     * @note Currently not used.
+     * @note Not tested, do not use it.
      */
     int get_nodedata(int id, int nodeid, int size, ComplexDouble *data, std::vector<int> &idVec);
 
     /**
      * @brief Get the data of all functions on one node
      * @param nodeid Identifier of the node, not negative
-     * @param[out] data Array for the real numbers, must be large enough. The data of the functions follow each other
+     * @param[out] data Array for the real numbers, with space for all functions stored on the node. The data of the
+     * functions follow each other
      * @param[out] idVec Identifiers of the functions, in the order of the data. Empty if nothing is stored for the node
      *
      * @details The functions are in the order in which the bank has received them. This function does not wait for data
@@ -429,7 +434,8 @@ public:
     /**
      * @brief Get the data of all functions on one node
      * @param nodeid Identifier of the node, not negative
-     * @param[out] data Array for the complex numbers, must be large enough. The data of the functions follow each other
+     * @param[out] data Array for the complex numbers, with space for all functions stored on the node. The data of the
+     * functions follow each other
      * @param[out] idVec Identifiers of the functions, in the order of the data. Empty if nothing is stored for the node
      *
      * @details The functions are in the order in which the bank has received them. This function does not wait for data
@@ -447,13 +453,13 @@ public:
      * function
      * @param bankstart Number that selects the bank, from 0 to @ref bank_size - 1
      *
-     * @details The nodes are distributed over all banks, so this function must be called once for each value of
-     * @p bankstart to get all data. Each worker starts with another bank, such that the requests are distributed. The
-     * number of elements can be different for each node. This function does not wait for data that are not stored yet.
+     * @details The nodes are distributed over all banks: call this function for each value of @p bankstart to get all
+     * of them. The number of elements can be different for each node. Data that are not stored yet are missing.
      *
      * @return Always 1
      *
-     * @warning The array must be deleted by the caller with `delete[]`.
+     * @warning The array must be deleted by the caller with `delete[]`, also if it is empty. Without MPI nothing is
+     * allocated and the pointer is not changed.
      */
     int get_orbblock(int orbid, double *&data, std::vector<int> &nodeidVec, int bankstart);
 
@@ -465,13 +471,13 @@ public:
      * function
      * @param bankstart Number that selects the bank, from 0 to @ref bank_size - 1
      *
-     * @details The nodes are distributed over all banks, so this function must be called once for each value of
-     * @p bankstart to get all data. Each worker starts with another bank, such that the requests are distributed. The
-     * number of elements can be different for each node. This function does not wait for data that are not stored yet.
+     * @details The nodes are distributed over all banks: call this function for each value of @p bankstart to get all
+     * of them. The number of elements can be different for each node. Data that are not stored yet are missing.
      *
      * @return Always 1
      *
-     * @warning The array must be deleted by the caller with `delete[]`.
+     * @warning The array must be deleted by the caller with `delete[]`, also if it is empty. Without MPI nothing is
+     * allocated and the pointer is not changed.
      */
     int get_orbblock(int orbid, ComplexDouble *&data, std::vector<int> &nodeidVec, int bankstart);
 };
@@ -489,9 +495,11 @@ public:
  *
  * Without banks, i.e. without MPI or with a single process, the counter is local and there are no lists.
  *
- * @warning Use only one task manager at a time.
+ * @warning Use only one task manager at a time. All workers must have finished the loop over its tasks before the next
+ * one is constructed, see @ref mpi::barrier. Functions for a @ref CompFunctionVector, e.g. `rotate`, also use one.
  *
- * @warning The functions communicate with a bank: they are not for use by several threads at the same time.
+ * @warning The functions communicate with a bank: they must not be called in a parallel region of OpenMP. Do not copy
+ * the object, since each copy closes the account.
  */
 class TaskManager {
 public:
@@ -513,6 +521,8 @@ public:
      * @brief Add an entry to a list of ready tasks
      * @param i Number of the list
      * @param j Entry
+     *
+     * @details The entry can be visible before data that were stored in a @ref BankAccount earlier.
      */
     void put_readytask(int i, int j);
 
@@ -536,6 +546,6 @@ public:
     int n_tasks = 0;     ///< Number of tasks, only used without banks
 };
 
-int const message_size = 7; ///< Number of integers in a message to a bank
+int const message_size = 7; ///< Largest number of integers in a message to a bank
 
 } // namespace mrcpp

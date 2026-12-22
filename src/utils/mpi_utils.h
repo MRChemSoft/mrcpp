@@ -37,56 +37,66 @@ namespace mrcpp {
 using mpi_comm = MPI_Comm;       ///< Communicator, an integer without MPI
 using mpi_win = MPI_Win;         ///< Window for shared memory, an integer without MPI
 using mpi_request = MPI_Request; ///< Handle of a nonblocking operation, an integer without MPI
-/// @brief Functions and global variables for the parallelization with MPI
-namespace mpi {
 /**
- * @brief Flag for the host program: prefer results that do not depend on the number of ranks. Not used by MRCPP itself
+ * @brief Functions and global variables for the parallelization with MPI
+ *
+ * @details Without MPI the communication functions do nothing, if not stated otherwise.
  */
+namespace mpi {
+/// @brief Flag for the host program: prefer results that do not depend on the number of ranks. Not used by MRCPP itself
 extern bool numerically_exact;
 extern int shared_memory_size; ///< Size in MB of each memory block for a shared @ref CompFunction
 
-extern int world_rank;          ///< Rank of this process in `MPI_COMM_WORLD`
-extern int world_size;          ///< Total number of processes, workers and banks
-extern int wrk_rank;            ///< Rank of this process in @ref comm_wrk
-extern int wrk_size;            ///< Number of workers
-extern int share_rank;          ///< Rank of this process in @ref comm_share
-extern int share_size;          ///< Number of workers that share memory with this process, including itself
-extern int sh_group_rank;       ///< Rank of this process in @ref comm_sh_group
-extern int is_bank;             ///< 1 for a bank, 0 for a worker
-extern int is_bankclient;       ///< 1 for a worker, 0 for a bank
+extern int world_rank;    ///< Rank of this process in `MPI_COMM_WORLD`
+extern int world_size;    ///< Total number of processes, workers and banks
+extern int wrk_rank;      ///< Rank of this process in @ref comm_wrk
+extern int wrk_size;      ///< Number of workers
+extern int share_rank;    ///< Rank of this process in @ref comm_share
+extern int share_size;    ///< Number of workers that share memory with this process, including itself
+extern int sh_group_rank; ///< Rank of this process in @ref comm_sh_group
+extern int is_bank;       ///< 1 for a bank, 0 for a worker
+extern int is_bankclient; ///< 1 for a worker, 0 for a bank
+
 /**
- * @brief Number of banks for data. To be set before @ref initialize to the total number of banks (negative: automatic)
+ * @brief Number of banks for data, 0 by default
+ *
+ * @details Before @ref initialize it must be set to the total number of banks (negative: automatic, see
+ * @ref bank_per_node). Afterwards it does not include the task manager, if this is a separate bank.
  */
 extern int bank_size;
 
 /**
- * @brief Parameter for the automatic number of banks, to be set before @ref initialize (negative: a third of all
- * processes are banks)
+ * @brief Parameter for the automatic number of banks
+ *
+ * @details To be set before @ref initialize, only used if @ref bank_size is negative. A negative value gives the
+ * default choice: a third of all processes, at least one.
  */
 extern int bank_per_node;
 
 /**
- * @brief Number of threads of each worker, to be set before @ref initialize (zero or negative: automatic). Only used
- * with MPI and if @ref use_omp_num_threads is zero
+ * @brief Number of threads of each process
+ *
+ * @details To be set before @ref initialize (zero or negative: automatic). See also @ref use_omp_num_threads.
  */
 extern int omp_threads;
 
 /**
- * @brief To be set before @ref initialize. Nonzero: number of threads from `OMP_NUM_THREADS`, zero: from
- * @ref omp_threads or the number of cores
+ * @brief Whether the number of threads follows from `OMP_NUM_THREADS`
+ *
+ * @details To be set before @ref initialize. Nonzero (default): the total number of threads on a compute node is
+ * `OMP_NUM_THREADS` times the number of processes there. One is reserved for each bank, and the workers share the rest.
+ * Zero: the number of threads follows from @ref omp_threads or the number of cores.
  */
 extern int use_omp_num_threads;
-extern int tot_bank_size;       ///< Total number of banks, including the task manager
-extern int max_tag;             ///< Half of the largest message tag that MPI allows
-extern int task_bank;           ///< World rank of the bank that is the task manager, -1 without banks
+
+extern int tot_bank_size; ///< Total number of banks, including the task manager
+extern int max_tag;       ///< Half of the largest message tag that MPI allows
+extern int task_bank;     ///< World rank of the bank that is the task manager, -1 without banks
 
 extern MPI_Comm comm_wrk;      ///< Communicator of all workers
 extern MPI_Comm comm_share;    ///< Communicator of the workers on the same compute node, which can share memory
-/**
- * @brief Communicator of the workers with the same @ref share_rank, one from each group that shares memory
- */
-extern MPI_Comm comm_sh_group;
-extern MPI_Comm comm_bank;     ///< Communicator for messages to and from the banks, equal to `MPI_COMM_WORLD`
+extern MPI_Comm comm_sh_group; ///< Communicator of the workers with the same @ref share_rank, one from each group
+extern MPI_Comm comm_bank;     ///< Communicator for messages to and from the banks, not for collective calls
 
 } // namespace mpi
 } // namespace mrcpp
@@ -108,10 +118,13 @@ namespace mrcpp {
  *
  * Without MPI no memory is allocated and all pointers are null, so no tree can use the object.
  *
- * @note The object is not owned by the tree, and must exist as long as the tree.
+ * @note The object must exist as long as the tree. The tree does not delete it, except in
+ * @ref NodeAllocator::deallocAllCoeff.
  *
  * @warning Only one rank may change the tree at a time. The other ranks can read it after @ref share_tree has been
- * called.
+ * called, and must have finished before it is changed again (@ref mpi::barrier).
+ *
+ * @warning Use a separate block for each tree.
  */
 template <typename T> class SharedMemory {
 public:
@@ -123,9 +136,7 @@ public:
      * @warning Collective: all ranks of the communicator must call it.
      */
     SharedMemory(mrcpp::mpi_comm comm, int sh_size);
-    /// @brief Copying is not allowed, since the memory would be freed twice
     SharedMemory(const SharedMemory &mem) = delete;
-    /// @brief Assignment is not allowed, since the memory would be freed twice
     SharedMemory<T> &operator=(const SharedMemory<T> &mem) = delete;
 
     /**
@@ -160,16 +171,19 @@ template <int D, typename T> class FunctionTree;
  * @param dst Rank of the receiver in @p comm
  * @param tag First tag of the messages
  * @param comm Communicator
- * @param nChunks Number of memory chunks to be sent (negative: all chunks in use, the number is sent to the receiver
- * first)
+ * @param nChunks Number of memory chunks to be sent, at least those in use (negative: all chunks in use, the number is
+ * sent to the receiver first)
  * @param coeff True: send nodes and coefficients, false: send only the nodes
  *
  * @details The tree is sent with blocking communication, in chunks of its @ref NodeAllocator. The other rank must call
- * @ref recv_tree with the same values of @p tag, @p nChunks and @p coeff. Generated nodes are not sent. Does nothing
- * without MPI.
+ * @ref recv_tree with the same values of @p tag, @p nChunks and @p coeff. Does nothing without MPI.
  *
  * @note Several tags are used: @p tag for the number of chunks, the following ones for the nodes, and those from
  * @p tag + 1001 on for the coefficients. Simultaneous messages between the same ranks need other tags.
+ *
+ * @warning The tree must not have generated nodes, see @ref FunctionTree::deleteGenerated.
+ *
+ * @warning The function waits for the other rank. Two ranks that exchange trees must not both send first.
  */
 template <int D, typename T> void send_tree(FunctionTree<D, T> &tree, int dst, int tag, mrcpp::mpi_comm comm, int nChunks = -1, bool coeff = true);
 
@@ -193,14 +207,12 @@ template <int D, typename T> void recv_tree(FunctionTree<D, T> &tree, int src, i
  * @brief Update a tree in shared memory on all ranks after one of them has changed it
  * @tparam D Spatial dimension (1, 2, or 3)
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
- * @param[in,out] tree Tree in shared memory
+ * @param[in,out] tree Tree in shared memory, constructed on each rank with its object for the same block
  * @param src Rank in @p comm that has changed the tree
- * @param tag Tag of the messages, positive. It is multiplied by numbers up to the size of @p comm, and should be small
+ * @param tag First tag of the messages, not negative
  * @param comm Communicator of the ranks that share the memory
  *
- * @details Only the coefficients of a tree are in shared memory (@ref SharedMemory). Each rank has its own nodes, with
- * pointers to the coefficients. This function sends the nodes from @p src to all other ranks, where they replace the
- * present ones. Does nothing without MPI.
+ * @details The nodes of @p src replace those of all other ranks, see @ref SharedMemory. Does nothing without MPI.
  *
  * @warning Collective: all ranks of the communicator must call it, each time that the tree has been changed.
  */

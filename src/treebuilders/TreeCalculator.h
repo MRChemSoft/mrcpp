@@ -60,7 +60,7 @@ public:
     virtual MWNodeVector<D, T> *getInitialWorkVector(MWTree<D, T> &tree) const { return tree.copyEndNodeTable(); }
 
     /**
-     * @brief Compute the coefficients of all given nodes with several threads, and call `postProcess`
+     * @brief Compute the coefficients of all given nodes with several threads, and call @ref postProcess
      * @param[in,out] nodeVec Nodes to be computed
      *
      * @details The number of threads is set with `mrcpp::set_max_threads`. Without OpenMP the nodes are computed one

@@ -32,7 +32,7 @@ template <int D, typename T> class RepresentableFunction;
 template <int D, typename T> class FunctionTree;
 
 /**
- * @brief Compute the inner product of two functions, \f$ \langle bra | ket \rangle = \int f^*(r) \, g(r) \, dr \f$
+ * @brief Compute the inner product of two functions, \f$ \langle f | g \rangle = \int f^*(r) \, g(r) \, dr \f$
  * @tparam D Spatial dimension (1, 2, or 3)
  * @tparam T Coefficient type of the first function (e.g. double, ComplexDouble)
  * @tparam U Coefficient type of the second function
@@ -40,9 +40,9 @@ template <int D, typename T> class FunctionTree;
  * @param[in] bra First function f
  * @param[in] ket Second function g
  *
- * @details The scaling coefficients of the root nodes and the wavelet coefficients of all nodes form an orthonormal
- * basis. The inner product is therefore the sum of the products of these coefficients, for all nodes that exist in both
- * trees. The grids can be different.
+ * @details The scaling functions of the root nodes and the wavelets of all nodes form an orthonormal basis. The inner
+ * product is therefore the sum of the products of their coefficients, for all nodes that exist in both trees. The grids
+ * can be different. A function that is marked as conjugated (@ref MWTree::conjugate) enters with its complex conjugate.
  *
  * @return The inner product
  *
@@ -56,14 +56,21 @@ template <int D, typename T = double, typename U = T, typename V = decltype(std:
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  * @param prec Precision of the products, absolute
  * @param[in,out] out Output function
- * @param[in] inp_a Coefficients and functions of the first vector
- * @param[in] inp_b Coefficients and functions of the second vector, with the same length
+ * @param[in,out] inp_a Coefficients and functions of the first vector
+ * @param[in,out] inp_b Coefficients and functions of the second vector, with the same length
  * @param maxIter Maximum number of refinements of the products (negative: no limit)
- * @param absPrec Passed to @ref multiply
+ * @param absPrec Not relevant, since the refinement uses @p prec as absolute precision
  *
  * @details The components are multiplied on adaptive grids, which start from the grid of the output function. The
  * refinement is based on the norms of the factors, see @ref MultiplicationAdaptor. The products are then added on the
- * union of all grids. No complex conjugate is taken.
+ * union of all grids. No complex conjugate is taken, except for functions that are marked as conjugated
+ * (@ref MWTree::conjugate).
+ *
+ * @note The output tree should not contain coefficients, and must not be one of the input functions. The maximum norms
+ * of the factors are computed and stored (@ref MWTree::makeMaxSquareNorms).
+ *
+ * @warning Nodes are generated in the input functions during the calculation, and all generated nodes are deleted at
+ * the end. Do not use the same input function in two calls at the same time.
  */
 template <int D, typename T> void dot(double prec, FunctionTree<D, T> &out, FunctionTreeVector<D, T> &inp_a, FunctionTreeVector<D, T> &inp_b, int maxIter = -1, bool absPrec = false);
 
@@ -73,17 +80,21 @@ template <int D, typename T> void dot(double prec, FunctionTree<D, T> &out, Func
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  * @param[in] bra First function
  * @param[in] ket Second function
- * @param exact False: use only the norms of the nodes, true: use the values at the quadrature points
+ * @param exact False: use only the norms of the nodes, true: use coefficients of the squared absolute values
  *
  * @details By default this is the sum of the products of the node norms, over the end nodes of the first function. If
  * the second function has a coarser grid there, its norm is distributed uniformly within its node
- * (@ref MWNode::getNodeNorm). The result is small if the functions hardly overlap, and zero if there is no overlap at
- * all. It is used for screening.
+ * (@ref MWNode::getNodeNorm). The result is small if the functions are large in different nodes. It does not have to be
+ * zero for functions without overlap, since two functions can lie in the same node.
  *
- * @return A number that is not negative, and zero for functions without overlap
+ * With @p exact the squared absolute values of both functions are transformed to coefficients
+ * (@ref FunctionNode::getAbsCoefs), and the squared products of these coefficients are added. This gives a different
+ * measure, which cannot be compared with the default.
  *
- * @note With @p exact the second function must contain all end nodes of the first one, otherwise it aborts. Another
- * measure is then computed, which cannot be compared with the default.
+ * @return A number that is not negative by default
+ *
+ * @warning With @p exact the second function must contain all end nodes of the first one, otherwise it aborts. The
+ * nodes of both functions are changed temporarily, so no other thread may use them at the same time.
  */
 template <int D, typename T> double node_norm_dot(FunctionTree<D, T> &bra, FunctionTree<D, T> &ket, bool exact = false);
 
@@ -94,20 +105,25 @@ template <int D, typename T> double node_norm_dot(FunctionTree<D, T> &bra, Funct
  * @param prec Precision of the output function
  * @param[in,out] out Output function
  * @param c Coefficient
- * @param[in] inp_a First factor A
- * @param[in] inp_b Second factor B
+ * @param[in,out] inp_a First factor A
+ * @param[in,out] inp_b Second factor B
  * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
  * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
- * @param useMaxNorms True: refine where the product is estimated to be large from the norms of the factors, see
- * @ref MultiplicationAdaptor. Only for two factors, the precision is then absolute
+ * @param useMaxNorms True: refine where the wavelet part of the product is estimated to be large from the maximum norms
+ * of the factors (@ref MultiplicationAdaptor), which are computed and stored. Only for two factors, the precision is
+ * then absolute
  * @param conjugate Only for complex functions: take the complex conjugate of the first factor, not of its coefficient
  *
  * @details The functions are multiplied at the quadrature points with the @ref MultiplicationCalculator. The
- * coefficients are computed on the present grid of the output tree. Nodes with a wavelet norm above the precision are
+ * coefficients are computed on the present grid of the output tree. Nodes with a wavelet norm above the threshold are
  * split and their children computed, until no node is split or @p maxIter is reached (@ref TreeBuilder,
- * @ref WaveletAdaptor).
+ * @ref WaveletAdaptor). Functions that are marked as conjugated (@ref MWTree::conjugate) enter with their complex
+ * conjugate.
  *
- * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ * @note The output tree should not contain coefficients, and must not be one of the input functions.
+ *
+ * @warning Nodes are generated in the input functions during the calculation, and all generated nodes are deleted at
+ * the end. Do not use the same input function in two calls at the same time.
  */
 template <int D, typename T>
 void multiply(double prec,
@@ -126,19 +142,24 @@ void multiply(double prec,
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  * @param prec Precision of the output function
  * @param[in,out] out Output function
- * @param[in] inp Pointers to the factors, all coefficients are 1
+ * @param[in,out] inp Pointers to the factors, all coefficients are 1
  * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
  * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
- * @param useMaxNorms True: refine where the product is estimated to be large from the norms of the factors, see
- * @ref MultiplicationAdaptor. Only for two factors, the precision is then absolute
+ * @param useMaxNorms True: refine where the wavelet part of the product is estimated to be large from the maximum norms
+ * of the factors (@ref MultiplicationAdaptor), which are computed and stored. Only for two factors, the precision is
+ * then absolute
  * @param conjugate Only for complex functions: take the complex conjugate of the first factor, not of its coefficient
  *
  * @details The functions are multiplied at the quadrature points with the @ref MultiplicationCalculator. The
- * coefficients are computed on the present grid of the output tree. Nodes with a wavelet norm above the precision are
+ * coefficients are computed on the present grid of the output tree. Nodes with a wavelet norm above the threshold are
  * split and their children computed, until no node is split or @p maxIter is reached (@ref TreeBuilder,
- * @ref WaveletAdaptor).
+ * @ref WaveletAdaptor). Functions that are marked as conjugated (@ref MWTree::conjugate) enter with their complex
+ * conjugate.
  *
- * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ * @note The output tree should not contain coefficients, and must not be one of the input functions.
+ *
+ * @warning Nodes are generated in the input functions during the calculation, and all generated nodes are deleted at
+ * the end. Do not use the same input function in two calls at the same time.
  */
 template <int D, typename T>
 void multiply(double prec, FunctionTree<D, T> &out, std::vector<FunctionTree<D, T> *> &inp, int maxIter = -1, bool absPrec = false, bool useMaxNorms = false, bool conjugate = false);
@@ -149,19 +170,24 @@ void multiply(double prec, FunctionTree<D, T> &out, std::vector<FunctionTree<D, 
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  * @param prec Precision of the output function
  * @param[in,out] out Output function
- * @param[in] inp Coefficients and factors
+ * @param[in,out] inp Coefficients and factors
  * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
  * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
- * @param useMaxNorms True: refine where the product is estimated to be large from the norms of the factors, see
- * @ref MultiplicationAdaptor. Only for two factors, the precision is then absolute
+ * @param useMaxNorms True: refine where the wavelet part of the product is estimated to be large from the maximum norms
+ * of the factors (@ref MultiplicationAdaptor), which are computed and stored. Only for two factors, the precision is
+ * then absolute
  * @param conjugate Only for complex functions: take the complex conjugate of the first factor, not of its coefficient
  *
  * @details The functions are multiplied at the quadrature points with the @ref MultiplicationCalculator. The
- * coefficients are computed on the present grid of the output tree. Nodes with a wavelet norm above the precision are
+ * coefficients are computed on the present grid of the output tree. Nodes with a wavelet norm above the threshold are
  * split and their children computed, until no node is split or @p maxIter is reached (@ref TreeBuilder,
- * @ref WaveletAdaptor).
+ * @ref WaveletAdaptor). Functions that are marked as conjugated (@ref MWTree::conjugate) enter with their complex
+ * conjugate.
  *
- * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ * @note The output tree should not contain coefficients, and must not be one of the input functions.
+ *
+ * @warning Nodes are generated in the input functions during the calculation, and all generated nodes are deleted at
+ * the end. Do not use the same input function in two calls at the same time.
  */
 template <int D, typename T>
 void multiply(double prec, FunctionTree<D, T> &out, FunctionTreeVector<D, T> &inp, int maxIter = -1, bool absPrec = false, bool useMaxNorms = false, bool conjugate = false);
@@ -172,17 +198,23 @@ void multiply(double prec, FunctionTree<D, T> &out, FunctionTreeVector<D, T> &in
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  * @param prec Precision of the output function (zero or negative: no refinement)
  * @param[in,out] out Output function
- * @param[in] inp Input function f
+ * @param[in,out] inp Input function f
  * @param p Power
  * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
  * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
  *
  * @details The power is computed at the quadrature points with the @ref PowerCalculator. The coefficients are computed
- * on the present grid of the output tree. Nodes with a wavelet norm above the precision are split and their children
+ * on the present grid of the output tree. Nodes with a wavelet norm above the threshold are split and their children
  * computed, until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor). Aborts if the
  * function is marked as conjugated.
  *
- * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ * @note The output tree should not contain coefficients, and must not be one of the input functions.
+ *
+ * @warning The power must be defined for all values of the input function, e.g. no negative values if p is not an
+ * integer.
+ *
+ * @warning Nodes are generated in the input functions during the calculation, and all generated nodes are deleted at
+ * the end. Do not use the same input function in two calls at the same time.
  */
 template <int D, typename T> void power(double prec, FunctionTree<D, T> &out, FunctionTree<D, T> &inp, double p, int maxIter = -1, bool absPrec = false);
 
@@ -192,16 +224,20 @@ template <int D, typename T> void power(double prec, FunctionTree<D, T> &out, Fu
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  * @param prec Precision of the output function (zero or negative: no refinement)
  * @param[in,out] out Output function
- * @param[in] inp Input function f
+ * @param[in,out] inp Input function f
  * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
  * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
  * @param conjugate Only for complex functions: compute the squared absolute value instead of the square
  *
  * @details The square is computed at the quadrature points with the @ref SquareCalculator. The coefficients are
- * computed on the present grid of the output tree. Nodes with a wavelet norm above the precision are split and their
- * children computed, until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor).
+ * computed on the present grid of the output tree. Nodes with a wavelet norm above the threshold are split and their
+ * children computed, until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor). Functions
+ * that are marked as conjugated (@ref MWTree::conjugate) enter with their complex conjugate.
  *
- * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ * @note The output tree should not contain coefficients, and must not be one of the input functions.
+ *
+ * @warning Nodes are generated in the input functions during the calculation, and all generated nodes are deleted at
+ * the end. Do not use the same input function in two calls at the same time.
  */
 template <int D, typename T> void square(double prec, FunctionTree<D, T> &out, FunctionTree<D, T> &inp, int maxIter = -1, bool absPrec = false, bool conjugate = false);
 

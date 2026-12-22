@@ -36,19 +36,22 @@ template <int D, typename T> class FunctionTree;
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  * @param prec Precision of the output function (zero or negative: no refinement)
  * @param[in,out] out Output function
- * @param[in] inp Input function f
+ * @param[in,out] inp Input function f
  * @param fmap Map m
  * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
  * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
  *
  * @details The map is applied at the quadrature points with the @ref MapCalculator. The coefficients are computed on
- * the present grid of the output tree. Nodes with a wavelet norm above the precision are split and their children
- * computed, until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor).
+ * the present grid of the output tree. Nodes with a wavelet norm above the threshold are split and their children
+ * computed, until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor). The conjugation
+ * mark of the input function (@ref MWTree::conjugate) is not taken into account.
  *
- * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ * @note The output tree should not contain coefficients, and must not be one of the input functions.
+ * @warning The map must be defined for all values of the input function. It is evaluated by several threads at the same
+ * time, and must not change common data without protection.
  *
- * @warning The map must be defined for all values of the input function, and it is evaluated by several threads at the
- * same time.
+ * @warning Nodes are generated in the input function during the calculation, and all generated nodes are deleted at the
+ * end. Do not use the same input function in two calls at the same time.
  */
 template <int D, typename T> void treeMap(double prec, FunctionTree<D, T> &out, FunctionTree<D, T> &inp, FMap<T, T> fmap, int maxIter = -1, bool absPrec = false);
 

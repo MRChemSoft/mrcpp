@@ -42,12 +42,15 @@ namespace mrcpp {
  * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
  *
  * @details The function is evaluated at the quadrature points with the @ref ProjectionCalculator. The coefficients are
- * computed on the present grid of the output tree. Nodes with a wavelet norm above the precision are split and their
+ * computed on the present grid of the output tree. Nodes with a wavelet norm above the threshold are split and their
  * children computed, until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor).
  *
- * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ * @note The output tree should not contain coefficients.
  * For narrow functions, e.g. Gaussians with a large exponent, a suitable grid should be constructed first with
  * `build_grid`, since the refinement can miss them otherwise.
+ *
+ * @warning The function is evaluated by several threads at the same time. It must not change common data without
+ * protection.
  */
 template <int D, typename T = double> void project(double prec, FunctionTree<D, T> &out, RepresentableFunction<D, T> &inp, int maxIter = -1, bool absPrec = false);
 
@@ -62,12 +65,13 @@ template <int D, typename T = double> void project(double prec, FunctionTree<D, 
  * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
  *
  * @details The function is evaluated at the quadrature points with the @ref ProjectionCalculator. The coefficients are
- * computed on the present grid of the output tree. Nodes with a wavelet norm above the precision are split and their
+ * computed on the present grid of the output tree. Nodes with a wavelet norm above the threshold are split and their
  * children computed, until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor).
  *
- * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ * @note The output tree should not contain coefficients.
  *
- * @warning The function is evaluated by several threads at the same time.
+ * @warning The function is evaluated by several threads at the same time. It must not change common data without
+ * protection.
  */
 template <int D, typename T = double> void project(double prec, FunctionTree<D, T> &out, std::function<T(const Coord<D> &r)> func, int maxIter = -1, bool absPrec = false);
 
@@ -84,9 +88,10 @@ template <int D, typename T = double> void project(double prec, FunctionTree<D, 
  * coordinates. The numerical coefficients of the output vector are not
  * changed. Aborts if the two vectors have different lengths.
  *
- * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ * @note The output tree should not contain coefficients.
  *
- * @warning The functions are evaluated by several threads at the same time.
+ * @warning The functions are evaluated by several threads at the same time. They must not change common data without
+ * protection.
  */
 template <int D, typename T = double> void project(double prec, FunctionTreeVector<D, T> &out, std::vector<std::function<T(const Coord<D> &r)>> func, int maxIter = -1, bool absPrec = false);
 } // namespace mrcpp

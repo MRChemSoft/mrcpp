@@ -40,7 +40,8 @@ namespace mrcpp {
  * coefficients of the children. These are transformed to the scaling and wavelet coefficients of the node itself. The
  * calculator is used by the function `project`.
  *
- * @warning The function is evaluated by several threads at the same time.
+ * @warning The function is evaluated by several threads at the same time. It must not change common data without
+ * protection.
  */
 template <int D, typename T> class ProjectionCalculator final : public TreeCalculator<D, T> {
 public:

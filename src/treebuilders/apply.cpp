@@ -107,7 +107,7 @@ template <int D> void apply(double prec, CompFunction<D> &out, ConvolutionOperat
 /**
  * @brief Apply a convolution operator with the input nodes restricted to the inside or the outside of the unit cell
  * @param inside True: only input nodes inside of the unit cell, false: only nodes outside
- * @param prec Build precision
+ * @param prec Precision of the output function
  * @param[in,out] out Output function
  * @param[in,out] oper Convolution operator
  * @param[in,out] inp Input function
@@ -184,7 +184,7 @@ template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, Co
 
 /**
  * @brief Apply a convolution operator to all components of a function, with a precision that depends on the position
- * @param prec Build precision
+ * @param prec Precision of the output function
  * @param[out] out Output function
  * @param[in,out] oper Convolution operator
  * @param[in] inp Input function

@@ -34,19 +34,23 @@ namespace mrcpp {
  * @param prec Precision of the output function (zero or negative: no refinement)
  * @param[in,out] out Output function
  * @param a Coefficient of the first function
- * @param[in] tree_a First function A
+ * @param[in,out] tree_a First function A
  * @param b Coefficient of the second function
- * @param[in] tree_b Second function B
+ * @param[in,out] tree_b Second function B
  * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
  * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
  * @param conjugate Only for complex functions: take the complex conjugate of all input functions, not of the
  * coefficients
  *
  * @details The functions are added node by node with the @ref AdditionCalculator. The coefficients are computed on the
- * present grid of the output tree. Nodes with a wavelet norm above the precision are split and their children computed,
- * until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor).
+ * present grid of the output tree. Nodes with a wavelet norm above the threshold are split and their children computed,
+ * until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor). Functions that are marked as
+ * conjugated (@ref MWTree::conjugate) enter with their complex conjugate.
  *
- * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ * @note The output tree should not contain coefficients, and must not be one of the input functions.
+ *
+ * @warning Nodes are generated in the input functions during the calculation, and all generated nodes are deleted at
+ * the end. Do not use the same input function in two calls at the same time.
  */
 template <int D, typename T>
 void add(double prec, FunctionTree<D, T> &out, T a, FunctionTree<D, T> &tree_a, T b, FunctionTree<D, T> &tree_b, int maxIter = -1, bool absPrec = false, bool conjugate = false);
@@ -57,17 +61,21 @@ void add(double prec, FunctionTree<D, T> &out, T a, FunctionTree<D, T> &tree_a, 
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  * @param prec Precision of the output function (zero or negative: no refinement)
  * @param[in,out] out Output function
- * @param[in] inp Coefficients and functions
+ * @param[in,out] inp Coefficients and functions
  * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
  * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
  * @param conjugate Only for complex functions: take the complex conjugate of all input functions, not of the
  * coefficients
  *
  * @details The functions are added node by node with the @ref AdditionCalculator. The coefficients are computed on the
- * present grid of the output tree. Nodes with a wavelet norm above the precision are split and their children computed,
- * until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor).
+ * present grid of the output tree. Nodes with a wavelet norm above the threshold are split and their children computed,
+ * until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor). Functions that are marked as
+ * conjugated (@ref MWTree::conjugate) enter with their complex conjugate.
  *
- * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ * @note The output tree should not contain coefficients, and must not be one of the input functions.
+ *
+ * @warning Nodes are generated in the input functions during the calculation, and all generated nodes are deleted at
+ * the end. Do not use the same input function in two calls at the same time.
  */
 template <int D, typename T> void add(double prec, FunctionTree<D, T> &out, FunctionTreeVector<D, T> &inp, int maxIter = -1, bool absPrec = false, bool conjugate = false);
 
@@ -77,17 +85,21 @@ template <int D, typename T> void add(double prec, FunctionTree<D, T> &out, Func
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  * @param prec Precision of the output function (zero or negative: no refinement)
  * @param[in,out] out Output function
- * @param[in] inp Pointers to the functions, all coefficients are 1
+ * @param[in,out] inp Pointers to the functions, all coefficients are 1
  * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
  * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
  * @param conjugate Only for complex functions: take the complex conjugate of all input functions, not of the
  * coefficients
  *
  * @details The functions are added node by node with the @ref AdditionCalculator. The coefficients are computed on the
- * present grid of the output tree. Nodes with a wavelet norm above the precision are split and their children computed,
- * until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor).
+ * present grid of the output tree. Nodes with a wavelet norm above the threshold are split and their children computed,
+ * until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor). Functions that are marked as
+ * conjugated (@ref MWTree::conjugate) enter with their complex conjugate.
  *
- * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ * @note The output tree should not contain coefficients, and must not be one of the input functions.
+ *
+ * @warning Nodes are generated in the input functions during the calculation, and all generated nodes are deleted at
+ * the end. Do not use the same input function in two calls at the same time.
  */
 template <int D, typename T> void add(double prec, FunctionTree<D, T> &out, std::vector<FunctionTree<D, T> *> &inp, int maxIter = -1, bool absPrec = false, bool conjugate = false);
 

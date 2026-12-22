@@ -36,19 +36,22 @@ namespace mrcpp {
  * @tparam D Spatial dimension (1, 2, or 3)
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  *
- * @brief Splits nodes for the product of two functions, based on the maximum norms of the factors
+ * @brief Adaptor that splits nodes for the product of two functions, based on the maximum norms of the factors
  *
- * @details The wavelet part of the product is estimated from the scaled norms of the two factors at the same position:
+ * @details The wavelet part of the product is estimated from the largest scaled norms of the two factors, taken over
+ * the node at the same position and all its descendants:
  * \f[
  *   w = W_0 S_1 + W_1 S_0 + W_0 W_1
  * \f]
- * where S is the square root of @ref MWNode::getMaxSquareNorm and W that of @ref MWNode::getMaxWSquareNorm. The node is split if
- * w is larger than the precision, unless both factors have a leaf node there. The grid thus never becomes finer than the
- * finest grid of the two factors.
+ * where S is the square root of @ref MWNode::getMaxSquareNorm and W that of @ref MWNode::getMaxWSquareNorm. The node is
+ * split if w is larger than the precision, unless both factors have a leaf node there. Without generated nodes in the
+ * factors the grid does not become finer than theirs.
  *
- * It is used by the function `multiply` if the maximum norms are requested. It does not use the coefficients of the product.
+ * It is used by the function `multiply` if the maximum norms are requested. It does not use the coefficients of the
+ * product.
  *
- * @warning The maximum norms must have been computed with @ref MWTree::makeMaxSquareNorms for both trees.
+ * @warning Call @ref MWTree::makeMaxSquareNorms for both trees before, as `multiply` does. Otherwise only the node
+ * itself is considered, and details below it can be missed.
  */
 template <int D, typename T> class MultiplicationAdaptor : public TreeAdaptor<D, T> {
 public:
@@ -56,7 +59,7 @@ public:
      * @brief Construct the adaptor for two given factors
      * @param pr Precision, absolute
      * @param ms Maximum scale of the tree, see @ref TreeAdaptor
-     * @param[in] t Vector with exactly two trees, which must exist as long as the adaptor
+     * @param[in] t Vector with exactly two trees. The vector is copied, the trees must exist as long as the adaptor
      */
     MultiplicationAdaptor(double pr, int ms, FunctionTreeVector<D, T> &t)
             : TreeAdaptor<D, T>(ms)
@@ -73,7 +76,8 @@ protected:
      * @param[in] node Node of the product
      * @return True if the node must be split
      *
-     * @details Missing nodes of the two factors are generated.
+     * @details Missing nodes of the two factors are generated. They stay in these trees until the caller deletes them
+     * with @ref FunctionTree::deleteGenerated, as `multiply` does.
      */
     bool splitNode(const MWNode<D, T> &node) const override {
         if (this->trees.size() != 2) MSG_ERROR("Invalid tree vec size: " << this->trees.size());

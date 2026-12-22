@@ -37,12 +37,11 @@ namespace mrcpp {
  *
  * @brief Base class for the refinement of a tree
  *
- * @details The derived classes define the criterion for a single node, in the function @ref splitNode. The @ref TreeBuilder calls
- * @ref splitNodeVector for all nodes of one iteration.
+ * @details The derived classes define the criterion for a single node, in the function @ref splitNode. The
+ * @ref TreeBuilder calls @ref splitNodeVector for all nodes of one iteration.
  *
- * The maximum scale limits the refinement, independent of the criterion. The scaling functions of the children of a node at
- * scale n - 1 are at scale n, but its wavelets have the resolution n + 1. The new nodes are therefore not finer than
- * scale n = maxScale - 1.
+ * The maximum scale limits the refinement, independent of the criterion. The finest new nodes have scale maxScale - 1,
+ * since their wavelets already have the resolution of the maximum scale.
  */
 template <int D, typename T> class TreeAdaptor {
 public:
@@ -61,8 +60,11 @@ public:
      * @param[in,out] out The new nodes are appended to this vector
      * @param[in,out] inp Nodes to be tested
      *
-     * @details The children are created with memory for the coefficients, but without values. Nodes that already have children
-     * are skipped.
+     * @details The nodes are tested one after the other by the calling thread. The children are created with memory for
+     * the coefficients, but without values. Nodes that already have children, also generated ones, are skipped. The end
+     * node table of the tree is not updated, see @ref MWTree::resetEndNodeTable.
+     *
+     * @warning Must not be called by several threads for the same tree.
      */
     void splitNodeVector(MWNodeVector<D, T> &out, MWNodeVector<D, T> &inp) const {
         for (size_t n = 0; n < inp.size(); n++) {

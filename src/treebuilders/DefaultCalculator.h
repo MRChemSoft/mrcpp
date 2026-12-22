@@ -36,12 +36,13 @@ namespace mrcpp {
  *
  * @brief Calculator that marks the nodes as empty
  *
- * @details It is used to build grids without coefficients, and to clear a tree (`build_grid`, `clear_grid`).
+ * @details It is used to build grids without coefficients, and to clear a tree (`build_grid`, `clear_grid`). The
+ * memory of the coefficients is kept.
  */
 template <int D, typename T> class DefaultCalculator final : public TreeCalculator<D, T> {
 public:
     /**
-     * @brief Clear all given nodes, without OpenMP since this is faster
+     * @brief Clear all given nodes one after the other, without OpenMP
      * @param[in,out] nodeVec Nodes to be cleared
      */
     void calcNodeVector(MWNodeVector<D, T> &nodeVec) override {
@@ -51,7 +52,7 @@ public:
 
 private:
     /**
-     * @brief Mark the coefficients of a node as not computed, and the norms as undefined
+     * @brief Mark the coefficients of a node as not computed, and its square norm and component norms as undefined
      * @param[in,out] node Node to be cleared
      */
     void calcNode(MWNode<D, T> &node) override {

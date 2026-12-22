@@ -40,15 +40,19 @@ namespace mrcpp {
  *
  * @brief Algorithms for the construction and refinement of trees
  *
- * @details Almost all functions and operators are constructed with the function @ref build, which works on one scale after
- * the other:
+ * @details Almost all functions and operators are constructed with the function @ref build, which repeats these steps:
  * - A @ref TreeCalculator computes the coefficients of the nodes. It defines what is computed, e.g. the projection of
  *   an analytic function, a sum or product of trees, or the application of an operator.
  * - A @ref TreeAdaptor decides which of these nodes are split. It defines how accurate the result is.
  * - The new nodes are computed in the next iteration, until no node is split.
  *
- * The class has no data. The free functions in this directory, e.g. `project`, `add`, `multiply` and `apply`, select the
- * calculator and the adaptor, and do the necessary transforms afterwards.
+ * The free functions, e.g. `project`, `add`, `multiply` and `apply`, select the calculator and the adaptor, and do the
+ * necessary transforms afterwards.
+ *
+ * Only the computation of the coefficients uses several threads. There is no MPI communication.
+ *
+ * @warning Nodes can be generated temporarily in the input trees of a calculator. Do not use the same tree in two
+ * builds at the same time.
  */
 template <int D, typename T> class TreeBuilder final {
 public:
@@ -62,18 +66,26 @@ public:
      * @details The first iteration computes the nodes given by the calculator, normally the end nodes of the tree. Each
      * further iteration computes the children of the nodes that were split.
      *
-     * An approximate norm of the tree is updated after each iteration, as it is needed for a relative precision: the
-     * scaling norm of the first nodes plus the wavelet norms of all nodes computed so far.
+     * The squared norm of the tree is estimated after each iteration, as it is needed for a relative precision: the
+     * squared scaling norms of the first nodes plus the squared wavelet norms of all nodes computed so far. It is
+     * undefined if the calculator does not compute norms.
      *
-     * @note Only the computed nodes have correct coefficients afterwards. In most cases the tree must be transformed with
-     * @ref MWTree::mwTransform, and the norm computed with @ref MWTree::calcSquareNorm.
+     * @note The nodes are computed separately, so a node that was split does not agree with its children yet. In most
+     * cases the tree must be transformed afterwards with @ref MWTree::mwTransform, and the norm computed with
+     * @ref MWTree::calcSquareNorm. For convolution operators the contributions of the coarser scales must be added
+     * before.
+     *
+     * @warning End nodes with generated children are not split. Delete these first with
+     * @ref FunctionTree::deleteGenerated.
      */
     void build(MWTree<D, T> &tree, TreeCalculator<D, T> &calculator, TreeAdaptor<D, T> &adaptor, int maxIter) const;
 
     /**
-     * @brief Apply a calculator to all nodes of the tree, and set the norm of the tree to undefined
+     * @brief Clear the nodes of a tree with the given calculator, and set the norm of the tree to undefined
      * @param[in,out] tree Tree to be cleared, the grid is kept
      * @param[in,out] calculator Clears the nodes, normally a @ref DefaultCalculator
+     *
+     * @details The calculator is applied to all nodes except generated ones.
      */
     void clear(MWTree<D, T> &tree, TreeCalculator<D, T> &calculator) const;
 
@@ -90,24 +102,29 @@ public:
      * @brief Split the end nodes of a tree once, as decided by the adaptor
      * @param[in,out] tree Tree to be refined
      * @param[in] adaptor Decides which nodes are split
-     * @param passCoefs If true, the coefficients of the split nodes are transformed to the children, which leaves the function
-     * unchanged. Otherwise the coefficients of the children are not computed
+     * @param passCoefs If true, the coefficients of the split nodes are transformed to the children, which leaves the
+     * function unchanged. Aborts if a split node has no coefficients. If false, the coefficients of the children are
+     * not computed
      *
      * @return Number of new nodes
+     *
+     * @warning End nodes with generated children are not split. Delete these first with
+     * @ref FunctionTree::deleteGenerated.
      */
     int split(MWTree<D, T> &tree, TreeAdaptor<D, T> &adaptor, bool passCoefs) const;
 
 private:
     /**
      * @brief Sum up the squared scaling norms of the given nodes
-     * @param[in] vec Nodes, those above the root scale are skipped
-     * @return Sum of the squared norms
+     * @param[in] vec Nodes, those coarser than the root scale are skipped
+     * @return Sum of the squared norms, negative if they are undefined
      */
     double calcScalingNorm(const MWNodeVector<D, T> &vec) const;
+
     /**
      * @brief Sum up the squared wavelet norms of the given nodes
-     * @param[in] vec Nodes, those above the root scale are skipped
-     * @return Sum of the squared norms
+     * @param[in] vec Nodes, those coarser than the root scale are skipped
+     * @return Sum of the squared norms, negative if they are undefined
      */
     double calcWaveletNorm(const MWNodeVector<D, T> &vec) const;
 };

@@ -33,16 +33,16 @@ namespace mrcpp {
 /**
  * @class BandWidthAdaptor
  *
- * @brief Splits the nodes of an operator tree that lie within a known band width
+ * @brief Adaptor that splits the nodes of an operator tree that lie within a known band width
  *
- * @details Used for the derivative operators, where the largest distance between two coupled boxes is known. Since the operators
- * are translation invariant, only nodes with the first translation equal to zero are split.
+ * @details Used for the derivative operators, where the largest distance between two coupled boxes is known. Since the
+ * operators are translation invariant, only nodes with the first translation equal to zero are split.
  */
 class BandWidthAdaptor final : public TreeAdaptor<2> {
 public:
     /**
      * @brief Construct the adaptor for a given band width
-     * @param bw Band width, the largest distance to the diagonal
+     * @param bw Band width, the largest distance to the diagonal in boxes
      * @param ms Maximum scale of the tree, see @ref TreeAdaptor
      */
     BandWidthAdaptor(int bw, int ms)
@@ -53,7 +53,7 @@ private:
     const int bandWidth; ///< Largest distance to the diagonal
 
     /**
-     * @brief Check if the children of a node lie within the band width
+     * @brief Check if a node must be split
      * @param[in] node Node to be tested
      * @return True if the first translation is zero, and twice the distance to the diagonal is at most the band width
      */

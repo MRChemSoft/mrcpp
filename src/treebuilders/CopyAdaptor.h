@@ -35,11 +35,11 @@ namespace mrcpp {
  * @tparam D Spatial dimension (1, 2, or 3)
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  *
- * @brief Splits nodes such that the grid contains the grids of one or several other trees
+ * @brief Adaptor that splits nodes such that the grid contains the grids of one or several other trees
  *
- * @details The criterion uses only the grids of the other trees, not their coefficients. With a band width the grid is extended to
- * the neighbours of their nodes. This is used for the derivative operators, where the result can be nonzero in the
- * boxes next to those of the input function.
+ * @details The criterion uses only the grids of the other trees, not their coefficients. With a band width the grid is
+ * extended to the neighbours of their nodes along each axis, but not to the diagonal ones. This is used for the
+ * derivative operators, where the result can be nonzero in the boxes next to those of the input function.
  */
 template <int D, typename T> class CopyAdaptor final : public TreeAdaptor<D, T> {
 public:
@@ -53,7 +53,7 @@ public:
 
     /**
      * @brief Construct the adaptor for the union of the grids of several trees
-     * @param[in] t Trees with the grids, must exist as long as the adaptor
+     * @param[in] t Trees with the grids. The vector is copied, the trees must exist as long as the adaptor
      * @param ms Maximum scale of the tree, see @ref TreeAdaptor
      * @param[in] bw Band width in each direction, D values are copied (`nullptr`: zero)
      */
@@ -72,7 +72,8 @@ private:
     /**
      * @brief Check if a child of the node exists in one of the other trees
      * @param[in] node Node to be tested
-     * @return True if one of the trees has a node at the position of one of the children, or within the band width from it
+     * @return True if one of the trees has a node at the position of one of the children, or shifted from it along one
+     * axis by at most the band width
      */
     bool splitNode(const MWNode<D, T> &node) const override;
 };

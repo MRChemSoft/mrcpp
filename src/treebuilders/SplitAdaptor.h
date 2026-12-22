@@ -34,7 +34,7 @@ namespace mrcpp {
  * @tparam D Spatial dimension (1, 2, or 3)
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  *
- * @brief Splits either all nodes or none
+ * @brief Adaptor that splits either all nodes or none
  *
  * @details Used for uniform refinement, and for calculations on a fixed grid.
  */

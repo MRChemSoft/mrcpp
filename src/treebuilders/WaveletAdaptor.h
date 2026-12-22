@@ -36,16 +36,16 @@ namespace mrcpp {
  * @tparam D Spatial dimension (1, 2, or 3)
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  *
- * @brief Splits nodes with a wavelet norm above a threshold
+ * @brief Adaptor that splits nodes with a wavelet norm above a threshold
  *
- * @details This is the standard criterion for adaptive refinement. A node at scale n is split if the norm of its wavelet
- * coefficients fulfills
+ * @details This is the standard criterion for adaptive refinement. A node at scale n is split if the norm of its
+ * wavelet coefficients fulfills
  * \f[
  *   \| w \| > \epsilon \, N \, 2^{-f(n+1)/2}
  * \f]
- * where \f$ \epsilon \f$ is the precision and N the norm of the function, or 1 for absolute precision or if the norm is zero or
- * undefined. While a tree is built, N is the approximate norm of the @ref TreeBuilder. With the split factor f larger than
- * zero the threshold becomes tighter at finer scales. It is never smaller than 2 `MachinePrec`.
+ * where \f$ \epsilon \f$ is the precision and N the norm of the function, or 1 for absolute precision. While a tree is
+ * built, N is the approximate norm of the @ref TreeBuilder. With the split factor f larger than zero the threshold
+ * becomes tighter at finer scales.
  *
  * The precision can depend on the position, see @ref setPrecFunction.
  */
@@ -67,7 +67,8 @@ public:
 
     /**
      * @brief Set a function that scales the precision for each node
-     * @param[in] prec_func Function that returns the factor for a given node index
+     * @param[in] prec_func Function that returns the factor for a given node index. It is copied, data that it refers
+     * to must exist as long as the adaptor
      */
     void setPrecFunction(const std::function<double(const NodeIndex<D> &idx)> &prec_func) { this->precFunc = prec_func; }
 

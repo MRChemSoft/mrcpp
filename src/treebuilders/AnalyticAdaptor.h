@@ -35,15 +35,16 @@ namespace mrcpp {
  * @tparam D Spatial dimension (1, 2, or 3)
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  *
- * @brief Splits nodes that are too coarse for a given analytic function
+ * @brief Adaptor that splits nodes that are too coarse for a given analytic function
  *
- * @details The criterion uses only the analytic function, not the coefficients of the tree. A node is split unless one of
- * these is true:
+ * @details The criterion uses only the analytic function, not the coefficients of the tree. A node is split unless one
+ * of these is true:
  * - the function is visible at this scale, i.e. it is not so narrow that the quadrature could miss it
  *   (@ref RepresentableFunction::isVisibleAtScale)
- * - the function is zero in the box of the node (@ref RepresentableFunction::isZeroOnInterval)
+ * - the function can be treated as zero in the box of the node (@ref RepresentableFunction::isZeroOnInterval)
  *
- * The functions `build_grid` and `refine_grid` use it to construct a starting grid, e.g. for narrow Gaussians.
+ * It is used by the functions `build_grid` and `refine_grid`, e.g. for narrow Gaussians. Functions that do not override
+ * the two tests are never refined.
  */
 template <int D, typename T> class AnalyticAdaptor final : public TreeAdaptor<D, T> {
 public:
@@ -62,7 +63,7 @@ private:
     /**
      * @brief Check if the node is too coarse for the function
      * @param[in] node Node to be tested
-     * @return True if the function is neither visible at this scale nor zero in this box
+     * @return True if the function is neither visible at this scale nor negligible in this box
      */
     bool splitNode(const MWNode<D, T> &node) const override {
         int scale = node.getScale();

@@ -36,11 +36,15 @@ namespace mrcpp {
  *
  * @brief Base class for the calculation of the coefficients of a tree
  *
- * @details The derived classes define how the coefficients of a single node are computed, in the function @ref calcNode. The
- * @ref TreeBuilder calls @ref calcNodeVector for all nodes of one iteration.
+ * @details The derived classes define how the coefficients of a single node are computed, in the function
+ * @ref calcNode. The @ref TreeBuilder calls @ref calcNodeVector for all nodes of one iteration.
  *
- * @warning @ref calcNode is called by several threads at the same time, each with its own node. It must not change common
- * data without protection.
+ * @warning @ref calcNode is called by several threads at the same time, each with its own node. It must not change
+ * common data without protection. Nodes of input trees can be generated with @ref MWTree::getNode, but permanent nodes
+ * must not be created or deleted.
+ *
+ * @warning The tree that is built must not be one of the input trees of the calculator. Nodes that are generated in the
+ * input trees stay there until the caller deletes them with @ref FunctionTree::deleteGenerated.
  */
 template <int D, typename T> class TreeCalculator {
 public:
@@ -51,13 +55,16 @@ public:
      * @brief Get the nodes that are computed in the first iteration
      * @param[in] tree Tree to be built
      *
-     * @return New vector with the end nodes of the tree, must be deleted by the caller
+     * @return New vector with pointers to the end nodes of the tree. The caller must delete the vector, not the nodes
      */
     virtual MWNodeVector<D, T> *getInitialWorkVector(MWTree<D, T> &tree) const { return tree.copyEndNodeTable(); }
 
     /**
      * @brief Compute the coefficients of all given nodes with several threads, and call `postProcess`
      * @param[in,out] nodeVec Nodes to be computed
+     *
+     * @details The number of threads is set with `mrcpp::set_max_threads`. Without OpenMP the nodes are computed one
+     * after the other.
      */
     virtual void calcNodeVector(MWNodeVector<D, T> &nodeVec) {
 #pragma omp parallel shared(nodeVec) num_threads(mrcpp_get_num_threads())
@@ -78,7 +85,7 @@ protected:
      * @param[in,out] node Node to be computed
      */
     virtual void calcNode(MWNode<D, T> &node) = 0;
-    /// @brief Called once after each iteration, does nothing by default
+    /// @brief Called by @ref calcNodeVector on one thread after all nodes are computed, does nothing by default
     virtual void postProcess() {}
 };
 

@@ -367,9 +367,8 @@ public:
      * memory.
      *
      * Otherwise aborts for a real function that is added to a complex one, and for two real functions if the
-     * coefficient or one of two different prefactors is not real. Also aborts if the prefactors must be multiplied in
-     * and the components of this function have different ones. The coefficient must be real if the other function is
-     * real.
+     * coefficient or one of two different prefactors is not real. All components of this function must have the same
+     * prefactor. The coefficient must be real if the other function is real.
      *
      * @warning If this function is in shared memory, it must not be zero.
      */

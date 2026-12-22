@@ -36,137 +36,169 @@ namespace mrcpp {
 
 /**
  * @class MWFilter
- * @brief Container for the \f$ 2K \times 2K \f$ multiwavelet filter matrix and its \f$ K \times K \f$ sub-blocks
  *
- * @details
- * An MWFilter represents the 1D multiwavelet transform matrix for a given polynomial order \f$ k \f$ and
- * scaling-basis family. With \f$ K = k+1 \f$, the full transform matrix is \f$ 2K \times 2K \f$ and is
- * partitioned into four \f$ K \times K \f$ blocks:
+ * @brief Matrix of the multiwavelet transform between two neighbouring scales
+ *
+ * @details The filter relates the K = k+1 scaling functions \f$ \phi_i \f$ and wavelet functions \f$ \psi_i \f$ on the
+ * unit interval to the scaling functions on its two halves (child 0 and child 1):
  * \f[
- *   \mathbf{F} = \begin{pmatrix} G_0 & G_1 \\ H_0 & H_1 \end{pmatrix}
+ *   \phi_i(x) = \sqrt{2} \sum_{j=0}^k \left[ H^0_{ij} \phi_j(2x) + H^1_{ij} \phi_j(2x-1) \right] , \qquad
+ *   \psi_i(x) = \sqrt{2} \sum_{j=0}^k \left[ G^0_{ij} \phi_j(2x) + G^1_{ij} \phi_j(2x-1) \right]
  * \f]
- * where \f$ G_0, H_0 \f$ are read from binary tables on disk and \f$ G_1, H_1 \f$ are derived by
- * family-specific symmetry relations. Transposes of all four blocks are precomputed for the compression
- * (adjoint) direction. Construct from (order, type) to load data from disk, or from a pre-built
- * \f$ 2K \times 2K \f$ matrix to slice sub-blocks without file I/O.
+ * This is also the definition of the wavelet functions, which MRCPP never constructs explicitly. They are orthogonal
+ * to all polynomials of degree up to k. The four K x K blocks form the orthogonal matrix
+ * \f[
+ *   F = \begin{pmatrix} G^0 & G^1 \\ H^0 & H^1 \end{pmatrix}
+ * \f]
+ * With the scaling coefficients \f$ s_0, s_1 \f$ of the children, and the scaling and wavelet coefficients s and d of
+ * the parent, the transforms in one dimension are
+ * \f[
+ *   \mathrm{Compression:} \quad s = H^0 s_0 + H^1 s_1 , \quad d = G^0 s_0 + G^1 s_1 , \qquad
+ *   \mathrm{Reconstruction:} \quad s_c = (H^c)^T s + (G^c)^T d , \quad c = 0, 1
+ * \f]
  *
- * @see FilterCache for the process-wide singleton that caches MWFilter objects by order
+ * A @ref MultiResolutionAnalysis gets the filter of its scaling basis from the @ref FilterCache. The nodes apply the
+ * blocks one direction at a time, see @ref MWNode::mwTransform.
+ *
+ * @note In F, @ref apply and @ref applyInverse the wavelet part comes first, while the nodes store the scaling
+ * coefficients first.
  */
 class MWFilter final {
 public:
     /**
-     * @brief Construct from polynomial order and filter family; loads sub-blocks from disk
-     * @param k Polynomial order (\f$ k \geq 0 \f$, up to the library-defined MaxOrder)
-     * @param t Filter family/type tag (Interpol or Legendre; validated at runtime)
+     * @brief Construct the filter for a given scaling basis from the filter files
+     * @param k Polynomial order, from 0 to `MaxOrder`
+     * @param t Type of scaling basis (`Legendre` or `Interpol`)
      *
-     * @details Locates binary tables on disk using the MRCPP filter library root, reads \f$ G_0 \f$ and
-     * \f$ H_0 \f$, synthesizes \f$ G_1 \f$ and \f$ H_1 \f$ by family-specific symmetry, precomputes
-     * transposed sub-blocks, and assembles the full \f$ 2K \times 2K \f$ matrix #filter.
+     * @details The files are searched for in the directory given by the environment variable
+     * `MWFILTERS_DIR`, or else in that of the MRCPP source or installation.
+     * Aborts if the order is invalid or a file cannot be opened.
      */
     MWFilter(int k, int t);
 
     /**
-     * @brief Construct directly from a pre-built \f$ 2K \times 2K \f$ matrix without file I/O
-     * @param t    Filter family/type tag
-     * @param[in] data Full transform matrix of size \f$ 2K \times 2K \f$
+     * @brief Construct a filter from a given matrix
+     * @param t Type of scaling basis (`Legendre` or `Interpol`)
+     * @param[in] data The full matrix F, with 2K rows and columns
      *
-     * @details The polynomial order is inferred as \f$ k = \text{data.cols()}/2 - 1 \f$.
-     * The four \f$ K \times K \f$ sub-blocks and their transposes are sliced from @p data.
+     * @details The polynomial order follows from the number of columns. Aborts if it is larger than `MaxOrder`.
      */
     MWFilter(int t, const Eigen::MatrixXd &data);
 
     /**
-     * @brief Apply the reconstruction transform in-place: \f$ \mathbf{d} \leftarrow \mathbf{F}\,\mathbf{d} \f$
-     * @param[in,out] data Matrix or vector of size \f$ 2K \times \cdot \f$ (rows must equal \f$ 2K \f$)
+     * @brief Compress each column of a matrix, multiplication with F from the left
+     * @param[in,out] data Matrix with 2K rows, \f$ (s_0, s_1) \f$ is overwritten with \f$ (d, s) \f$
+     *
+     * @details Aborts if the number of rows is wrong.
+     *
+     * @note Currently not used, the nodes use @ref getSubFilter.
      */
     void apply(Eigen::MatrixXd &data) const;
-    /** @brief Apply the reconstruction transform in-place (vector overload) */
-    void apply(Eigen::VectorXd &data) const;
+
     /**
-     * @brief Apply the compression (adjoint) transform in-place: \f$ \mathbf{d} \leftarrow \mathbf{F}^T\,\mathbf{d} \f$
-     * @param[in,out] data Matrix or vector of size \f$ 2K \times \cdot \f$
+     * @brief Compress a vector, multiplication with F from the left
+     * @param[in,out] data Vector of length 2K, \f$ (s_0, s_1) \f$ is overwritten with \f$ (d, s) \f$
+     *
+     * @details Aborts if the length is wrong.
+     *
+     * @note Currently not used, the nodes use @ref getSubFilter.
+     */
+    void apply(Eigen::VectorXd &data) const;
+
+    /**
+     * @brief Reconstruct each column of a matrix, multiplication with the transpose of F from the left
+     * @param[in,out] data Matrix with 2K rows, \f$ (d, s) \f$ is overwritten with \f$ (s_0, s_1) \f$
+     *
+     * @details Aborts if the number of rows is wrong.
+     *
+     * @note Currently not used, the nodes use @ref getSubFilter.
      */
     void applyInverse(Eigen::MatrixXd &data) const;
-    /** @brief Apply the compression (adjoint) transform in-place (vector overload) */
-    void applyInverse(Eigen::VectorXd &data) const;
-
-    /** @return Polynomial order k (so K = k + 1) */
-    int getOrder() const { return this->order; }
-
-    /** @return Filter family/type code */
-    int getType() const { return this->type; }
-
-    /** @return Const reference to the full 2K×2K transform matrix */
-    const Eigen::MatrixXd &getFilter() const { return this->filter; }
 
     /**
-     * @brief Return one of the four \f$ K \times K \f$ sub-blocks selected by operation and index
-     * @param i    Sub-block index (0–3)
-     * @param oper Operation selector: Reconstruction returns \f$(H_0,G_0,H_1,G_1)\f$ for
-     *             \f$ i=0,1,2,3 \f$; Compression returns the transposed forms
-     *             \f$(H_0^T,H_1^T,G_0^T,G_1^T)\f$
-     * @return Const reference to the requested sub-block matrix
+     * @brief Reconstruct a vector, multiplication with the transpose of F from the left
+     * @param[in,out] data Vector of length 2K, \f$ (d, s) \f$ is overwritten with \f$ (s_0, s_1) \f$
      *
-     * @note Aborts if @p i or @p oper is out of range
+     * @details Aborts if the length is wrong.
+     *
+     * @note Currently not used, the nodes use @ref getSubFilter.
+     */
+    void applyInverse(Eigen::VectorXd &data) const;
+
+    int getOrder() const { return this->order; } ///< @return Polynomial order k
+    int getType() const { return this->type; }   ///< @return Type of scaling basis (`Legendre` or `Interpol`)
+
+    const Eigen::MatrixXd &getFilter() const { return this->filter; } ///< @return The full matrix F
+
+    /**
+     * @brief Get one block of the filter, in the form needed by @ref math_utils::apply_filter
+     * @param i Index of the block, from 0 to 3
+     * @param oper Direction of the transform (`Compression` or `Reconstruction`)
+     *
+     * @details @ref math_utils::apply_filter multiplies the coefficients from the left, so the blocks are transposed
+     * compared to the equations in the class description. The two bits of the index give the output and input:
+     * - `Compression`: \f$ i = 2w + c \f$ for the contribution from child c to the scaling (w = 0) or wavelet (w = 1)
+     *   part of the parent. The blocks are \f$ (H^0)^T, (H^1)^T, (G^0)^T, (G^1)^T \f$.
+     * - `Reconstruction`: \f$ i = 2c + w \f$ for the contribution from the scaling or wavelet part of the parent to
+     *   child c. The blocks are \f$ H^0, G^0, H^1, G^1 \f$.
+     *
+     * Aborts if one of the arguments is invalid.
+     *
+     * @return The K x K matrix
      */
     const Eigen::MatrixXd &getSubFilter(int i, int oper = 0) const;
 
     /**
-     * @brief Return the @p i-th compression sub-block (transposed form)
-     * @param i Index in \f$\{0,1,2,3\}\f$ selecting \f$H_0^T, H_1^T, G_0^T, G_1^T\f$ respectively
-     * @return Const reference to the selected transposed sub-block
+     * @brief Get one block of the filter for compression, see @ref getSubFilter
+     * @param i Index of the block, from 0 to 3
+     * @return The K x K matrix
      */
     const Eigen::MatrixXd &getCompressionSubFilter(int i) const;
 
     /**
-     * @brief Return the @p i-th reconstruction sub-block (direct form)
-     * @param i Index in \f$\{0,1,2,3\}\f$ selecting \f$H_0, G_0, H_1, G_1\f$ respectively
-     * @return Const reference to the selected sub-block
+     * @brief Get one block of the filter for reconstruction, see @ref getSubFilter
+     * @param i Index of the block, from 0 to 3
+     * @return The K x K matrix
      */
     const Eigen::MatrixXd &getReconstructionSubFilter(int i) const;
 
 protected:
-    int type;  ///< Filter family/type tag (Interpol or Legendre; see constants.h)
-    int order; ///< Polynomial order \f$ k \f$ (so \f$ K = k+1 \f$)
-    int dim;   ///< Auxiliary dimension (reserved; currently unused)
+    int type;  ///< Type of scaling basis (`Legendre` or `Interpol`)
+    int order; ///< Polynomial order k
+    int dim;   ///< Currently not used
 
-    Eigen::MatrixXd filter; ///< Full \f$ 2K \times 2K \f$ MW transform matrix
-    Eigen::MatrixXd G0;     ///< Scaling sub-block (top-left, size \f$ K \times K \f$)
-    Eigen::MatrixXd G1;     ///< Scaling sub-block (top-right, size \f$ K \times K \f$)
-    Eigen::MatrixXd H0;     ///< Wavelet sub-block (bottom-left, size \f$ K \times K \f$)
-    Eigen::MatrixXd H1;     ///< Wavelet sub-block (bottom-right, size \f$ K \times K \f$)
-    Eigen::MatrixXd G0t;    ///< Transpose of \f$ G_0 \f$
-    Eigen::MatrixXd G1t;    ///< Transpose of \f$ G_1 \f$
-    Eigen::MatrixXd H0t;    ///< Transpose of \f$ H_0 \f$
-    Eigen::MatrixXd H1t;    ///< Transpose of \f$ H_1 \f$
+    Eigen::MatrixXd filter; ///< Full MW-transformation matrix F
+    Eigen::MatrixXd G0;     ///< Wavelet functions of the parent, child 0
+    Eigen::MatrixXd G1;     ///< Wavelet functions of the parent, child 1
+    Eigen::MatrixXd H0;     ///< Scaling functions of the parent, child 0
+    Eigen::MatrixXd H1;     ///< Scaling functions of the parent, child 1
+    // Transpose
+    Eigen::MatrixXd G0t; ///< Transpose of @ref G0
+    Eigen::MatrixXd G1t; ///< Transpose of @ref G1
+    Eigen::MatrixXd H0t; ///< Transpose of @ref H0
+    Eigen::MatrixXd H1t; ///< Transpose of @ref H1
 
 private:
     /**
-     * @brief Compose the on-disk paths to the \f$ H_0 \f$ and \f$ G_0 \f$ binary tables
-     * @param[in] lib Root directory of the MRCPP filter library
-     *
-     * @details Sets #H_path and #G_path based on #type and #order using family-specific naming conventions
+     * @brief Set the names of the filter files for the type and order of this filter
+     * @param[in] lib Directory with the filter files
      */
     void setFilterPaths(const std::string &lib);
 
-    /**
-     * @brief Slice #filter into the four \f$ K \times K \f$ sub-blocks and compute their transposes
-     *
-     * @details Used by the matrix-constructor to populate #G0, #G1, #H0, #H1 and their transposed counterparts
-     */
+    /// @brief Copy the blocks and their transposes from the full matrix
     void fillFilterBlocks();
 
     /**
-     * @brief Load \f$ G_0 \f$ and \f$ H_0 \f$ from disk, synthesize \f$ G_1 \f$ and \f$ H_1 \f$ by symmetry,
-     * and precompute all transposed sub-blocks
+     * @brief Read the blocks for child 0 from file, and compute those for child 1 and the transposes
      *
-     * @details Family-specific symmetry relations (Interpol vs. Legendre) determine how \f$ G_1 \f$ and
-     * \f$ H_1 \f$ are derived from the loaded sub-blocks
+     * @details The blocks for child 1 follow from the symmetry of the basis functions around the center of the interval:
+     * - Legendre: \f$ H^1_{ij} = (-1)^{i+j} H^0_{ij} \f$ and \f$ G^1_{ij} = (-1)^{i+j+K} G^0_{ij} \f$
+     * - Interpolating: \f$ H^1_{ij} = H^0_{k-i,k-j} \f$ and \f$ G^1_{ij} = (-1)^{i+K} G^0_{i,k-j} \f$
      */
     void generateBlocks();
 
-    std::string H_path; ///< Absolute path to the binary \f$ H_0 \f$ table file
-    std::string G_path; ///< Absolute path to the binary \f$ G_0 \f$ table file
+    std::string H_path; ///< File with the block @ref H0
+    std::string G_path; ///< File with the block @ref G0
 };
 
 } // namespace mrcpp

@@ -29,57 +29,36 @@
 
 namespace mrcpp {
 
-/**
- * @def getLegendreScalingCache(X)
- * @brief Convenience shorthand to bind a local reference @p X to the singleton ScalingCache for LegendreBasis
- */
+/** @brief Declare X as a reference to the global @ref mrcpp::ScalingCache for the Legendre basis */
 #define getLegendreScalingCache(X) ScalingCache<LegendreBasis> &X = ScalingCache<LegendreBasis>::getInstance()
-
-/**
- * @def getInterpolatingScalingCache(X)
- * @brief Convenience shorthand to bind a local reference @p X to the singleton ScalingCache for InterpolatingBasis
- */
+/** @brief Declare X as a reference to the global @ref mrcpp::ScalingCache for the interpolating basis */
 #define getInterpolatingScalingCache(X)                                                                                \
     ScalingCache<InterpolatingBasis> &X = ScalingCache<InterpolatingBasis>::getInstance()
 
 /**
  * @class ScalingCache
- * @tparam P Concrete scaling-basis type to cache (e.g., LegendreBasis, InterpolatingBasis)
- * @brief Process-wide singleton cache for scaling-basis objects keyed by polynomial order
+ * @tparam P Class of the scaling basis (@ref LegendreBasis or @ref InterpolatingBasis)
  *
- * @details
- * Constructing a scaling basis of order \f$ k \f$ (which internally builds orthonormal polynomials,
- * evaluates them at quadrature nodes, and assembles coefficient-to-value maps) can be expensive. This
- * cache guarantees that for a given basis family @p P and polynomial order, exactly one instance is
- * constructed and then reused for the lifetime of the program.
+ * @brief Global cache of the scaling bases of one type
  *
- * One singleton exists per basis family (Meyers singleton via getInstance()). First-time construction
- * is protected by MRCPP_SET_OMP_LOCK / MRCPP_UNSET_OMP_LOCK; subsequent reads are lock-free. The memory
- * estimate passed to the underlying ObjectCache is \f$ 2(k+1)^2 \cdot \texttt{sizeof(double)} \f$, which
- * approximates the two \f$ q \times q \f$ matrices (cvMap and vcMap) stored by each basis. Copy and
- * assignment are deleted to enforce singleton semantics.
+ * @details Holds one scaling basis for each polynomial order, which is also the id in the @ref ObjectCache. The bases are
+ * constructed when they are requested for the first time.
  *
- * @see ObjectCache for the base class providing sparse indexed storage and memory accounting
- * @see FilterCache for the analogous cache for MWFilter objects
+ * @note Currently not used. A @ref MultiResolutionAnalysis has its own copy of the scaling basis.
  */
 template <class P> class ScalingCache final : public ObjectCache<P> {
 public:
-    /**
-     * @brief Access the singleton cache for basis family @p P
-     *
-     * @details The instance is created on first use and lives until program exit
-     */
+    /// @return Reference to the global cache for this type, which is constructed in the first call
     static ScalingCache &getInstance() {
         static ScalingCache theScalingCache;
         return theScalingCache;
     }
 
     /**
-     * @brief Ensure the basis of a given @p order is present in the cache
-     * @param order Polynomial order \f$ k \geq 0 \f$ of the basis to load
+     * @brief Construct the basis for a given order, unless it is already in the cache
+     * @param order Polynomial order k
      *
-     * @details If absent, constructs a new P(@p order) under an OpenMP lock and inserts it into the
-     * underlying ObjectCache with a memory estimate of \f$ 2(k+1)^2 \cdot \texttt{sizeof(double)} \f$
+     * @details The construction is protected by a lock, so that several threads do not construct the same basis.
      */
     void load(int order) {
         MRCPP_SET_OMP_LOCK();
@@ -92,9 +71,9 @@ public:
     }
 
     /**
-     * @brief Retrieve the cached basis of a given @p order, loading it on demand if absent
-     * @param order Polynomial order \f$ k \geq 0 \f$
-     * @return Reference to the basis object owned by the cache
+     * @brief Get the basis for a given order, which is loaded if necessary
+     * @param order Polynomial order k
+     * @return Reference to the basis, owned by the cache and valid until the basis is unloaded
      */
     P &get(int order) {
         if (not this->hasId(order)) { load(order); }
@@ -102,11 +81,7 @@ public:
     }
 
 private:
-    /**
-     * @brief Private constructor enforces the singleton pattern
-     */
-    ScalingCache() {}
-    // Non-copyable and non-assignable to maintain single instance semantics.
+    ScalingCache() {} ///< @brief Construct an empty cache
     ScalingCache(const ScalingCache<P> &sc) = delete;
     ScalingCache<P> &operator=(const ScalingCache<P> &sc) = delete;
 };

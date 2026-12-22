@@ -32,124 +32,100 @@
 
 namespace mrcpp {
 
-/**
- * @def getObjectCache(T, X)
- * @brief Bind a local reference @p X to the singleton ObjectCache<T>
- *
- * @details Expands to <tt>ObjectCache<T> &X = ObjectCache<T>::getInstance()</tt>
- */
+/** @brief Declare X as a reference to the global @ref mrcpp::ObjectCache for objects of type T */
 #define getObjectCache(T, X) ObjectCache<T> &X = ObjectCache<T>::getInstance();
 
 /**
  * @class ObjectCache
- * @tparam T The object type to be cached (owned via raw pointer)
- * @brief Lightweight, integer-indexed singleton cache with optional OpenMP locking and memory accounting
+ * @tparam T Type of the objects
  *
- * @details
- * Stores pointers to objects of type @p T in a sparse vector indexed by integer id. One global instance
- * per @p T exists via the Meyers singleton (getInstance()). Virtual hooks load(), unload(), and get() can
- * be overridden by derived caches (e.g., FilterCache, ScalingCache) for on-demand construction.
+ * @brief Base class for the global caches of objects that are expensive to construct
  *
- * The base class initializes an OpenMP lock for the destructor cleanup path, but the load/get/unload
- * methods themselves are not automatically locked; derived classes are responsible for guarding
- * first-time insertions with MRCPP_SET_OMP_LOCK / MRCPP_UNSET_OMP_LOCK.
+ * @details The objects are identified by a non-negative integer, their id, which is the order of the filter, polynomial
+ * or quadrature rule. The cache stores them in a table with the id as index, and owns them until they are unloaded or
+ * the program ends.
  *
- * The cache takes ownership of inserted objects: unload() deletes them and clear() unloads all entries.
- * Approximate memory usage per entry is tracked in the #mem vector and summed in #memLoaded.
- * Copy and assignment are deleted to enforce singleton semantics.
+ * The derived classes @ref FilterCache, @ref CrossCorrelationCache, @ref QuadratureCache and @ref ScalingCache know how to
+ * construct their objects. They override @ref load and @ref get, such that an object is constructed when it is requested
+ * for the first time. Each of them has its own global instance, which is not the one of this class.
+ *
+ * This class can also be used directly, if the caller constructs the objects and passes them to the cache. This is how
+ * the constructor of @ref LegendrePoly stores the polynomials.
+ *
+ * @warning The functions of this class do not take the lock. In the derived classes only the construction is protected,
+ * while @ref get and @ref hasId read the table without the lock. Objects must therefore be loaded before several threads
+ * use the cache, and must not be unloaded while they are in use.
  */
 template <class T> class ObjectCache {
 public:
-    /** @brief Singleton accessor (one cache per T) */
-    static ObjectCache<T> &getInstance();
-    /** @brief Unload and delete all loaded objects */
-    virtual void clear();
+    static ObjectCache<T> &getInstance(); ///< @return Reference to the global cache, which is constructed in the first call
+    virtual void clear();                 ///< @brief Delete all objects in the cache
 
     /**
-     * @brief On-demand loader hook (no-op in base class)
-     * @param id Integer key for the object to load
+     * @brief Construct an object, unless it is already in the cache
+     * @param id Id of the object
      *
-     * @details Derived caches override this to construct and insert the object at @p id
+     * @details Must be overridden by the derived classes. In this class it only prints a message.
      */
     virtual void load(int id);
 
     /**
-     * @brief Insert an already-constructed object at index @p id
-     * @param id      Integer key
-     * @param[in] new_o   Ownership-transferred pointer to @p T
-     * @param memory  Approximate byte size (added to #memLoaded)
+     * @brief Add an object to the cache, unless there is already one with the same id
+     * @param id Id of the object
+     * @param[in] new_o Pointer to the object
+     * @param memory Size of the object in bytes, only used for the statistics
      *
-     * @details Grows internal storage if @p id exceeds the current capacity. If an object is already
-     * present at @p id the call is a no-op.
+     * @details The cache takes the ownership if the object is added. If the id is already in use nothing happens, and
+     * the caller still owns the object.
      */
     void load(int id, T *new_o, int memory);
 
     /**
-     * @brief Remove and delete the object at @p id
-     * @param id Integer key of the entry to remove
+     * @brief Delete an object, all references to it become invalid
+     * @param id Id of the object
      *
-     * @details Subtracts the entry's accounted memory from #memLoaded. Emits a warning if the slot
-     * is already empty.
+     * @details A warning is printed if there is no such object.
      */
     virtual void unload(int id);
 
     /**
-     * @brief Retrieve the object at @p id by reference
-     * @param id Integer key
-     * @return Reference to the stored object
-     *
-     * @note Emits an error if @p id is negative or if the slot is empty
+     * @brief Get an object
+     * @param id Id of the object, which must be in the cache
+     * @return Reference to the object, valid until it is unloaded
      */
     virtual T &get(int id);
 
-    /**
-     * @brief Test whether an object is present at @p id
-     * @param id Integer key
-     * @return @c true if @p id ≤ #highWaterMark and the slot is non-null
-     */
-    bool hasId(int id);
+    bool hasId(int id); ///< @return True if there is an object with this id
 
-    /** @return Number of slots allocated (including empty/null slots) */
-    int getNObjs() { return this->objs.size(); }
-    /** @return Total accounted memory over loaded entries */
-    int getMem() { return this->memLoaded; }
-    /** @return Accounted memory for a specific @p id (0 if empty) */
-    int getMem(int id) { return this->mem[id]; }
+    int getNObjs() { return this->objs.size(); }   ///< @return Size of the table, including the entries without object
+    int getMem() { return this->memLoaded; }       ///< @return Size of all objects in bytes, as given when they were added
+    int getMem(int id) { return this->mem[id]; }   ///< @return Size of one object in bytes, as given when it was added
 
 protected:
-    /**
-     * @brief Protected constructor; initializes slot 0, memory accounting, and the OpenMP lock
-     */
+    /// @brief Construct an empty cache
     ObjectCache() {
         this->objs.push_back(nullptr);
         this->mem.push_back(0);
         MRCPP_INIT_OMP_LOCK();
     }
 
-    /**
-     * @brief Destructor; clears all entries under the OpenMP lock and destroys the lock
-     */
+    /// @brief Destructor, deletes all objects
     virtual ~ObjectCache() {
         MRCPP_SET_OMP_LOCK();
         clear();
         MRCPP_UNSET_OMP_LOCK();
         MRCPP_DESTROY_OMP_LOCK();
     }
-
-    // Non-copyable singleton.
     ObjectCache(ObjectCache<T> const &oc) = delete;
     ObjectCache<T> &operator=(ObjectCache<T> const &oc) = delete;
-
 #ifdef MRCPP_HAS_OMP
-    /** @brief OpenMP lock for derived-class synchronized sections */
-    omp_lock_t omp_lock;
+    omp_lock_t omp_lock; ///< Lock for the construction of new objects, used by the derived classes
 #endif
-
 private:
-    int highWaterMark{0};   ///< Largest index ever stored (inclusive)
-    int memLoaded{0};       ///< Total accounted memory (bytes) over all currently loaded entries
-    std::vector<T *> objs;  ///< Sparse array of owned pointers; nullptr denotes an empty slot
-    std::vector<int> mem;   ///< Per-slot memory estimate in bytes (0 for empty slots)
+    int highWaterMark{0};  ///< Largest id that has been added so far
+    int memLoaded{0};      ///< Size of all objects in bytes
+    std::vector<T *> objs; ///< Pointers to the objects, `nullptr` for entries without object
+    std::vector<int> mem;  ///< Size of each object in bytes
 };
 
 } // namespace mrcpp

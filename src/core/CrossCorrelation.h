@@ -36,86 +36,77 @@ namespace mrcpp {
 
 /**
  * @class CrossCorrelation
- * @brief Container and loader for the left and right cross-correlation coefficient matrices
- *        of a multiwavelet filter family
  *
- * @details
- * Holds two dense matrices associated with the chosen polynomial order \f$ k \f$ (\f$ K = k+1 \f$) and
- * filter family #type (Interpol or Legendre):
+ * @brief Cross-correlation coefficients of the scaling functions, used to construct convolution operators
+ *
+ * @details The matrix elements of a convolution with a kernel g, between two boxes with distance l at the same scale,
+ * are (in units of the box size)
  * \f[
- *   \mathrm{Left},\,\mathrm{Right} \in \mathbb{R}^{K^2 \times 2K}.
+ *   \int_0^1 \int_0^1 \phi_i(x) \, g(x-y+l) \, \phi_j(y) \, dx \, dy
+ *   = \sum_{p=0}^{2k+1} \left[ L_{ij,p} \, g^{l-1}_p + R_{ij,p} \, g^l_p \right] , \qquad
+ *   g^l_p = \int_0^1 \Phi_p(z) \, g(z+l) \, dz
  * \f]
- * Each row corresponds to a flattened index pair \f$ (i,j) \f$ with \f$ i,j \in \{0,\ldots,K-1\} \f$
- * and each row stores a \f$ 2K \f$-wide correlation stencil. Objects are constructed either by loading
- * binary coefficient files from disk or by adopting in-memory matrices. There are no mutating public
- * methods; the class is a thread-safe value holder once constructed.
+ * Here \f$ \phi_i \f$ are the scaling functions of order k, and \f$ \Phi_p \f$ those of order 2k+1 and the same type. The
+ * two-dimensional integrals are thus reduced to the scaling coefficients \f$ g^l_p \f$ of the one-dimensional kernel in
+ * two neighbouring boxes. The matrices do not depend on the kernel:
+ * \f[
+ *   L_{ij,p} = \int_0^1 \Phi_p(z) \int_0^z \phi_i(x) \, \phi_j(x-z+1) \, dx \, dz , \qquad
+ *   R_{ij,p} = \int_0^1 \Phi_p(z) \int_z^1 \phi_i(x) \, \phi_j(x-z) \, dx \, dz
+ * \f]
+ * The relation is exact, because the inner integrals are polynomials in z of degree up to 2k+1.
  *
- * @see CrossCorrelationCache for the process-wide singleton that caches these objects by order
+ * With K = k+1, both matrices have \f$ K^2 \f$ rows and 2K columns. The row index is iK + j, the column index p.
+ *
+ * The matrices are used by the @ref CrossCorrelationCalculator, which gets them from the @ref CrossCorrelationCache.
  */
 class CrossCorrelation final {
 public:
     /**
-     * @brief Construct by loading coefficient tables from the MRCPP filter library
-     * @param k Polynomial order (\f$ k \geq 1 \f$; \f$ K = k+1 \f$)
-     * @param t Filter family/type code (Interpol or Legendre)
+     * @brief Construct the matrices for a given scaling basis from the filter files
+     * @param k Polynomial order, from 1 to `MaxOrder`
+     * @param t Type of scaling basis (`Legendre` or `Interpol`)
      *
-     * @details Discovers the library path via details::find_filters(), selects files by @p t and @p k,
-     * and reads them into #Left and #Right
-     *
-     * @note Aborts via MSG_ABORT if @p k or @p t is invalid or the files cannot be opened
+     * @details The files are searched for in the directory given by the environment variable
+     * `MWFILTERS_DIR`, or else in that of the MRCPP source or installation.
+     * Aborts if the order is invalid or a file cannot be opened.
      */
     CrossCorrelation(int k, int t);
 
     /**
-     * @brief Construct from in-memory matrices without file I/O
-     * @param t     Filter family/type code
-     * @param[in] ldata Left matrix of size \f$ K^2 \times 2K \f$
-     * @param[in] rdata Right matrix of size \f$ K^2 \times 2K \f$ (must match dimensions of @p ldata)
+     * @brief Construct from given matrices
+     * @param t Type of scaling basis (`Legendre` or `Interpol`)
+     * @param[in] ldata The left matrix L
+     * @param[in] rdata The right matrix R
      *
-     * @details The polynomial order is inferred as \f$ k = \text{ldata.cols()}/2 - 1 \f$
-     *
-     * @note Aborts if dimensions are inconsistent or the type is invalid
+     * @details The polynomial order follows from the number of columns. Aborts if the order is not from 1 to `MaxOrder`,
+     * or if the matrices have a different number of columns.
      */
     CrossCorrelation(int t, const Eigen::MatrixXd &ldata, const Eigen::MatrixXd &rdata);
 
-    /** @return The filter family/type code associated with this object */
-    int getType() const { return this->type; }
-
-    /** @return The polynomial order k (so K = k + 1) */
-    int getOrder() const { return this->order; }
-
-    /** @return Const reference to the left cross-correlation matrix */
-    const Eigen::MatrixXd &getLMatrix() const { return this->Left; }
-
-    /** @return Const reference to the right cross-correlation matrix */
-    const Eigen::MatrixXd &getRMatrix() const { return this->Right; }
+    int getType() const { return this->type; }                        ///< @return Type of scaling basis (`Legendre` or `Interpol`)
+    int getOrder() const { return this->order; }                      ///< @return Polynomial order k
+    const Eigen::MatrixXd &getLMatrix() const { return this->Left; }  ///< @return The left matrix L
+    const Eigen::MatrixXd &getRMatrix() const { return this->Right; } ///< @return The right matrix R
 
 protected:
-    int type;  ///< Filter family/type code (Interpol or Legendre; see constants.h)
-    int order; ///< Polynomial order \f$ k \f$ (\f$ K = k+1 \f$; controls matrix dimensions \f$ K^2 \times 2K \f$)
+    int type;  ///< Type of scaling basis (`Legendre` or `Interpol`)
+    int order; ///< Polynomial order k
 
-    Eigen::MatrixXd Left;  ///< Left cross-correlation matrix of size \f$ K^2 \times 2K \f$
-    Eigen::MatrixXd Right; ///< Right cross-correlation matrix of size \f$ K^2 \times 2K \f$
+    Eigen::MatrixXd Left;  ///< Left matrix L, for the kernel in box l-1
+    Eigen::MatrixXd Right; ///< Right matrix R, for the kernel in box l
 
 private:
     /**
-     * @brief Compose the on-disk paths to the left and right binary tables
-     * @param[in] lib Root directory of the MRCPP filter library
-     *
-     * @details Sets #L_path and #R_path using family-specific naming conventions based on #type and #order
+     * @brief Set the names of the files for the type and order of this object
+     * @param[in] lib Directory with the filter files
      */
     void setCCCPaths(const std::string &lib);
 
-    /**
-     * @brief Read the binary coefficient tables from disk into #Left and #Right
-     *
-     * @details Reads two files whose paths are stored in #L_path and #R_path. Each file contains
-     * \f$ K^2 \f$ rows of \f$ 2K \f$ doubles. Values smaller than MachinePrec are zeroed.
-     */
+    /// @brief Read both matrices from file, elements with absolute value below `MachinePrec` are set to zero
     void readCCCBin();
 
-    std::string L_path; ///< Full path to the left coefficient binary file (resolved at construction)
-    std::string R_path; ///< Full path to the right coefficient binary file (resolved at construction)
+    std::string L_path; ///< File with the left matrix
+    std::string R_path; ///< File with the right matrix
 };
 
 } // namespace mrcpp

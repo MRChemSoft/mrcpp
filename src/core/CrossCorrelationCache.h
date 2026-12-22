@@ -33,101 +33,69 @@
 
 namespace mrcpp {
 
-/**
- * @def getCrossCorrelationCache(T, X)
- * @brief Bind a local reference @p X to the singleton CrossCorrelationCache<T>
- *
- * @details Expands to <tt>CrossCorrelationCache<T> &X = CrossCorrelationCache<T>::getInstance()</tt>
- * Example: <tt>getCrossCorrelationCache(Interpol, ccc); const auto& L = ccc.getLMatrix(order);</tt>
- */
+/** @brief Declare X as a reference to the global @ref mrcpp::CrossCorrelationCache for type T (`Legendre` or `Interpol`) */
 #define getCrossCorrelationCache(T, X) CrossCorrelationCache<T> &X = CrossCorrelationCache<T>::getInstance()
 
 /**
  * @class CrossCorrelationCache
- * @brief Thread-safe cache for @ref CrossCorrelation objects, keyed by order
+ * @tparam T Type of scaling basis (`Legendre` or `Interpol`)
  *
- * This cache avoids repeatedly loading the (potentially large) left/right
- * cross-correlation matrices from disk. One cache instance exists per filter
- * family, realized as a template parameter @p T (e.g., Interpol or Legendre).
+ * @brief Global cache of the cross-correlation coefficients for one type of scaling basis
  *
- * Design notes:
- *  - Singleton pattern (Meyers singleton) per @p T via getInstance().
- *  - Inherits from @ref ObjectCache<CrossCorrelation>, which provides the
- *    generic cache interface (load/get/hasId etc.).
- *  - Actual loading and synchronization details are implemented in the
- *    corresponding .cpp; OpenMP locks guard first-time insertions.
+ * @details Holds one @ref CrossCorrelation for each polynomial order, which is also the id in the @ref ObjectCache. The
+ * matrices are read from file when they are requested for the first time.
  *
- * @tparam T Filter family tag (int constant), e.g. Interpol or Legendre
+ * They are needed when a convolution operator is constructed: the @ref CrossCorrelationCalculator combines them with the
+ * scaling coefficients of the kernel, and the @ref TimeEvolution_CrossCorrelationCalculator copies them. The operators do
+ * not use them after their construction. The cache is accessed with the macro @ref getCrossCorrelationCache.
+ *
+ * @warning Matrices must be loaded before several threads use the cache. Do not request new ones while other threads
+ * use it.
  */
 template <int T> class CrossCorrelationCache final : public ObjectCache<CrossCorrelation> {
 public:
-    /**
-     * @brief Access the unique cache instance for the template family @p T
-     *
-     * Uses a function-local static (Meyers singleton). Thread-safe in C++11+.
-     */
+    /// @return Reference to the global cache for this type, which is constructed in the first call
     static CrossCorrelationCache<T> &getInstance() {
         static CrossCorrelationCache<T> theCrossCorrelationCache;
         return theCrossCorrelationCache;
     }
 
     /**
-     * @brief Ensure that the entry for @p order is present in the cache
+     * @brief Read the matrices for a given order from file, unless they are already in the cache
+     * @param order Polynomial order k
      *
-     * If absent, constructs a new @ref CrossCorrelation(order, type) and
-     * inserts it. See .cpp for locking and memory accounting.
+     * @details The construction is protected by a lock, so that several threads do not construct the same object.
      */
     void load(int order) override;
 
     /**
-     * @brief Retrieve the cached @ref CrossCorrelation for @p order
-     *
-     * Loads on demand if missing. Returns a reference owned by the cache.
+     * @brief Get the cross-correlation coefficients for a given order, which are loaded if necessary
+     * @param order Polynomial order k
+     * @return Reference to the object, owned by the cache and valid until it is unloaded
      */
     CrossCorrelation &get(int order) override;
 
     /**
-     * @brief Convenience accessor returning the Left cross-correlation matrix for a given order
+     * @brief Get the left matrix for a given order, which is loaded if necessary
      * @param order Polynomial order k
-     * @return Const reference to the left matrix (lazy-loads the entry if absent)
+     * @return Reference to the matrix L, see @ref CrossCorrelation
      */
     const Eigen::MatrixXd &getLMatrix(int order);
 
     /**
-     * @brief Convenience accessor returning the Right cross-correlation matrix for a given order
-     * @param order Polynomial order \f$ k \f$
-     * @return Const reference to the right cross-correlation coefficient matrix (lazy-loads if absent)
-     *
-     * @details The right matrix collects the cross-correlation coefficients
-     * \f[
-     *   C^{(+)}_{ijp} = \int_0^1 dz \int_0^1 dx\, \phi_i(x)\, \phi_j(x-z)\, \phi_p(z)
-     * \f]
-     * with \f$ i,j = 0,\ldots,k \f$ and \f$ p = 0,\ldots,2k+1 \f$, arranged row-wise with the
-     * flattened \f$(i,j)\f$ index as the row and \f$ p \f$ as the column index
+     * @brief Get the right matrix for a given order, which is loaded if necessary
+     * @param order Polynomial order k
+     * @return Reference to the matrix R, see @ref CrossCorrelation
      */
     const Eigen::MatrixXd &getRMatrix(int order);
 
-    /**
-     * @brief Filter family/type code associated with this cache
-     *
-     * Set in the private constructor based on the template parameter @p T.
-     * (E.g., Interpol or Legendre.)
-     */
-    int getType() const { return this->type; }
+    int getType() const { return this->type; } ///< @return Type of scaling basis, equal to the template parameter
 
 protected:
-    int type;           ///< Filter family/type code matching template parameter @p T (e.g., Interpol or Legendre)
-    std::string libPath; ///< Reserved base path for the filter library (path resolution is currently delegated to CrossCorrelation)
-
+    int type;            ///< Type of scaling basis, equal to the template parameter
+    std::string libPath; ///< Currently not used
 private:
-    /**
-     * @brief Private constructor enforces the singleton pattern
-     *
-     * Initializes @ref type based on T; see .cpp for validation.
-     */
-    CrossCorrelationCache();
-
-    // Non-copyable / non-assignable — keeps the singleton unique.
+    CrossCorrelationCache(); ///< @brief Construct an empty cache
     CrossCorrelationCache(CrossCorrelationCache<T> const &ccc) = delete;
     CrossCorrelationCache<T> &operator=(CrossCorrelationCache<T> const &ccc) = delete;
 };

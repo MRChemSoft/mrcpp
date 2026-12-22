@@ -36,82 +36,69 @@ namespace mrcpp {
 
 /**
  * @class SchrodingerEvolution_CrossCorrelation
- * @brief Container and loader for cross-correlation coefficient matrices used
- *        by the Schrödinger time-evolution operator
  *
- * @details
- * Holds a sequence of \f$ (k+1) \times (k+1) \f$ matrices \f$ C^0, \ldots, C^{\text{amount}-1} \f$
- * encoding the scaling-function cross-correlation integrals needed to apply the
- * short-time Schrödinger propagator in the multiwavelet basis.
- * Coefficients are loaded from a binary file located via the MRCPP filter
- * library (details::find_filters()); currently only the Legendre scaling-basis
- * family is supported.
+ * @brief Expansion coefficients of the Legendre scaling functions, used to construct the time evolution operator
  *
- * @note This class is under active development. Member access specifiers
- *       (protected/private) are not yet finalized.
+ * @details The matrix elements of the @ref TimeEvolutionOperator between two boxes with distance l are given by a series
+ * of the power integrals \f$ \widetilde J_m \f$ (see @ref JpowerIntegrals):
+ * \f[
+ *   \left[ \sigma_l \right]_{pj} = \sum_{n=0}^{\infty} M^{(n)}_{pj} \, \widetilde J_{2n+p+j}(l, a) , \qquad p, j = 0, \ldots, k
+ * \f]
+ * The series is the Taylor expansion of the kernel around the distance l. The coefficients are the moments
+ * \f[
+ *   M^{(n)}_{pj} = (m+1)(m+2) \int_0^1 \int_0^1 \phi_p(x) \, (x-y)^m \, \phi_j(y) \, dx \, dy , \qquad m = 2n+p+j
+ * \f]
+ * of the Legendre scaling functions. The moments with other powers are zero.
  *
- * @see CrossCorrelation for the conventional (non-time-evolution) counterpart
+ * This class reads the first matrices \f$ M^{(n)} \f$ from file and stores them. It is created by the
+ * @ref TimeEvolutionOperator and used by the @ref TimeEvolution_CrossCorrelationCalculator.
+ *
+ * @note Implemented for Legendre scaling functions only.
  */
 class SchrodingerEvolution_CrossCorrelation final
 {
 public:
     /**
-     * @brief Construct by loading coefficient matrices from the filter library
+     * @brief Read the matrices for a given polynomial order from file
+     * @param amount Number of matrices
+     * @param k Polynomial order, at least 1
+     * @param t Type of scaling basis, must be `Legendre`
      *
-     * @param amount The number of \f$ C^k \f$ matrices to load
-     *               (\f$ k = 0, \ldots, \text{amount}-1 \f$)
-     * @param k      Polynomial order of the scaling basis
-     *               (must satisfy \f$ 1 \leq k \leq \f$ MaxOrder)
-     * @param t      Scaling basis type tag (currently only Legendre is
-     *               supported; Interpol is not yet implemented)
-     *
-     * @details
-     * Validates @p k and @p t, resolves the binary coefficient file path
-     * and reads the first @p amount matrices from disk. Each matrix is
-     * truncated to the leading \f$ (k+1) \times (k+1) \f$ block.
-     *
-     * @throws Aborts via MSG_ABORT if @p k is out of range or the file
-     *         cannot be opened. Emits MSG_ERROR for unsupported @p t values.
+     * @details The file is searched for in the directory given by the environment variable
+     * `MWFILTERS_DIR`, or else in that of the MRCPP source or installation.
+     * Aborts if it cannot be opened, or if it contains fewer matrices than requested.
      */
     SchrodingerEvolution_CrossCorrelation(int amount, int k, int t);
     //SchrodingerEvolution_CrossCorrelation(int t, const Eigen::MatrixXd &ldata, const Eigen::MatrixXd &rdata);
 
-    /** @return The scaling basis type code associated with this object */
-    int getType() const { return this->type; }
-    /** @return The polynomial order k (each matrix has size \f$ (k+1) \times (k+1) \f$) */
-    int getOrder() const { return this->order; }
-    /** @return The number of \f$ C^k \f$ matrices stored in #Matrix */
-    int getAmount() const { return this->amount; }
-    /** @return Const reference to the vector of stored \f$ C^k \f$ matrices */
-    const std::vector<Eigen::MatrixXd> &getMatrix() const { return this->Matrix; }
-
+    int getType() const { return this->type; }     ///< @return Type of scaling basis
+    int getOrder() const { return this->order; }   ///< @return Polynomial order k
+    int getAmount() const { return this->amount; } ///< @return Number of matrices
+    const std::vector<Eigen::MatrixXd> &getMatrix() const { return this->Matrix; } ///< @return All matrices, see @ref Matrix
+    
 //protected:
-    int type;   ///< Scaling basis type code (e.g., Legendre)
+    int type;   ///< Type of scaling basis
     int order;  ///< Polynomial order k
-    int amount; ///< Number of \f$ C^k \f$ matrices loaded and stored
+    int amount; ///< Number of matrices
 
-    std::vector<Eigen::MatrixXd> Matrix; ///< Cross-correlation matrices \f$ C^0, \ldots, C^{\text{amount}-1} \f$
+    std::vector<Eigen::MatrixXd> Matrix; ///< Element n is the matrix \f$ M^{(n)} \f$, with p as row and j as column index
 
 //private:
     /**
-     * @brief Resolve the on-disk path for the coefficient binary
-     * @param[in] lib Root directory of the MRCPP filter library
-     *
-     * Sets #path based on @c type; only the Legendre variant is currently
-     * implemented
+     * @brief Set the name of the file for the type of scaling basis
+     * @param[in] lib Directory with the filter files
      */
     void setCCCPath(const std::string &lib);
 
     /**
-     * @brief Read the binary file at #path and populate #Matrix
+     * @brief Read the matrices from file
      *
-     * Parses a leading Unicode text header (length-prefixed), followed by
-     * the total matrix count and order, then reads the raw coefficient data.
-     * Only the first #amount matrices are retained.
+     * @details The file starts with a description as text, followed by the number and size of the matrices and all their
+     * elements. Only the first @ref amount matrices are kept, and of these the part for polynomials up to order k.
      */
     void readCCCBin();
 
-    std::string path; ///< Full path to the binary cross-correlation coefficient file
+    std::string path; ///< File with the matrices
 };
 
 } // namespace mrcpp

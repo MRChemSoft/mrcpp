@@ -33,91 +33,79 @@
 
 namespace mrcpp {
 
-/**
- * @def getFilterCache(T, X)
- * @brief Bind a local reference @p X to the singleton FilterCache<T>
- *
- * @details Expands to <tt>FilterCache<T> &X = FilterCache<T>::getInstance()</tt>
- */
-
-/**
- * @def getLegendreFilterCache(X)
- * @brief Convenience shorthand for @ref getFilterCache with the Legendre family
- */
-
-/**
- * @def getInterpolatingFilterCache(X)
- * @brief Convenience shorthand for @ref getFilterCache with the Interpol family
- */
+/** @brief Declare X as a reference to the global @ref mrcpp::FilterCache for type T (`Legendre` or `Interpol`) */
 #define getFilterCache(T, X) FilterCache<T> &X = FilterCache<T>::getInstance()
+/** @brief Declare X as a reference to the global @ref mrcpp::FilterCache for the Legendre basis */
 #define getLegendreFilterCache(X) FilterCache<Legendre> &X = FilterCache<Legendre>::getInstance()
+/** @brief Declare X as a reference to the global @ref mrcpp::FilterCache for the interpolating basis */
 #define getInterpolatingFilterCache(X) FilterCache<Interpol> &X = FilterCache<Interpol>::getInstance()
 
 /**
  * @class BaseFilterCache
- * @brief Non-templated abstract interface over the filter cache hierarchy
  *
- * @details Callers that do not know the filter family at compile time can interact with any FilterCache<T>
- * through this base class. Inherits from ObjectCache<MWFilter> for generic index-addressed storage,
- * and declares pure virtual load(), get(), and getFilterMatrix() for family-specific implementations.
+ * @brief Abstract base class for the filter caches of all types
+ *
+ * @details The type of the scaling basis is a template parameter of @ref FilterCache. This class makes it possible to
+ * use a filter cache without reference to the type.
  */
 class BaseFilterCache : public ObjectCache<MWFilter> {
 public:
-    /// Ensure the filter for @p order exists in the cache (lazy load if needed)
-    void load(int order) override = 0;
-
-    /// Retrieve the cached MWFilter for @p order (loads it on demand)
-    MWFilter &get(int order) override = 0;
-
-    /// Convenience accessor: return the filter matrix (const) for @p order
-    virtual const Eigen::MatrixXd &getFilterMatrix(int order) = 0;
+    void load(int order) override = 0;                             ///< @brief Load a filter, see @ref FilterCache::load
+    MWFilter &get(int order) override = 0;                         ///< @return Reference to the filter, see @ref FilterCache::get
+    virtual const Eigen::MatrixXd &getFilterMatrix(int order) = 0; ///< @return Full matrix, see @ref FilterCache::getFilterMatrix
 };
 
 /**
  * @class FilterCache
- * @tparam T Integer tag selecting the filter family (Interpol or Legendre)
- * @brief Process-wide singleton cache for MWFilter objects keyed by polynomial order
+ * @tparam T Type of scaling basis (`Legendre` or `Interpol`)
  *
- * @details One instance exists per family @p T (Meyers singleton via getInstance()). First-time loads
- * construct MWFilter(order, type) under an OpenMP lock; subsequent reads are lock-free. Copy and
- * assignment are deleted to enforce singleton semantics.
+ * @brief Global cache of the multiwavelet filters for one type of scaling basis
  *
- * @see MWFilter for the cached object type
- * @see BaseFilterCache for the non-templated interface
+ * @details Holds one @ref MWFilter for each polynomial order, which is also the id in the @ref ObjectCache. The filters
+ * are read from file when they are requested for the first time.
+ *
+ * The constructor of a @ref MultiResolutionAnalysis loads the filter that belongs to its scaling basis, and keeps a
+ * pointer to it. All trees of this MRA use the filter through this pointer, so it must not be unloaded while the MRA is
+ * in use. The cache is accessed with the macro @ref getFilterCache, or the ones for a given type.
+ *
+ * @warning Filters must be loaded before several threads use the cache. Do not request new ones while other threads
+ * use it.
  */
 template <int T> class FilterCache final : public BaseFilterCache {
 public:
-    /**
-     * @brief Access the singleton cache for the template family T
-     *
-     * The instance is created on first use and lives until program exit
-     */
+    /// @return Reference to the global cache for this type, which is constructed in the first call
     static FilterCache &getInstance() {
         static FilterCache theFilterCache;
         return theFilterCache;
     }
 
-    /// Ensure entry for @p order exists; loads it if missing (see .cpp)
+    /**
+     * @brief Read the filter for a given order from file, unless it is already in the cache
+     * @param order Polynomial order k
+     *
+     * @details The construction is protected by a lock, so that several threads do not construct the same filter.
+     */
     void load(int order) override;
 
-    /// Retrieve the MWFilter for @p order; loads it if missing
+    /**
+     * @brief Get the filter for a given order, which is loaded if necessary
+     * @param order Polynomial order k
+     * @return Reference to the filter, owned by the cache and valid until the filter is unloaded
+     */
     MWFilter &get(int order) override;
 
-    /// Convenience accessor returning a const reference to the filter matrix
+    /**
+     * @brief Get the full matrix of the filter for a given order, which is loaded if necessary
+     * @param order Polynomial order k
+     * @return Reference to the matrix, see @ref MWFilter::getFilter
+     */
     const Eigen::MatrixXd &getFilterMatrix(int order) override;
 
 protected:
-    int type; ///< Runtime family/type code derived from template parameter @p T; passed to MWFilter(order, type)
+    int type; ///< Type of scaling basis, equal to the template parameter
 
 private:
-    /**
-     * @brief Private constructor enforces the singleton pattern
-     *
-     * @details Sets #type from @p T and performs minimal family-specific validation (see .cpp)
-     */
-    FilterCache();
-
-    // Non-copyable and non-assignable to maintain single instance semantics.
+    FilterCache(); ///< @brief Construct an empty cache
     FilterCache(FilterCache<T> const &fc) = delete;
     FilterCache &operator=(FilterCache<T> const &fc) = delete;
 };

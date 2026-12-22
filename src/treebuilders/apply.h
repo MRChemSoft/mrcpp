@@ -154,8 +154,8 @@ template <int D, typename T> void apply(double prec, CompFunction<D> &out, Convo
  * @param absPrec True: absolute precision for the refinement, false: relative to the norm of the output function
  *
  * @details For periodic systems: only the periodic images of the function outside of the unit cell are used (the box
- * from -1 to 1 in each direction, times the scaling factor), which gives the far field. The rest is the same as for the
- * function `apply`. Aborts if the root scale of the operator is not zero.
+ * from -1 to 1 in each direction, times the scaling factor), which gives the far field. The output is built in the same
+ * way as by the function `apply`. Aborts if the root scale of the operator is not zero.
  *
  * @note The output tree should not contain coefficients, and must not be one of the input functions.
  *
@@ -192,8 +192,8 @@ template <int D> void apply_far_field(double prec, CompFunction<D> &out, Convolu
  * @param absPrec True: absolute precision for the refinement, false: relative to the norm of the output function
  *
  * @details For periodic systems: only the function inside of the unit cell is used (the box from -1 to 1 in each
- * direction, times the scaling factor), without its periodic images, which gives the near field. The rest is the same
- * as for the function `apply`. Aborts if the root scale of the operator is positive.
+ * direction, times the scaling factor), without its periodic images, which gives the near field. The output is built in
+ * the same way as by the function `apply`. Aborts if the root scale of the operator is positive.
  *
  * @note The output tree should not contain coefficients, and must not be one of the input functions.
  *

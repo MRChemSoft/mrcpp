@@ -37,8 +37,8 @@ using timeT = std::chrono::time_point<std::chrono::high_resolution_clock>; ///< 
  * @brief Records wall time between the execution of two lines of source code
  *
  * @details The timer measures the time between @ref start and @ref stop. With @ref resume further intervals can be
- * added. The time is obtained with @ref elapsed. The functions
- * @ref print::footer, @ref print::time and @ref print::tree accept a timer directly.
+ * added. The time is obtained with @ref elapsed. The functions @ref print::footer, @ref print::time and
+ * @ref print::tree accept a timer directly.
  *
  * @warning A timer has no lock: it must not be changed by several threads at the same time.
  */

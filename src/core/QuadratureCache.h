@@ -32,116 +32,76 @@
 
 namespace mrcpp {
 
-/**
- * @def getQuadratureCache(X)
- * @brief Convenience macro to bind a local reference @p X to the global
- *        (singleton) QuadratureCache instance
- *
- * Expands to:
- *   QuadratureCache &X = QuadratureCache::getInstance()
- *
- * Example:
- *   getQuadratureCache(qc);
- *   const auto& w = qc.getWeights(order);
- */
+/** @brief Declare X as a reference to the global @ref mrcpp::QuadratureCache */
 #define getQuadratureCache(X) QuadratureCache &X = QuadratureCache::getInstance()
 
 /**
  * @class QuadratureCache
- * @brief Process-wide singleton cache for Gauss–Legendre quadrature rules, keyed by order
  *
- * @details
- * Constructing GaussQuadrature objects (root finding via Newton iterations) can be costly if repeated.
- * This cache stores one instance per polynomial order and hands out references on demand. Domain
- * settings — integration bounds \f$ [A,B] \f$ and the number of sub-intervals — are kept in the cache
- * and applied when a new entry is loaded via load(). Inherits from ObjectCache<GaussQuadrature> for
- * integer-indexed storage and memory accounting. The singleton is accessed via getInstance(); first-time
- * loads are protected by OpenMP locks in the .cpp while subsequent reads are lock-free.
+ * @brief Global cache of Gauss-Legendre quadrature rules
  *
- * @see GaussQuadrature for the cached object type
+ * @details Holds one @ref GaussQuadrature for each number of quadrature points, which is also the id in the
+ * @ref ObjectCache. The rules are constructed when they are requested for the first time. All of them have the same
+ * bounds and the same number of intervals, by default [0,1] and a single interval, as needed for the scaling basis.
+ *
+ * There is one instance in each process, which is accessed with the macro @ref getQuadratureCache.
+ *
+ * @note The constructors of the scaling bases load the rule that belongs to their order. Code that uses this rule
+ * for an existing basis, e.g. in parallel loops over nodes, therefore only reads from the cache.
  */
 class QuadratureCache final : public ObjectCache<GaussQuadrature> {
 public:
-    /**
-     * @brief Access the singleton instance
-     */
+    /// @return Reference to the global cache, which is constructed in the first call
     static QuadratureCache &getInstance() {
         static QuadratureCache theQuadratureCache;
         return theQuadratureCache;
     }
 
     /**
-     * @brief Ensure the quadrature of a given @p order is loaded
-     *
-     * Implemented in the .cpp: constructs/initializes a GaussQuadrature that
-     * reflects the current @ref A, @ref B, and @ref intervals settings and
-     * inserts it into the underlying ObjectCache if absent
+     * @brief Construct the rule for a given number of quadrature points, unless it is already in the cache
+     * @param order Number of quadrature points (per interval)
      */
     void load(int order);
 
     /**
-     * @brief Retrieve the cached quadrature for @p order (lazy-loads if needed)
-     * @return Reference to the GaussQuadrature object owned by the cache
+     * @brief Get the rule for a given number of quadrature points, which is loaded if necessary
+     * @param order Number of quadrature points (per interval)
+     * @return Reference to the rule, owned by the cache
      */
     GaussQuadrature &get(int order);
 
-    /**
-     * @name Convenience accessors (fetch vectors directly)
-     * @{
-     * @brief Get the vector of abscissas (roots) for a given order
-     */
-    const Eigen::VectorXd &getRoots(int i) { return get(i).getRoots(); }
+    const Eigen::VectorXd &getRoots(int i) { return get(i).getRoots(); }     ///< @return Quadrature points of the rule with @p i points
+    const Eigen::VectorXd &getWeights(int i) { return get(i).getWeights(); } ///< @return Weights of the rule with @p i points
 
     /**
-     * @brief Get the vector of weights for a given order
-     */
-    const Eigen::VectorXd &getWeights(int i) { return get(i).getWeights(); }
-    /** @} */
-
-    /**
-     * @brief Set the number of sub-intervals for subsequently loaded quadrature rules
-     * @param i Number of equal sub-intervals (\f$ \geq 1 \f$)
+     * @brief Change the number of intervals of all rules in the cache
+     * @param i New number of intervals, at least 1
      *
-     * @details Stores the value in #intervals so that new calls to load() will construct
-     * GaussQuadrature objects with the updated partitioning. Existing cached entries are not affected.
+     * @warning The rules are changed for all users of the cache. The scaling bases and trees need the default.
      */
     void setIntervals(int i);
 
     /**
-     * @brief Set the integration bounds used by subsequently loaded quadrature rules
-     * @param a Lower bound \f$ A \f$
-     * @param b Upper bound \f$ B \f$ (must satisfy \f$ a < b \f$)
+     * @brief Change the bounds of all rules, those in the cache and those loaded later
+     * @param a New lower bound
+     * @param b New upper bound, must be larger than @p a (otherwise an error is printed)
      *
-     * @details Stores the new bounds in #A and #B. Existing cached entries are unaffected until
-     * explicitly unloaded and reloaded.
+     * @warning The rules are changed for all users of the cache. The scaling bases and trees need the default.
      */
     void setBounds(double a, double b);
 
-    /** @return Current number of sub-intervals recorded in the cache */
-    int getIntervals() const { return this->intervals; }
-
-    /** @return Current upper integration bound B */
-    double getUpperBound() const { return this->B; }
-
-    /** @return Current lower integration bound A */
-    double getLowerBound() const { return this->A; }
+    int getIntervals() const { return this->intervals; } ///< @return Number of intervals for rules that are loaded from now on
+    double getUpperBound() const { return this->B; }     ///< @return Upper bound of the rules
+    double getLowerBound() const { return this->A; }     ///< @return Lower bound of the rules
 
 private:
-    double A;      ///< Lower integration bound (default set in private constructor)
-    double B;      ///< Upper integration bound (default set in private constructor)
-    int intervals; ///< Number of equal sub-intervals used when constructing new GaussQuadrature entries
+    double A;      ///< Lower bound of the rules
+    double B;      ///< Upper bound of the rules
+    int intervals; ///< Number of intervals for rules that are loaded from now on
 
-    /**
-     * @brief Private constructor; initializes default bounds and interval count
-     *
-     * @details Enforces the singleton pattern — use getInstance() to obtain the cache
-     */
-    QuadratureCache();
+    QuadratureCache();  ///< @brief Construct an empty cache for rules on [0,1] with a single interval
+    ~QuadratureCache(); ///< @brief Destructor, the rules are deleted by the base class
 
-    /// Private destructor; cache cleans up its owned objects via ObjectCache
-    ~QuadratureCache();
-
-    // Non-copyable / non-assignable to maintain singleton semantics.
     QuadratureCache(QuadratureCache const &qc) = delete;
     QuadratureCache &operator=(QuadratureCache const &qc) = delete;
 };

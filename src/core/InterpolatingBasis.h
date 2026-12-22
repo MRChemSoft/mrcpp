@@ -31,28 +31,29 @@ namespace mrcpp {
 
 /**
  * @class InterpolatingBasis
- * @brief Interpolating multiwavelet scaling basis as defined by Alpert et al., J. Comput. Phys. 182, 149 (2002)
  *
- * @details
- * Represents the interpolatory scaling functions for the multiwavelet framework. These functions satisfy the
- * cardinal property \f$ \varphi_j(x_i) = \delta_{ij} \f$ at the Gauss quadrature nodes \f$ \{x_i\} \f$,
- * which makes projection and evaluation particularly efficient. The coefficient-to-value and
- * value-to-coefficient maps are diagonal. The constructor calls ScalingBasis(k, Interpol) to tag the family
- * and allocate storage, then fills #funcs, #quadVals, #cvMap, and #vcMap via initScalingBasis(),
- * calcQuadratureValues(), and calcCVMaps().
+ * @brief Interpolating scaling functions as defined by Alpert et al., J Comp Phys 182, 149-190 (2002)
  *
- * @see LegendreBasis for the orthonormal (non-cardinal) alternative
+ * @details Each scaling function belongs to one of the K = k+1 Gauss-Legendre points \f$ x_j \f$ on the unit interval,
+ * and vanishes in all the others:
+ * \f[
+ *   \phi_j(x) = \sqrt{w_j} \sum_{m=0}^k \phi^L_m(x_j) \phi^L_m(x) , \quad x \in [0,1] , \quad j = 0, \ldots, k ,
+ *   \qquad \phi_j(x_i) = \frac{\delta_{ij}}{\sqrt{w_j}}
+ * \f]
+ * where \f$ w_j \f$ are the quadrature weights and \f$ \phi^L_m \f$ the functions of the @ref LegendreBasis. The
+ * functions span the same space as the Legendre basis, and all of them have degree k. A coefficient is the function
+ * value in the corresponding point times \f$ \sqrt{w_j} \f$, so the transformations between coefficients and values
+ * are diagonal matrices.
  */
-
 class InterpolatingBasis final : public ScalingBasis {
 public:
     /**
-     * @brief Construct an interpolating scaling basis of polynomial order @p k
-     * @param k Polynomial order (typical range \f$ 1 < k < 40 \f$)
+     * @brief Construct the basis and its transformation matrices
+     * @param k Polynomial order, aborts if negative
      *
-     * @details Tags the basis as interpolating-family, builds the cardinal polynomials satisfying
-     * \f$ \varphi_j(x_i) = \delta_{ij} \f$, sets #quadVals to the identity matrix, and assembles
-     * the diagonal #cvMap and #vcMap from quadrature weights
+     * @details Also loads the quadrature rule with k+1 points into the @ref QuadratureCache.
+     *
+     * @warning Not thread safe, see the constructor of @ref LegendrePoly.
      */
     InterpolatingBasis(int k)
             : ScalingBasis(k, Interpol) {
@@ -62,34 +63,9 @@ public:
     }
 
 private:
-    /**
-     * @brief Build and store the interpolating scaling functions up to degree @p k
-     *
-     * @details Fills #funcs with
-     * \f[
-     *   \varphi_j(x) = \sqrt{w_j} \sum_{m=0}^{k} \phi_m(x_j)\,\phi_m(x), \quad x \in (0,1), \quad j = 0,\ldots,k,
-     * \f]
-     * where \f$ \phi_m \f$ are the Legendre scaling functions and \f$ w_j \f$ are the Gauss quadrature weights.
-     * The resulting functions satisfy the cardinal property \f$ \varphi_j(x_i) = \delta_{ij} \f$ at the
-     * Gauss nodes \f$ \{x_i\} \f$.
-     */
-    void initScalingBasis();
-
-    /**
-     * @brief Set #quadVals to the identity matrix
-     *
-     * @details Exploits the cardinal property: evaluating \f$ \varphi_k \f$ at node \f$ x_j \f$ gives
-     * \f$ \delta_{kj} \f$, so the evaluation matrix is the \f$ q \times q \f$ identity
-     */
-    void calcQuadratureValues();
-
-    /**
-     * @brief Assemble the diagonal coefficient-to-value and value-to-coefficient maps
-     *
-     * @details Sets \f$ \text{cvMap}(k,k) = 1/\sqrt{w_k} \f$ and \f$ \text{vcMap}(k,k) = \sqrt{w_k} \f$,
-     * which are exact inverses of each other under the chosen normalization
-     */
-    void calcCVMaps();
+    void initScalingBasis();     ///< @brief Create the interpolating polynomials as sums of Legendre polynomials
+    void calcQuadratureValues(); ///< @brief Set @ref quadVals to the identity matrix
+    void calcCVMaps();           ///< @brief Set the diagonals of @ref cvMap (\f$ 1/\sqrt{w_j} \f$) and @ref vcMap (\f$ \sqrt{w_j} \f$)
 };
 
 } // namespace mrcpp

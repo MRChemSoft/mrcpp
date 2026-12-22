@@ -23,6 +23,9 @@
  * <https://mrcpp.readthedocs.io/>
  */
 
+/*
+ */
+
 #include "GaussQuadrature.h"
 #include "MRCPP/constants.h"
 #include "MRCPP/macros.h"

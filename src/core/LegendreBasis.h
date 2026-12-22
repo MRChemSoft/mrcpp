@@ -33,30 +33,25 @@ namespace mrcpp {
 
 /**
  * @class LegendreBasis
- * @brief Legendre multiwavelet scaling basis as defined by Alpert, SIAM J. Math. Anal. 24(1), 246 (1993)
  *
- * @details
- * Represents the Legendre scaling functions used as the scaling space in the multiwavelet framework.
- * The basis functions are orthonormalized shifted Legendre polynomials:
+ * @brief Legendre scaling functions as defined by Alpert, SIAM J Math Anal 24 (1), 246 (1993)
+ *
+ * @details The scaling functions are the normalized Legendre polynomials, shifted to the unit interval:
  * \f[
- *   \varphi_j(x) = \sqrt{2j+1}\,P_j(2x-1), \quad x \in (0,1), \quad j = 0,\ldots,k.
+ *   \phi_j(x) = \sqrt{2j+1} \, P_j(2x-1) , \quad x \in [0,1] , \quad j = 0, \ldots, k
  * \f]
- * In contrast to the interpolating basis, the coefficient-to-value map (built from evaluations at
- * quadrature nodes) is dense. The constructor calls the base ScalingBasis(k, Legendre) to tag the
- * family and size the matrices, then populates #funcs, #quadVals, #cvMap, and #vcMap via the three
- * private helpers initScalingBasis(), calcQuadratureValues(), and calcCVMaps().
- *
- * @see InterpolatingBasis for the cardinal (interpolatory) alternative
+ * where \f$ P_j \f$ are the standard Legendre polynomials. Function j has degree j. Only the first one has a nonzero
+ * integral. The transformations between coefficients and values in the quadrature points are dense matrices.
  */
-
 class LegendreBasis final : public ScalingBasis {
 public:
     /**
-     * @brief Construct a Legendre scaling basis of polynomial order @p k
-     * @param k Polynomial order (typical range \f$ 1 < k < 40 \f$)
+     * @brief Construct the basis and its transformation matrices
+     * @param k Polynomial order, aborts if negative
      *
-     * @details Tags the basis as Legendre-family, builds the \f$ q = k+1 \f$ normalized Legendre
-     * polynomials, evaluates them at Gauss nodes to fill #quadVals, and assembles #vcMap and #cvMap
+     * @details Also loads the quadrature rule with k+1 points into the @ref QuadratureCache.
+     *
+     * @warning Not thread safe, see the constructor of @ref LegendrePoly.
      */
     LegendreBasis(int k)
             : ScalingBasis(k, Legendre) {
@@ -66,24 +61,9 @@ public:
     }
 
 private:
-    /**
-     * @brief Build and store the normalized Legendre scaling functions up to degree k
-     *
-     * @details Fills the base-class container @c funcs with
-     * \f[
-     *   \phi_j(x) = \sqrt{2j+1}\,P_j(2x-1),
-     *   \quad x \in (0,1),\quad j = 0,\ldots,k,
-     * \f]
-     * where \f$ P_j \f$ are standard Legendre polynomials and \f$ k \f$ is the
-     * polynomial order declared in @ref ScalingBasis
-     *
-     * @note The Legendre scaling functions are defined on the unit interval \f$ (0,1) \f$
-     */
-    void initScalingBasis();
-    /** @brief Fill the matrix of basis values at quadrature nodes */
-    void calcQuadratureValues();
-    /** @brief Assemble value→coefficient map and its inverse (coeff→value) */
-    void calcCVMaps();
+    void initScalingBasis();     ///< @brief Create the normalized Legendre polynomials
+    void calcQuadratureValues(); ///< @brief Evaluate the scaling functions in the quadrature points, sets @ref quadVals
+    void calcCVMaps();           ///< @brief Set @ref vcMap from the quadrature rule, and @ref cvMap as its numerical inverse
 };
 
 } // namespace mrcpp

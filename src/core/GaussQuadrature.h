@@ -31,154 +31,128 @@
 
 namespace mrcpp {
 
-/** @brief Maximum supported Gauss-Legendre order per sub-interval */
-const int MaxGaussOrder = 42;
-
-/** @brief Convergence tolerance for Newton's method when locating Gauss roots */
-static const double EPS = 3.0e-12;
-
-/** @brief Maximum number of Newton iterations allowed per root */
-static const int NewtonMaxIter = 10;
-
-/** @brief Dimension cap reserved for a planned N-D integrator (not yet implemented) */
-static const int MaxQuadratureDim = 7;
+const int MaxGaussOrder = 42;          ///< Maximum number of quadrature points per interval
+static const double EPS = 3.0e-12;     ///< The Newton iteration for a quadrature point stops when the last step is not larger
+static const int NewtonMaxIter = 10;   ///< Maximum number of Newton iterations for a quadrature point
+static const int MaxQuadratureDim = 7; ///< Maximum dimension for @ref GaussQuadrature::integrate_nd, currently not used
 
 /**
  * @class GaussQuadrature
- * @brief Composite Gauss–Legendre quadrature rule on \f$ [A,B] \f$ divided into equal sub-intervals
  *
- * @details
- * The rule stores @p order Gauss nodes and weights per sub-interval and replicates them over @p intervals
- * equal pieces of \f$ [A,B] \f$, giving a total of \f$ \text{npts} = \text{order} \times \text{intervals} \f$
- * nodes. The canonical (unscaled) nodes and weights on \f$ [-1,1] \f$ are kept internally so that the
- * composite rule can be rebuilt quickly when the bounds or interval count change via setBounds() or
- * setIntervals(). Integration of RepresentableFunction objects in 1D, 2D, and 3D is provided as
- * tensor-product sums.
+ * @brief Gauss-Legendre quadrature rule on a finite interval
  *
- * @see QuadratureCache for the singleton that caches GaussQuadrature objects by order
+ * @details The interval [A,B] is divided into m intervals of equal length, with the same number K of quadrature points
+ * in each of them. Integrals are approximated as
+ * \f[
+ *   \int_A^B f(x) \, dx \approx \sum_{i=1}^{mK} w_i f(x_i)
+ * \f]
+ * which is exact up to rounding if f is a polynomial of degree up to 2K-1 in each interval. All points lie inside the
+ * intervals, in ascending order.
+ *
+ * The points and weights for [-1,1] are computed once in the constructor and kept, so that bounds and number of
+ * intervals can be changed later. The rules used for the scaling basis, on [0,1] with a single interval, are kept in
+ * the @ref QuadratureCache.
+ *
+ * @note The order of a quadrature rule is the number of points K. A scaling basis of polynomial order k uses the rule
+ * of order k+1.
  */
 class GaussQuadrature final {
 public:
     /**
-     * @brief Construct a composite Gauss–Legendre quadrature rule
-     * @param k     Number of nodes per sub-interval (\f$ 0 \leq k \leq \f$ MaxGaussOrder)
-     * @param a     Lower integration bound (default \f$ -1 \f$)
-     * @param b     Upper integration bound (default \f$ 1 \f$; must satisfy \f$ a < b \f$)
-     * @param inter Number of equal sub-intervals (default 1; must be \f$ \geq 1 \f$)
+     * @brief Construct a quadrature rule
+     * @param k Number of quadrature points per interval, at most @ref MaxGaussOrder
+     * @param a Lower bound A
+     * @param b Upper bound B, must be larger than @p a
+     * @param inter Number of intervals, at least 1
      *
-     * @details Computes canonical nodes and weights on \f$ [-1,1] \f$ via Newton’s method on Legendre
-     * polynomials (using symmetric pairing to halve the work), then scales and replicates them over
-     * the @p inter sub-intervals of \f$ [a,b] \f$
+     * @details For invalid arguments an error is printed, but the program continues.
+     *
+     * @warning Not thread safe, see the constructor of @ref LegendrePoly.
      */
     GaussQuadrature(int k, double a = -1.0, double b = 1.0, int inter = 1);
 
     /**
-     * @brief Integrate a 1D RepresentableFunction: \f$ \sum_i w_i f(x_i) \f$
-     * @param[in] func The function to integrate
-     * @return Numerical integral
+     * @brief Integrate a function over [A,B]
+     * @param[in] func Function to integrate
+     * @return The sum \f$ \sum_i w_i f(x_i) \f$
      */
     double integrate(RepresentableFunction<1> &func) const;
+
     /**
-     * @brief Integrate a 2D RepresentableFunction via tensor-product rule:
-     *        \f$ \sum_i \sum_j w_i w_j f(x_i, x_j) \f$
-     * @param[in] func The function to integrate
-     * @return Numerical integral
+     * @brief Integrate a function over the square with side [A,B]
+     * @param[in] func Function to integrate
+     * @return The sum \f$ \sum_{ij} w_i w_j f(x_i, x_j) \f$
      */
     double integrate(RepresentableFunction<2> &func) const;
+
     /**
-     * @brief Integrate a 3D RepresentableFunction via tensor-product rule:
-     *        \f$ \sum_i \sum_j \sum_k w_i w_j w_k f(x_i, x_j, x_k) \f$
-     * @param[in] func The function to integrate
-     * @return Numerical integral
+     * @brief Integrate a function over the cube with side [A,B]
+     * @param[in] func Function to integrate
+     * @return The sum \f$ \sum_{ijk} w_i w_j w_k f(x_i, x_j, x_k) \f$
      */
     double integrate(RepresentableFunction<3> &func) const;
 
     /**
-     * @brief Update the number of sub-intervals and rebuild the composite rule
-     * @param i New number of sub-intervals (\f$ \geq 1 \f$)
-     *
-     * @details Resizes #roots and #weights to \f$ \text{order} \times i \f$ and recomputes
-     * the scaled nodes and weights over \f$ [A,B] \f$
+     * @brief Change the number of intervals and recompute points and weights
+     * @param i New number of intervals, at least 1 (otherwise an error is printed)
      */
     void setIntervals(int i);
 
     /**
-     * @brief Update the integration bounds and rebuild the composite rule
-     * @param a New lower bound (must satisfy \f$ a < b \f$)
-     * @param b New upper bound
+     * @brief Change the bounds and recompute points and weights
+     * @param a New lower bound A
+     * @param b New upper bound B, must be larger than @p a (otherwise an error is printed)
      */
     void setBounds(double a, double b);
 
-    /** @return Number of sub-intervals tiling [A,B] */
-    int getIntervals() const { return this->intervals; }
-    /** @return Upper bound B */
-    double getUpperBound() const { return this->B; }
-    /** @return Lower bound A */
-    double getLowerBound() const { return this->A; }
+    int getIntervals() const { return this->intervals; } ///< @return Number of intervals
+    double getUpperBound() const { return this->B; }     ///< @return Upper bound B
+    double getLowerBound() const { return this->A; }     ///< @return Lower bound A
 
-    /** @return Composite-rule nodes over [A,B] (size npts) */
-    const Eigen::VectorXd &getRoots() const { return this->roots; }
-    /** @return Composite-rule weights over [A,B] (size npts) */
-    const Eigen::VectorXd &getWeights() const { return this->weights; }
-
-    /** @return Canonical Gauss nodes on [-1,1] (size order) */
-    const Eigen::VectorXd &getUnscaledRoots() const { return this->unscaledRoots; }
-    /** @return Canonical Gauss weights on [-1,1] (size order) */
-    const Eigen::VectorXd &getUnscaledWeights() const { return this->unscaledWeights; }
+    const Eigen::VectorXd &getRoots() const { return this->roots; }                     ///< @return All quadrature points on [A,B]
+    const Eigen::VectorXd &getWeights() const { return this->weights; }                 ///< @return The weights of all points on [A,B]
+    const Eigen::VectorXd &getUnscaledRoots() const { return this->unscaledRoots; }     ///< @return The K quadrature points on [-1,1]
+    const Eigen::VectorXd &getUnscaledWeights() const { return this->unscaledWeights; } ///< @return The K weights on [-1,1]
 
 protected:
-    int order;     ///< Number of Gauss nodes per sub-interval
-    double A;      ///< Lower integration bound
-    double B;      ///< Upper integration bound
-    int intervals; ///< Number of equal sub-intervals tiling \f$ [A,B] \f$
-    int npts;      ///< Total number of nodes: \f$ \text{order} \times \text{intervals} \f$
-
-    Eigen::VectorXd roots;          ///< All composite-rule nodes over \f$ [A,B] \f$ (size #npts)
-    Eigen::VectorXd weights;        ///< All composite-rule weights over \f$ [A,B] \f$ (size #npts)
-
-    Eigen::VectorXd unscaledRoots;   ///< Canonical Gauss nodes on \f$ [-1,1] \f$ (size #order)
-    Eigen::VectorXd unscaledWeights; ///< Canonical Gauss weights on \f$ [-1,1] \f$ (size #order)
+    int order;                       ///< Number of quadrature points per interval, K
+    double A;                        ///< Lower bound
+    double B;                        ///< Upper bound
+    int intervals;                   ///< Number of intervals
+    int npts;                        ///< Total number of quadrature points
+    Eigen::VectorXd roots;           ///< All quadrature points on [A,B]
+    Eigen::VectorXd weights;         ///< The weights of all points on [A,B]
+    Eigen::VectorXd unscaledRoots;   ///< Quadrature points on [-1,1]
+    Eigen::VectorXd unscaledWeights; ///< Weights on [-1,1]
 
     /**
-     * @brief Map the canonical nodes from \f$ [-1,1] \f$ onto @p inter equal blocks of \f$ [a,b] \f$
-     * @param[out] rts  Output vector of length \f$ \text{inter} \times \text{order} \f$
-     * @param      a    Lower bound of the target interval
-     * @param      b    Upper bound of the target interval
-     * @param      inter Number of sub-intervals (default 1)
+     * @brief Compute the quadrature points for another interval
+     * @param[out] rts Quadrature points, must have room for all points
+     * @param a Lower bound
+     * @param b Upper bound
+     * @param inter Number of intervals
+     *
+     * @note Currently not used. The points of this object are computed by @ref calcScaledPtsWgts.
      */
     void rescaleRoots(Eigen::VectorXd &rts, double a, double b, int inter = 1) const;
 
-    /**
-     * @brief Map the canonical weights from \f$ [-1,1] \f$ onto @p inter equal blocks of \f$ [a,b] \f$
-     * @param[out] wgts Output vector of length \f$ \text{inter} \times \text{order} \f$
-     * @param      a    Lower bound of the target interval
-     * @param      b    Upper bound of the target interval
-     * @param      inter Number of sub-intervals (default 1)
-     *
-     * @details Each weight is scaled by the Jacobian \f$ \tfrac{b-a}{2\,\text{inter}} \f$
-     */
+    /// @brief Counterpart of @ref rescaleRoots for the weights, currently not used
     void rescaleWeights(Eigen::VectorXd &wgts, double a, double b, int inter = 1) const;
 
-    /**
-     * @brief Rebuild #roots and #weights on \f$ [A,B] \f$ using the current #intervals value
-     *
-     * @details Applies rescaleRoots() and rescaleWeights() using the stored canonical rule
-     */
+    /// @brief Compute points and weights on [A,B] from those on [-1,1]
     void calcScaledPtsWgts();
 
     /**
-     * @brief Compute canonical Gauss–Legendre nodes and weights on \f$ [-1,1] \f$
-     * @return 1 on success; 0 if Newton iteration failed to converge for any root
+     * @brief Compute points and weights on [-1,1]
      *
-     * @details Uses Newton’s method on Legendre polynomials. Exploits symmetry about \f$ x=0 \f$
-     * to compute only half the nodes, then reflects them.
+     * @details The points are the roots of the Legendre polynomial of degree K. The first half of them is found by
+     * Newton iterations, the others follow by symmetry.
+     *
+     * @return 1 on success, 0 if the iteration does not converge for one of the points
      */
     int calcGaussPtsWgts();
 
-    /**
-     * @brief Placeholder for a future recursive N-D integrator
-     * @return This method aborts at runtime; it is not yet implemented
-     */
+    /// @warning This method is currently not implemented.
     double integrate_nd(RepresentableFunction<3> &func, int axis = 0) const;
 };
 

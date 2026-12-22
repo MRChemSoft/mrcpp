@@ -35,94 +35,78 @@ namespace mrcpp {
 
 /**
  * @class ScalingBasis
- * @brief Abstract base class for 1D scaling-function families used in the multiwavelet basis
  *
- * @details
- * A scaling basis is a finite set of polynomials \f$ \{\varphi_k\}_{k=0}^{q-1} \f$ with \f$ q = \text{order}+1 \f$
- * that span the scaling space at level 0 for a chosen multiwavelet family.
- * Concrete families (LegendreBasis, InterpolatingBasis) derive from this class, construct and store the
- * polynomials in #funcs, populate the evaluation matrix #quadVals at quadrature nodes, and build the
- * coefficient-to-value map #cvMap and its inverse #vcMap.
- * The family is identified by #type (Legendre or Interpol as defined in constants.h) and the polynomial
- * degree by #order.
+ * @brief Base class for the scaling functions on the unit interval
  *
- * @note Derived classes must call the base constructor, which allocates \f$ q \times q \f$ zero matrices for
- * #quadVals, #cvMap, and #vcMap, and then fill those structures before returning from their own constructor
+ * @details A scaling basis of order k consists of K = k+1 polynomials \f$ \phi_0, \ldots, \phi_k \f$ of degree up to
+ * k, which are orthonormal on [0,1] and zero outside. The scaling functions at scale n and translation l are
+ * \f$ \phi^n_{jl}(x) = 2^{n/2} \phi_j(2^n x - l) \f$.
+ *
+ * The class stores the polynomials and the two matrices that transform between the coefficients \f$ s_j \f$ of a
+ * function and its values \f$ v_i \f$ in the K Gauss-Legendre points \f$ x_i \f$ on [0,1]:
+ * \f[
+ *   v_i = \sum_{j=0}^k s_j \, C_{ji} , \quad C_{ji} = \phi_j(x_i) , \qquad
+ *   s_j = \sum_{i=0}^k v_i \, V_{ij} , \quad V_{ij} = w_i \phi_j(x_i)
+ * \f]
+ * with the quadrature weights \f$ w_i \f$. The matrices are inverses of each other. They are used by
+ * @ref MWNode::cvTransform, which also takes care of the scale of the node.
+ *
+ * The derived classes @ref LegendreBasis and @ref InterpolatingBasis fill the polynomials and matrices in their
+ * constructors. A @ref MultiResolutionAnalysis keeps its own copy of the basis.
  */
 class ScalingBasis {
 public:
     /**
-     * @brief Construct a scaling basis descriptor
-     * @param k Polynomial order (k ≥ 0)
-     * @param t Family tag (e.g., Legendre or Interpol, as defined in constants.h)
-     *
-     * @details Stores @p k and @p t, then allocates \f$ q \times q \f$ zero matrices for #quadVals,
-     * #cvMap, and #vcMap, where \f$ q = k + 1 \f$. Derived classes fill these matrices in their own
-     * constructor body.
+     * @brief Construct a basis without polynomials, all matrices are zero
+     * @param k Polynomial order, aborts if negative
+     * @param t Type of scaling basis (`Legendre` or `Interpol`)
      */
     ScalingBasis(int k, int t);
     virtual ~ScalingBasis() = default;
 
     /**
-     * @brief Evaluate all basis polynomials at an array of sample points
-     * @param[in]  r    Pointer to an array of D abscissas
-     * @param[out] vals Output matrix of size \f$ q \times D \f$ with
-     *                  \f$ \text{vals}(k,d) = \varphi_k(r_d) \f$ for \f$ k = 0,\ldots,q-1 \f$
+     * @brief Evaluate all scaling functions in a set of points
+     * @param[in] r Points, one for each column of @p vals
+     * @param[in,out] vals Matrix with K rows, set to \f$ \mathrm{vals}(j,d) = \phi_j(r_d) \f$
      *
-     * @details Iterates over each column of @p vals (one per sample point) and evaluates all \f$ q \f$
-     * basis polynomials stored in #funcs. Useful for projecting or evaluating on arbitrary nodes, not
-     * only at the quadrature nodes.
-     *
-     * @note Requires @p vals.rows() == @p q
+     * @details The size of @p vals determines the number of points. An error is printed if it does not have K rows.
      */
     void evalf(const double *r, Eigen::MatrixXd &vals) const;
 
-    /** @return Mutable reference to the k-th basis polynomial φ_k */
-    Polynomial &getFunc(int k) { return this->funcs[k]; }
-    /** @return Const reference to the k-th basis polynomial φ_k */
-    const Polynomial &getFunc(int k) const { return this->funcs[k]; }
+    Polynomial &getFunc(int k) { return this->funcs[k]; }               ///< @return Scaling function number k (starting from 0)
+    const Polynomial &getFunc(int k) const { return this->funcs[k]; }   ///< @return Scaling function number k (starting from 0)
 
-    /** @return The type of scaling basis (Legendre or Interpol; see MRCPP/constants.h) */
-    int getScalingType() const { return this->type; }
-    /** @return Polynomial order k */
-    int getScalingOrder() const { return this->order; }
-    /** @return Quadrature order q = k + 1 (one node per basis function) */
-    int getQuadratureOrder() const { return this->order + 1; }
+    int getScalingType() const { return this->type; }           ///< @return Type of scaling basis (`Legendre` or `Interpol`)
+    int getScalingOrder() const { return this->order; }         ///< @return Polynomial order k
+    int getQuadratureOrder() const { return this->order + 1; }  ///< @return Number of quadrature points, K = k+1
 
-    /** @return Matrix of basis values at quadrature nodes (q × q) */
-    const Eigen::MatrixXd &getQuadratureValues() const { return this->quadVals; }
+    const Eigen::MatrixXd &getQuadratureValues() const { return this->quadVals; } ///< @return The matrix @ref quadVals
 
     /**
-     * @brief Return the coefficient-to-value or value-to-coefficient conversion map
-     * @param operation Pass @c Forward (from constants.h) to obtain #cvMap (coefficients → nodal values);
-     *                  any other value returns #vcMap (nodal values → coefficients)
-     * @return Const reference to the selected \f$ q \times q \f$ conversion matrix
+     * @brief Get the matrix that transforms between coefficients and values in the quadrature points
+     * @param operation `Forward` (coefficients to values), otherwise values to coefficients
+     *
+     * @details The input vector is multiplied from the left, see the class description and @ref math_utils::apply_filter.
+     *
+     * @return The K x K matrix @ref cvMap for `Forward`, otherwise @ref vcMap
      */
     const Eigen::MatrixXd &getCVMap(int operation) const;
 
-    /** @brief Return true if both bases have the same family type and polynomial order */
-    bool operator==(const ScalingBasis &basis) const;
-    /** @brief Return true if the bases differ in family type or polynomial order */
-    bool operator!=(const ScalingBasis &basis) const;
+    bool operator==(const ScalingBasis &basis) const; ///< @return True if type and order are equal
+    bool operator!=(const ScalingBasis &basis) const; ///< @return True if type or order differ
 
-    /** @brief Stream output operator; delegates to the virtual print() helper */
+    /// @brief Print order and type of the basis
     friend std::ostream &operator<<(std::ostream &o, const ScalingBasis &bas) { return bas.print(o); }
 
 protected:
-    const int type;  ///< Family tag (Legendre or Interpol; see constants.h)
-    const int order; ///< Polynomial order k (so \f$ q = k+1 \f$ nodes are used)
+    const int type;                ///< Type of scaling basis (`Legendre` or `Interpol`)
+    const int order;               ///< Polynomial order k
+    Eigen::MatrixXd quadVals;      ///< Legendre basis: \f$ \phi_j(x_i) \f$ in row i and column j; interpolating basis: identity
+    Eigen::MatrixXd cvMap;         ///< Coefficients to values: \f$ \phi_j(x_i) \f$ in row j and column i
+    Eigen::MatrixXd vcMap;         ///< Values to coefficients: \f$ w_i \phi_j(x_i) \f$ in row i and column j
+    std::vector<Polynomial> funcs; ///< The K scaling functions, bounded to [0,1]
 
-    Eigen::MatrixXd quadVals; ///< Basis values at quadrature nodes: \f$ \text{quadVals}(i,k) = \varphi_k(x_i) \f$ (size \f$ q \times q \f$)
-    Eigen::MatrixXd cvMap;    ///< Coefficient-to-value map (size \f$ q \times q \f$): maps coefficient vectors to nodal values
-    Eigen::MatrixXd vcMap;    ///< Value-to-coefficient map (size \f$ q \times q \f$): maps nodal values to coefficient vectors
-
-    std::vector<Polynomial> funcs; ///< Basis polynomials \f$ \varphi_0,\ldots,\varphi_k \f$ (size \f$ q \f$)
-
-    /**
-     * @brief Polymorphic pretty-printer invoked by operator<<
-     * @param[in,out] o Output stream
-     * @return Reference to @p o after writing order and family name
-     */
+    /// @brief Print order and type of the basis, returns the output stream
     std::ostream &print(std::ostream &o) const;
 };
 

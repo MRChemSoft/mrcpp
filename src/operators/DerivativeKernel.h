@@ -42,7 +42,8 @@ namespace mrcpp {
  *   \frac{d}{dx} \left( \frac{\beta}{\pi} \right)^{D/2} \exp \left( -\beta x^2 \right) , \qquad
  *   \beta = \frac{1}{\epsilon}
  * \f]
- * The kernel is used by the @ref DerivativeConvolution.
+ * The coefficient is that of a Gaussian in D dimensions, since the @ref ConvolutionOperator takes the D-th root of it. The kernel
+ * is used by the @ref DerivativeConvolution.
  */
 template <int D> class DerivativeKernel final : public GaussExp<1> {
 public:

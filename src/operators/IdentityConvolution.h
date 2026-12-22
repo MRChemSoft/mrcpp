@@ -40,7 +40,7 @@ namespace mrcpp {
  * \f[
  *   \delta(r-r') \approx \left( \frac{\beta}{\pi} \right)^{D/2} \exp \left( -\beta |r-r'|^2 \right)
  * \f]
- * The operator thus smoothes a function slightly, and approaches the identity when the exponent \f$ \beta \f$ increases. The
+ * The operator thus smooths a function slightly, and approaches the identity when the exponent \f$ \beta \f$ increases. The
  * exponent is determined by the build precision.
  */
 template <int D> class IdentityConvolution final : public ConvolutionOperator<D> {

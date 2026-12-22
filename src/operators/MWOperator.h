@@ -49,7 +49,8 @@ namespace mrcpp {
  *
  * The operator owns the trees, and has a table that tells which tree acts in direction d of term i. In most operators
  * a term uses the same tree in all directions. The trees are constructed by the derived classes:
- * - @ref ConvolutionOperator for integral operators with a Gaussian expansion as kernel, with one term for each Gaussian
+ * - @ref ConvolutionOperator for integral operators, normally with a Gaussian expansion as kernel and one term for each Gaussian
+ * - @ref TimeEvolutionOperator for the free-particle time evolution, a convolution operator with a single complex tree
  * - @ref DerivativeOperator for derivative operators, with a single tree which is applied in one direction at a time
  *
  * The operator trees have their own two-dimensional MRA, see @ref getOperatorMRA. It is defined by the root scale, which is
@@ -57,6 +58,9 @@ namespace mrcpp {
  * scale. Periodic systems can use a root scale that is coarser than that of the world.
  *
  * Operators are applied to functions with the free functions `mrcpp::apply`, `mrcpp::gradient` and `mrcpp::divergence`.
+ *
+ * @warning These functions compute the band widths of the operator at the beginning and delete them at the end. The band
+ * widths are stored in the operator, so the same operator must not be used in two such calls at the same time.
  */
 template <int D> class MWOperator {
 public:
@@ -91,14 +95,11 @@ public:
      * @brief Compute the band widths of all operator trees, and their maximum for each depth
      * @param prec Precision of the band widths (negative: precision used for the construction of each tree)
      *
-     * @details See @ref OperatorTree::calcBandWidth for the criterion. This is done at the beginning of each application of the
-     * operator with the precision of the application.
-     *
-     * @warning The band widths are stored in the operator. An operator must not be applied by several threads at the same
-     * time.
+     * @details See @ref OperatorTree::calcBandWidth for the criterion. The function `mrcpp::apply` calls it with the precision of
+     * the application for convolution operators, and with a fixed value for derivative operators.
      */
     void calcBandWidths(double prec);
-    void clearBandWidths(); ///< @brief Delete the band widths of all operator trees
+    void clearBandWidths(); ///< @brief Delete the band widths of all operator trees, the maxima for each depth are kept
 
     int getOperatorRoot() const { return this->oper_root; }   ///< @return Root scale of the operator
     int getOperatorReach() const { return this->oper_reach; } ///< @return Largest distance at the root scale, as given to the constructor
@@ -165,7 +166,7 @@ public:
      * @param d Direction (0, 1 or 2)
      * @return Reference to the band widths, valid until they are cleared or computed again
      *
-     * @warning The band widths must have been computed with @ref calcBandWidths.
+     * @warning The band widths must have been computed with @ref calcBandWidths, and not deleted since then.
      */
     const BandWidth &getBandWidth(int i, int d) const;
 
@@ -200,11 +201,11 @@ protected:
     int oper_reach;                 ///< Largest distance at the root scale in number of boxes (-10: determined by the world box)
     MultiResolutionAnalysis<D> MRA; ///< MRA of the functions the operator is applied to
 
-    std::vector<std::array<OperatorTree<double> *, D>> oper_exp;              ///< Tree for each term and direction, real operators
-    std::vector<std::unique_ptr<OperatorTree<double>>> raw_exp;               ///< All trees of a real operator, owned
-    std::vector<std::array<OperatorTree<ComplexDouble> *, D>> oper_exp_cplx;  ///< Tree for each term and direction, complex operators
-    std::vector<std::unique_ptr<OperatorTree<ComplexDouble>>> raw_exp_cplx;   ///< All trees of a complex operator, owned
-    std::vector<int> band_max;                                                ///< Largest band width for each depth
+    std::vector<std::array<OperatorTree<double> *, D>> oper_exp;             ///< Tree for each term and direction (real), not owned
+    std::vector<std::unique_ptr<OperatorTree<double>>> raw_exp;              ///< All trees of a real operator, owned
+    std::vector<std::array<OperatorTree<ComplexDouble> *, D>> oper_exp_cplx; ///< Tree for each term and direction (complex), not owned
+    std::vector<std::unique_ptr<OperatorTree<ComplexDouble>>> raw_exp_cplx;  ///< All trees of a complex operator, owned
+    std::vector<int> band_max;                                               ///< Largest band width for each depth
 
     /**
      * @brief Construct the two-dimensional MRA for the operator trees
@@ -226,10 +227,20 @@ protected:
      */
     void initOperExp(int M);
 
-    /// @brief Set the tree for direction d of term i, real operators
+    /**
+     * @brief Set the tree for one term and direction of a real operator
+     * @param i Index of the term
+     * @param d Direction (0, 1 or 2)
+     * @param[in] oper Tree, must be one of those in @ref raw_exp
+     */
     void assign(int i, int d, OperatorTree<double> *oper) { this->oper_exp[i][d] = oper; }
 
-    /// @brief Set the tree for direction d of term i, complex operators
+    /**
+     * @brief Set the tree for one term and direction of a complex operator
+     * @param i Index of the term
+     * @param d Direction (0, 1 or 2)
+     * @param[in] oper Tree, must be one of those in @ref raw_exp_cplx
+     */
     void assign(int i, int d, OperatorTree<ComplexDouble> *oper) { this->oper_exp_cplx[i][d] = oper; }
 };
 

@@ -38,14 +38,14 @@ namespace mrcpp {
  * @brief Counters for the nodes and components involved in the application of an operator
  *
  * @details Each @ref ConvolutionCalculator and @ref DerivativeCalculator has one object of this class. It counts the output nodes
- * g and the contributions from the input nodes f, in total and for each pair of components. Every thread has its own
- * counters, so that no locks are needed while the operator is applied. They are added up by @ref flushNodeCounters.
+ * g and the contributions from the input nodes f, in total and for each pair of components. There is one set of counters for
+ * each thread, they are added up by @ref flushNodeCounters. Only the sums are printed.
  *
  * The calculators print the result in their destructor at print level 10.
  */
 class OperatorStatistics final {
 public:
-    OperatorStatistics();  ///< @brief Allocate the counters for all threads and set them to zero
+    OperatorStatistics();  ///< @brief Allocate one set of counters for each OpenMP thread
     ~OperatorStatistics(); ///< @brief Free the counters
 
     /**
@@ -71,19 +71,19 @@ public:
      */
     template <int D, typename T> void incrementGNodeCounters(const MWNode<D, T> &gNode);
 
-    /// @brief Print the total numbers
+    /// @brief Print the total numbers, without counts that have not been added yet
     friend std::ostream &operator<<(std::ostream &o, const OperatorStatistics &os) { return os.print(o); }
 
 protected:
-    int nThreads;                            ///< Number of threads with own counters
-    int totFCount;                           ///< Total number of contributions from input nodes
-    int totGCount;                           ///< Total number of output nodes
-    int totGenCount;                         ///< Total number of contributions from generated input nodes
-    int *fCount;                             ///< Number of contributions from input nodes for each thread
-    int *gCount;                             ///< Number of output nodes for each thread
-    int *genCount;                           ///< Number of contributions from generated input nodes for each thread
-    Eigen::Matrix<int, 8, 8> *totCompCount;  ///< Total number of contributions, input component as row and output component as column
-    Eigen::Matrix<int, 8, 8> **compCount;    ///< Number of contributions between each pair of components for each thread
+    int nThreads;                           ///< Number of sets of counters
+    int totFCount;                          ///< Total number of contributions from input nodes
+    int totGCount;                          ///< Total number of output nodes
+    int totGenCount;                        ///< Total number of contributions from generated input nodes
+    int *fCount;                            ///< Number of contributions from input nodes for each thread
+    int *gCount;                            ///< Number of output nodes for each thread
+    int *genCount;                          ///< Number of contributions from generated input nodes for each thread
+    Eigen::Matrix<int, 8, 8> *totCompCount; ///< Total number of contributions, input component as row and output component as column
+    Eigen::Matrix<int, 8, 8> **compCount;   ///< Number of contributions between each pair of components for each thread
 
     /**
      * @brief Print the total numbers

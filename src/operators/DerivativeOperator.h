@@ -41,7 +41,8 @@ namespace mrcpp {
  * The derived classes construct the operator tree in different ways:
  * - @ref ABGVOperator by integration by parts with boundary values, for the first derivative of functions with discontinuities
  *   or cusps
- * - @ref PHOperator and @ref BSOperator from tabulated matrices, for smooth functions and also for higher derivatives
+ * - @ref BSOperator from tabulated matrices, for smooth functions and also for higher derivatives
+ * - @ref PHOperator from tabulated matrices, as proof of concept
  *
  * @note Unlike for the @ref ConvolutionOperator, no precision is needed to apply these operators: the grid of the result follows
  * from the grid of the input function.
@@ -64,7 +65,7 @@ public:
     int getOrder() const { return order; } ///< @return Order of the derivative
 
 protected:
-    int order{1}; ///< Order of the derivative, set by the derived class
+    int order{1}; ///< Order of the derivative, changed by derived classes for higher derivatives
 };
 
 } // namespace mrcpp

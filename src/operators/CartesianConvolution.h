@@ -62,6 +62,8 @@ public:
      * @param x Power a of the x coordinate (0, 1 or 2)
      * @param y Power b of the y coordinate (0, 1 or 2)
      * @param z Power c of the z coordinate (0, 1 or 2)
+     *
+     * @warning The powers are stored in the operator. Do not change them while the operator is applied.
      */
     void setCartesianComponents(int x, int y, int z);
 

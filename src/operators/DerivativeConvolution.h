@@ -35,7 +35,7 @@ namespace mrcpp {
  *
  * @brief Convolution with an approximation of the derivative of the delta function
  *
- * @details The derivative of a function can be written as a convolution, with the derivative of the delta function as
+ * @details The derivative of a function of one variable can be written as a convolution, with the derivative of the delta function as
  * kernel. The @ref DerivativeKernel approximates the delta function by a narrow Gaussian:
  * \f[
  *   \frac{d}{dx} \delta(x-x') \approx \frac{d}{dx} \sqrt{\frac{\beta}{\pi}} \exp \left( -\beta (x-x')^2 \right)

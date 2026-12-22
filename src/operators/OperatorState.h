@@ -45,25 +45,28 @@ namespace mrcpp {
  * @tparam D Spatial dimension (1, 2, or 3)
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  *
- * @brief Variables and work memory for the application of an operator to a single node
+ * @brief Variables and pointers to work memory for the calculation of a single output node
  *
  * @details The @ref ConvolutionCalculator and @ref DerivativeCalculator create one object for each output node g. They then loop
  * over the input nodes f, over the \f$ 2^D \f$ components of both nodes, and over the terms of the operator, and store the
  * current choice here. This information cannot be kept in the calculators, because they are shared by all threads.
  *
- * The operator is applied in one direction at a time. The array of data pointers describes the way of the coefficients:
- * element 0 is the component of the input node, element D the component of the output node, and those in between point to
- * the work memory. Step d reads element d and writes element d+1.
+ * The operator is applied in one direction at a time. An array of D+1 pointers gives the coefficients before and after each
+ * step: element 0 is the component of the input node, element D the component of the output node, and those in between
+ * point to the work memory. Step d reads element d and writes element d+1. The last step adds to the output node.
  *
- * The coefficients of a component in direction d are transformed with one of the four blocks of the non-standard form of
- * the operator. Which one is given by the bits number d of the two component indices, see @ref getOperIndex.
+ * In direction d one of the four blocks of the non-standard form of the operator is used. Which one is given by bit d of the
+ * two component indices, see @ref getOperIndex. If there is no block for a direction (null pointer), the coefficients are
+ * not changed in this direction.
+ *
+ * @warning The work memory and the output node are changed, so each thread needs its own object and its own work memory.
  */
 template <int D, typename T> class OperatorState final {
 public:
     /**
      * @brief Construct the state for one output node
-     * @param[in] gn Output node
-     * @param[in] scr1 Work memory for at least \f$ 2(k+1)^D \f$ coefficients, must exist as long as this object
+     * @param[in,out] gn Output node
+     * @param[in,out] scr1 Work memory for at least \f$ 2(k+1)^D \f$ coefficients, must exist as long as this object
      */
     OperatorState(MWNode<D, T> &gn, T *scr1)
             : gNode(&gn) {
@@ -87,7 +90,7 @@ public:
 
     /**
      * @brief Construct the state for one output node, with the work memory given as a vector
-     * @param[in] gn Output node
+     * @param[in,out] gn Output node
      * @param scr1 Work memory
      *
      * @note Currently not used.
@@ -108,7 +111,7 @@ public:
      * @brief Set the index of the input node, and compute its distance to the output node
      * @param[in] idx Index of the input node, outside of the world for periodic images
      *
-     * @warning Only a pointer to the index is stored.
+     * @warning Only a pointer is stored, the index must exist as long as it is used.
      */
     void setFIndex(NodeIndex<D> &idx) {
         this->fIdx = &idx;
@@ -145,9 +148,10 @@ public:
     int getOperIndex(int i) const { return GET_OP_IDX(this->ft, this->gt, i); }
 
     T **getAuxData() { return this->aux; }         ///< @return Array of D+1 pointers to the coefficients before and after each direction
-    double **getOperData() { return this->oData; } ///< @return Array of D pointers to the blocks of a real operator
+    double **getOperData() { return this->oData; } ///< @return Array of D pointers to the blocks of a real operator, or null
 
-    ComplexDouble **getOperDataCplx() { return this->oData_cplx; } ///< @return Array of D pointers to the blocks of a complex operator
+    /// @return Array of D pointers to the blocks of a complex operator, or null
+    ComplexDouble **getOperDataCplx() { return this->oData_cplx; }
 
     friend class ConvolutionCalculator<D, T>;
     friend class DerivativeCalculator<D, T>;
@@ -172,8 +176,8 @@ private:
     T *aux[D + 1];                  ///< Coefficients before and after each direction
     T *gData;                       ///< All coefficients of the output node
     T *fData;                       ///< All coefficients of the input node
-    double *oData[D]{};             ///< Block of a real operator for each direction
-    ComplexDouble *oData_cplx[D]{}; ///< Block of a complex operator for each direction
+    double *oData[D]{};             ///< Block of a real operator for each direction, or null
+    ComplexDouble *oData_cplx[D]{}; ///< Block of a complex operator for each direction, or null
 
     /// @brief Compute the largest distance between input and output node in any direction
     void calcMaxDeltaL() {

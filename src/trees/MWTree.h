@@ -169,7 +169,7 @@ public:
     const std::string &getName() const { return this->name; }   ///< @return The name of the tree
 
     /**
-     * @param r Spatial coordinates
+     * @param r Physical coordinates; in a periodic world divided by the scaling factors of the box
      * @return The index of the root box containng r
      */
     int getRootIndex(Coord<D> r) const { return this->rootBox.getBoxIndex(r); }
@@ -220,6 +220,8 @@ public:
      * new nodes are always permanent.
      * @warning Permanent nodes at scales finer than the root scale must not be made by several threads
      * at the same time: the node counters of the tree are not protected.
+     * @note An existing generated node is returned as it is, also if create = true. Delete generated nodes first
+     * if the node must be permanent, see @ref FunctionTree::deleteGenerated.
      */
     MWNode<D, T> &getNode(NodeIndex<D> nIdx, bool create = false);
 
@@ -267,7 +269,7 @@ public:
     /** 
      * @brief Finds and returns the node at a given depth that contains a given coordinate.
      *
-     * @param r Coordinates of a point in the world box, divided by the scaling factors of the box
+     * @param r Coordinates of a point in the world box (periodic world: any point), divided by the scaling factors of the box
      * @param depth Requested node depth from root scale (negative: always the EndNode)
      *
      * @details This routine returns the Node you ask for, or the EndNode on
@@ -280,7 +282,7 @@ public:
     /** 
      * @brief Finds and returns the node at a given depth that contains a given coordinate.
      *
-     * @param r Coordinates of a point in the world box, divided by the scaling factors of the box
+     * @param r Coordinates of a point in the world box (periodic world: any point), divided by the scaling factors of the box
      * @param depth Requested node depth from root scale (negative: always the EndNode)
      *
      * @details This routine returns the Node you ask for, or the EndNode on
@@ -380,6 +382,9 @@ public:
      * @brief Fetch coefficients of a specific node stored in Bank
      * @param nIdx Node index
      * @param[out] data The node coefficients are copied into this array
+     *
+     * @note Only after @ref FunctionTree::saveNodesAndRmCoeff. Without MPI @p data is not changed.
+     * @warning Communicates with a bank: not for use by several threads at the same time.
      */
     void getNodeCoeff(NodeIndex<D> nIdx, T *data);
 

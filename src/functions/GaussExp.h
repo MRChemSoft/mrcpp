@@ -44,7 +44,7 @@ namespace mrcpp {
  * @details
  * - Monodimensional Gaussian expansion:
  *
- * \f$ g(x) = \sum_{m=1}^M g_m(x) = \sum_{m=1}^M \alpha_m e^{-\beta_m (x-x_m)^2} \f$
+ * \f$ g(x) = \sum_{m=1}^M g_m(x) = \sum_{m=1}^M c_m e^{-\alpha_m (x-x_m)^2} \f$
  *
  * - Multidimensional Gaussian expansion:
  *

@@ -62,13 +62,17 @@ public:
     /**
      * @brief Construct a tree bound to an MRA with optional shared memory and name.
      * @param[in] mra: Which MRA the function is defined
-     * @param[in] sh_mem: Pointer to MPI shared memory block
+     * @param[in] sh_mem: Pointer to MPI shared memory block (not owned, must exist as long as the tree is used).
+     * Without MPI it must be `nullptr`, otherwise the constructor aborts.
      * @param name Optional textual name of the function
      *
      * @details Constructs an uninitialized tree, containing only empty root nodes. 
      * If a shared memory pointer is provided the coefficients of the regular nodes will be
      * allocated in this shared memory window, otherwise they will be local to each MPI process.
      * The node objects and the generated nodes are always local to each MPI process.
+     *
+     * @warning Shared coefficients exist only once: only one of the sharing ranks may change the tree,
+     * and all of them call @ref share_tree afterwards.
      */
     FunctionTree(const MultiResolutionAnalysis<D> &mra,
                  SharedMemory<T> *sh_mem = nullptr,
@@ -78,7 +82,8 @@ public:
      * @brief Construct a complex tree from two real trees
      * @param[in] realTree Real part of the function
      * @param[in] imagTree Imaginary part of the function
-     * @param[in] sh_mem Pointer to MPI shared memory block
+     * @param[in] sh_mem Pointer to MPI shared memory block (not owned, must exist as long as the tree is used).
+     * Without MPI it must be `nullptr`, otherwise the constructor aborts.
      * @param[in] name Optional textual name of the function
      *
      * @details Only available for complex coefficients. The new tree gets the union
@@ -125,6 +130,8 @@ public:
      * @details You can evaluate the integral of any RepresentableFunction_M
      * over the most refined scale of the 'this' FunctionTree's grid. The function is evaluated in the
      * quadrature points of the children of the end nodes. Only implemented for `FunctionTree<3, double>`.
+     *
+     * @warning The values are stored in the end nodes during the call: no other thread may use the tree at the same time.
      */
     double integrateEndNodes(RepresentableFunction_M &f);
 
@@ -168,6 +175,9 @@ public:
     /**
      * @brief Collect values on end nodes into a dense Eigen type vector
      * @param[out] data Column vector sized to the total number of end-node values
+     *
+     * @warning The coefficients of the end nodes are transformed in place and back again: no other thread
+     * may use the tree at the same time.
      */
     void getEndValues(Eigen::Matrix<T, Eigen::Dynamic, 1> &data);
 
@@ -181,6 +191,9 @@ public:
      * @brief Write the tree to disk in text/ASCII format in a representation
      *   using MADNESS conventions for n, l and index order.
      * @param file Output filename.
+     *
+     * @warning The coefficients of the end nodes are replaced during the call: no other thread may use the
+     * tree at the same time.
      */
     void saveTreeTXT(const std::string &file);
 
@@ -240,6 +253,9 @@ public:
      * 
      * @details The input function will be added in-place on the current grid of
      * the function, i.e. no further grid refinement. Addition done within the MW representations.
+     *
+     * @note Generated nodes are made in @p inp and deleted at the end: several threads must not use
+     * the same @p inp at the same time.
      */
     void add(T c, FunctionTree<D, T> &inp);
 
@@ -251,6 +267,9 @@ public:
      * 
      * @details The input function will be added to the union of the current grid
      * and the grid of the input function. Addition done within the MW representations.
+     *
+     * @note Generated nodes are made in @p inp and deleted at the end: several threads must not use
+     * the same @p inp at the same time.
      */
     void add_inplace(T c, FunctionTree<D, T> &inp);
 
@@ -263,6 +282,9 @@ public:
      * @details This function is replaced by the sum of the squared absolute values of both functions, on the
      * current grid of the output function, i.e. no further grid refinement. The sum is formed from the function
      * values in the quadrature points.
+     *
+     * @note Generated nodes are made in @p inp and deleted at the end: several threads must not use
+     * the same @p inp at the same time.
      */
     void absadd(T c, FunctionTree<D, T> &inp);
 
@@ -273,13 +295,16 @@ public:
      * 
      * @details The input function will be multiplied in-place on the current grid
      * of the function, i.e. no further grid refinement.
+     *
+     * @note Generated nodes are made in @p inp and deleted at the end: several threads must not use
+     * the same @p inp at the same time.
      */
     void multiply(T c, FunctionTree<D, T> &inp);
 
     /** 
      * @brief In-place mapping with a predefined function f(x), fixed grid
      * 
-     * @param[in] fmap: mapping function
+     * @param[in] fmap: mapping function, called by several threads at the same time
      *
      * @details The input function will be mapped in-place on the current grid
      * of the function, i.e. no further grid refinement.
@@ -303,7 +328,7 @@ public:
 
     /** @brief Reduce the precision of the tree by deleting nodes
      *
-     * @param prec: New precision criterion, must be positive (otherwise everything below the root nodes is deleted)
+     * @param prec: New precision criterion, must be positive
      * @param splitFac: Splitting factor: 1, 2 or 3
      * @param absPrec: Use absolute precision
      *
@@ -314,8 +339,11 @@ public:
      * @return The number of memory chunks that were freed
      *
      * @note The splitting factor appears in the threshold for the wavelet norm as
-     * \f$ ||w|| < 2^{-s(n+1)/2} ||f|| \epsilon \f$, without \f$ ||f|| \f$ for absolute precision. In principal, `s` should be equal
-     * to the dimension; in practice, it is set to `s=1`.
+     * \f$ ||w|| < 2^{-s(n+1)/2} ||f|| \epsilon \f$. In principal, `s` should be equal
+     * to the dimension; in practice, it is set to `s=1`. For absolute precision the factor \f$ ||f|| \f$ is left out.
+     *
+     * @warning Coefficients in shared memory are moved by rank 0 of the sharing ranks only: call this either on
+     * all sharing ranks, or on rank 0 followed by @ref share_tree on all of them.
      */
     int crop(double prec, double splitFac = 1.0, bool absPrec = true);
 
@@ -347,6 +375,8 @@ public:
      * @details These are the temporary nodes below the end nodes, which are made on the fly when a
      * deeper node is requested, e.g. by @ref MWTree::getNode. The regular nodes and their data are
      * not touched.
+     *
+     * @warning No other thread may use the tree at the same time.
      */
     void deleteGenerated();
 
@@ -362,7 +392,7 @@ public:
      * @param[out] coefs      Pointers to coefficient blocks per node.
      * @param[out] indices    Serial index (serialIx) of the same node in refTree.
      * @param[out] parent_indices Serial index of the parent in refTree, -1 for root nodes.
-     * @param[out] scalefac   Per-node scale factors \f$ 2^{-(n+1)/2} \f$.
+     * @param[out] scalefac   Per-node scale factors \f$ 2^{-(n+1)/2} \f$, appended: pass an empty vector.
      * @param[out] max_index  Largest value in indices.
      * @param[in]  refTree    Reference tree defining the indices.
      * @param[out] refNodes   If given, pointers to the nodes of refTree are appended in the same order
@@ -430,19 +460,25 @@ public:
      */
     void appendTreeNoCoeff(MWTree<D, ComplexDouble> &inTree);
 
-    /// @warning This method is currently not implemented.
+    /**
+     * @brief Copy topology AND coefficients from a real-valued tree
+     * @param[in] inTree Source tree.
+     *
+     * @warning This method is currently not implemented.
+     */
     void CopyTree(FunctionTree<D, double> &inTree);
 
     /**
      * @brief Move all node coefficients to a bank and remove them from nodes
      *
      * @details Only for D = 3. The coefficients are taken from worker 0, the other workers get a copy of its
-     * nodes without coefficients. Afterwards @ref isLocal is true, and nodes can no longer be fetched
-     * with @ref getNode, which aborts.
+     * nodes without coefficients. Afterwards @ref isLocal is true and `getNode` with a NodeIndex aborts.
      *
      * @return Number of entries in the table used by @ref getIx.
      * @warning Collective: all workers must call it. It needs MPI and at least one bank; without
      * MPI the coefficients are lost.
+     * @warning The coefficient pointers of the nodes are invalid afterwards, although @ref MWNode::hasCoefs is
+     * still true: functions that read coefficients, e.g. @ref evalf, must not be used any more.
      */
     int saveNodesAndRmCoeff();
 

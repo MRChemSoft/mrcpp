@@ -155,27 +155,27 @@ public:
     const Eigen::VectorXd &getCoefs() const { return this->coefs; }     ///< @return The coefficient vector (const version)
 
     /**
-     * @brief Calculates the derivative \f$ Q = dP/dq \f$ of this polynomial in the scaled variable \f$ q = N x - L \f$
+     * @brief Calculates the derivative \f$ Q = dP/dq \f$ of this polynomial (q: see the class description)
      * @return The derivative polynomial Q
      */
     Polynomial calcDerivative() const;
 
     /**
-     * @brief Calculates the indefinite integral \f$ Q = \int P\,dq \f$ of this polynomial in the scaled variable
-     * \f$ q = N x - L \f$, with constant = 0
+     * @brief Calculates the indefinite integral \f$ Q = \int P\,dq \f$ of this polynomial, with constant = 0
+     * (q: see the class description)
      * @return The indefinite integral polynomial Q
      */
     Polynomial calcAntiDerivative() const;
 
     /**
      * @brief Calculates the derivative \f$ P \leftarrow dP/dq \f$ of this polynomial in-place
-     * @details Replaces the current polynomial with its derivative in the scaled variable \f$ q = N x - L \f$, i.e. \f$ P \leftarrow dP/dq \f$.
+     * @details Replaces the current polynomial with its derivative, i.e. \f$ P \leftarrow dP/dq \f$.
      */
     void calcDerivativeInPlace();
     
     /**
      * @brief Calculates the indefinite integral \f$ P \leftarrow \int P\,dq \f$ of this polynomial in-place, with constant = 0
-     * @details Replaces the current polynomial with its indefinite integral in the scaled variable \f$ q = N x - L \f$, i.e. \f$ P \leftarrow \int P\,dq \f$, with integration constant set to zero.
+     * @details Replaces the current polynomial with its indefinite integral, i.e. \f$ P \leftarrow \int P\,dq \f$, with integration constant set to zero.
      */
     void calcAntiDerivativeInPlace();
 

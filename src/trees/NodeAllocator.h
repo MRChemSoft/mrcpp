@@ -56,7 +56,7 @@ public:
     /**
      * @brief Construct an allocator bound to a function tree
      * @param[in] tree           Owning @ref FunctionTree instance
-     * @param[in] mem            Optional shared-memory provider for coefficients (may be `nullptr`)
+     * @param[in] mem            Optional shared-memory provider for coefficients (may be `nullptr`, not owned)
      * @param[in] coefsPerNode   Number of coefficients per node
      * @param[in] nodesPerChunk  Maximum number of nodes per chunk
      * 
@@ -69,7 +69,7 @@ public:
     /**
      * @brief Construct an allocator bound to an operator tree
      * @param[in] tree           Owning @ref OperatorTree instance
-     * @param[in] mem            Optional shared-memory provider for coefficients (may be `nullptr`)
+     * @param[in] mem            Optional shared-memory provider for coefficients (may be `nullptr`, not owned)
      * @param[in] coefsPerNode   Number of coefficients per node
      * @param[in] nodesPerChunk  Maximum number of nodes per chunk
      * 
@@ -138,9 +138,7 @@ public:
      * @ref alloc once all slots above it are free too, or by @ref compress.
      * Aborts if @p sIdx is invalid.
      *
-     * @warning Does not shrink chunks; it only marks the slot as free.
-     *
-     * @warning The node must not be used or locked afterwards.
+     * @warning Does not shrink chunks. The node must not be used or locked afterwards.
      */
     void dealloc(int sIdx);
 
@@ -151,7 +149,7 @@ public:
      * @warning Takes no lock: no other thread may use the allocator at the same time.
      *
      * @warning Shared coefficients are freed by deleting the @ref SharedMemory object, which
-     * is a collective operation of all ranks that share the memory.
+     * is a collective operation of all ranks that share the memory. The owner must not delete it again.
      */
     void deallocAllCoeff();
 
@@ -182,6 +180,9 @@ public:
      *
      * @warning Nodes are moved in memory: pointers and references to nodes and
      * coefficients from before the call are no longer valid.
+     *
+     * @warning Shared coefficients are moved by rank 0 of the sharing ranks only: call this either on all
+     * sharing ranks, or on rank 0 followed by @ref share_tree on all of them.
      */
     int compress();
 

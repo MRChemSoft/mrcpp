@@ -41,7 +41,7 @@ namespace mrcpp {
  * for a given scale and translation. The translation in this case corresponds to the difference 
  * in translation index betweeen input and output nodes of the function to which the operator is applied.
  * The scaling and wavelet structure of the nodes encodes which component of the operator the coefficients
- * refer to (T scaling-scaling, C scaling-wavelet, B wavelet-scaling, A wavelet-wavelet) according to the non-standard form.
+ * refer to (T scaling to scaling, C wavelet to scaling, B scaling to wavelet, A wavelet to wavelet) according to the non-standard form.
  *
  * The class offers typed accessors to the owning @ref mrcpp::OperatorTree and
  * to parent/children nodes, and overrides a few hooks related to allocation,
@@ -85,13 +85,13 @@ public:
 
     /** @brief Gets a given component of the non-standard form.
      *
-     * @param[in] i Index enumerating the non-standard form component (0: T, 1: B, 2: C, 3: A).
+     * @param[in] i Index enumerating the non-standard form component (0: T, 1: C, 2: B, 3: A).
      * @returns The requested \f$ (k + 1) \times (k + 1) \f$-size matrix of the non-standard form.
      *
      * @details OperatorNode is uniquely associated with a scale \f$ n \f$ and translation
      * \f$ l = -2^n + 1, \ldots, 2^n - 1 \f$ (for a single root box at scale 0).
-     * The non-standard form \f$ T_n, B_n, C_n, A_n \f$ defines matrices
-     * \f$ \sigma_l^n, \beta_l^n, \gamma_l^n, \alpha_l^n \f$ for a given pair \f$ (n, l) \f$.
+     * The non-standard form \f$ T_n, C_n, B_n, A_n \f$ defines matrices
+     * \f$ \sigma_l^n, \gamma_l^n, \beta_l^n, \alpha_l^n \f$ for a given pair \f$ (n, l) \f$.
      * One of these matrices is returned by the method according to the choice of the index parameter
      * \f$ i = 0, 1, 2, 3 \f$, respectively.
      * For example, \f$ \alpha_l^n = \text{getComponent}(3) \f$.

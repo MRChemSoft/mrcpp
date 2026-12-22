@@ -103,6 +103,9 @@ public:
      *
      * Derived classes should usually check @ref outOfBounds before performing
      * expensive work and return a zero value outside the active domain.
+     *
+     * @note Called by several threads at the same time, e.g. in @ref project. It must not change
+     * shared data without a lock.
      */
     virtual T evalf(const Coord<D> &r) const = 0;
 
@@ -198,12 +201,11 @@ protected:
  *
  * A companion interface that asks an object to produce a **batch evaluation**
  * over all quadrature points associated with a tree node. It is used by
- * @ref FunctionTree::integrateEndNodes, which reads the values from the first
- * row of the matrix.
+ * @ref FunctionTree::integrateEndNodes.
  */
 class RepresentableFunction_M {
 public:
-    RepresentableFunction_M() {}
+    RepresentableFunction_M() {} ///< @brief Default constructor, does nothing
 
     /**
      * @brief Evaluate at all points described by a node index.

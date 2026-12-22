@@ -141,11 +141,11 @@ public:
     void setValues(const Eigen::Matrix<T, Eigen::Dynamic, 1> &vec);
 
     /**
-     * @brief Compute the function values in the quadrature points of the children
+     * @brief Compute the function values of a regular node in the quadrature points of the children
      * @param[out] vec Function values, resized to \f$ 2^D(k+1)^D \f$, in the order
      * of @ref MWNode<D, T>::getExpandedChildPts
      *
-     * @warning The coefficients of a regular node are transformed in place and
+     * @warning The coefficients are transformed in place and
      * back again: no other thread may use the node at the same time.
      */
     void getValues(Eigen::Matrix<T, Eigen::Dynamic, 1> &vec);

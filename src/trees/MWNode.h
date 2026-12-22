@@ -94,9 +94,9 @@ public:
     const NodeIndex<D> &getNodeIndex() const { return this->nodeIndex; }                            ///< @return The index (scale and translation) for this node
     const HilbertPath<D> &getHilbertPath() const { return this->hilbertPath; }                      ///< @return The Hilbert path of this node (defines the Hilbert order of its children)
 
-    Coord<D> getCenter() const;         ///< @return The coordinates of the centre of the node
-    Coord<D> getUpperBounds() const;    ///< @return The upper bounds of the D-interval defining the node
-    Coord<D> getLowerBounds() const;    ///< @return The lower bounds of the D-interval defining the node
+    Coord<D> getCenter() const;         ///< @return The physical coordinates of the centre of the node (scaling factors of the world box included)
+    Coord<D> getUpperBounds() const;    ///< @return The upper bounds of the D-interval defining the node, in physical coordinates
+    Coord<D> getLowerBounds() const;    ///< @return The lower bounds of the D-interval defining the node, in physical coordinates
 
     /**
      * @brief Test if a given coordinate is within the boundaries of the node
@@ -120,8 +120,8 @@ public:
     bool isDecendant(const NodeIndex<D> &idx) const;
 
     double getSquareNorm() const { return this->squareNorm; }                                                       ///< @return Squared norm of all 2^D (k+1)^D coefficients
-    double getMaxSquareNorm() const { return (maxSquareNorm > 0.0) ? maxSquareNorm : calcScaledSquareNorm(); }      ///< @return Largest scaled squared norm among itself and descendants
-    double getMaxWSquareNorm() const { return (maxWSquareNorm > 0.0) ? maxWSquareNorm : calcScaledWSquareNorm(); }  ///< @return Largest scaled wavelet squared norm among itself and descendants
+    double getMaxSquareNorm() const { return (maxSquareNorm > 0.0) ? maxSquareNorm : calcScaledSquareNorm(); }      ///< @return Largest scaled squared norm among itself and descendants, see @ref setMaxSquareNorm
+    double getMaxWSquareNorm() const { return (maxWSquareNorm > 0.0) ? maxWSquareNorm : calcScaledWSquareNorm(); }  ///< @return Largest scaled wavelet squared norm among itself and descendants, see @ref setMaxSquareNorm
 
     /**
      * @brief Calculate and return the squared scaling norm
@@ -276,7 +276,7 @@ public:
      *
      * @warning The previous coefficients are not freed, and the norms are not updated. A loose node deletes the
      * attached array in its destructor: attach a null pointer first if the array belongs to someone else. For a
-     * node in a tree, attach the original coefficients again after use.
+     * node in a tree, attach the original coefficients again after use. No other thread may use the node meanwhile.
      */
     void attachCoefs(T *coefs);
 
@@ -408,8 +408,7 @@ protected:
     double squareNorm{-1.0};                ///< Squared norm of all 2^D (k+1)^D coefficients
     double componentNorms[1 << D];          ///< Norms (NOT squared) of the separated 2^D components
     double maxSquareNorm{-1.0};             ///< Maximum scaled squared norm among the node and descendants, see @ref setMaxSquareNorm
-    double maxWSquareNorm{-1.0};            ///< Maximum scaled wavelet squared norm among the node and descendants
-                                            ///< NB: must be set before used.
+    double maxWSquareNorm{-1.0};            ///< Maximum scaled wavelet squared norm among the node and descendants, see @ref setMaxSquareNorm
     T *coefs{nullptr};                      ///< The 2^D (k+1)^D MW coefficients (generated nodes: only the (k+1)^D scaling coefficients)
                                             ///< For example, in case of a one dimensional function \f$ f \f$
                                             ///< this array equals \f$ s_0, \ldots, s_k, d_0, \ldots, d_k \f$,
@@ -529,12 +528,12 @@ protected:
     virtual void reCompress();
 
     /**
-     * @brief Forward MW transform from this node to its children
+     * @brief MW reconstruction from this node to its children
      * @param overwrite If true, the coefficients of the children are
      * overwritten. If false, the values are summed to the already present
      * ones.
      *
-     * @details It performs forward MW transform inserting the result
+     * @details It performs the MW reconstruction (inverse MW transform) inserting the result
      * directly in the right place for each child node. The children must
      * already be present and its memory allocated for this to work
      * properly.
@@ -542,19 +541,19 @@ protected:
     virtual void giveChildrenCoefs(bool overwrite = true);
 
     /**
-     * @brief Forward MW transform to compute scaling coefficients of a single child
+     * @brief MW reconstruction to compute scaling coefficients of a single child
      * @param[in] cIdx The child index
      * @param[in] overwrite If true, the scaling coefficients of the child are
      * overwritten. If false, the values are summed to the already present
      * ones.
      *
-     * @details It performs forward MW transform in place on a loose
+     * @details It performs the MW reconstruction (inverse MW transform) in place on a loose
      * node. The scaling coefficients of the selected child are then
      * copied/summed in the correct child node.
      */
     virtual void giveChildCoefs(int cIdx, bool overwrite = true);
 
-    /** @brief Backward MW transform to compute scaling/wavelet coefficients of a parent
+    /** @brief MW compression to compute scaling/wavelet coefficients of a parent
      * @param overwrite Not used, the coefficients of the parent are always overwritten
      *
      * @details Takes a MWParent and generates coefficients, reverse operation from
@@ -750,13 +749,14 @@ protected:
      * @details If the node is a leaf node, it takes the scaling&wavelet
      * coefficients of this node and it generates the scaling
      * coefficients for the children and stores
-     * them in the children. The new nodes are generated nodes.
+     * them in the children. The new nodes are generated nodes (in an OperatorTree regular
+     * nodes: then the warning at @ref threadSafeCreateChildren applies here too).
      * The lock of this node is held meanwhile, so that several threads can ask for the same children.
      */
     void threadSafeGenChildren();
 
 
-    /// @brief Deallocation of all generated nodes below this node
+    /// @brief Deallocation of all generated nodes below this node. No other thread may use them at the same time.
     void deleteGenerated();
 
     /**

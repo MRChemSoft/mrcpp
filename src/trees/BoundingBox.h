@@ -174,7 +174,8 @@ public:
 
     /** 
      * @brief Fetches the index of a box from a given coordinate
-     * @param r D-dimensional array representaing a coordinate in the simulation box
+     * @param r D-dimensional array representing a physical coordinate in the simulation box; in a periodic world
+     * divided by the scaling factors
      * @return The index value of the boxes in the position given as it is in the generated world, or -1 if it is outside a non-periodic world
      * @note Specialized for D=1 in BoundingBox.cpp
      */

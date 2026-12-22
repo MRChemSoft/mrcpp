@@ -51,7 +51,7 @@ public:
     /**
      * @brief Constructor with raw pointers for the bounds
      *
-     * @param f   The analytic function which is evaluated in this class
+     * @param f   The analytic function which is evaluated in this class, called by several threads at the same time
      * @param a   Optional raw pointer to an array of D lower bounds (can be nullptr)
      * @param b   Optional raw pointer to an array of D upper bounds (can be nullptr)
      */

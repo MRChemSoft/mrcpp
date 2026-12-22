@@ -43,13 +43,13 @@ namespace mrcpp {
  *
  * - Monodimensional Gaussian (GaussPoly<1>):
  *
- * \f$ g(x) = \alpha P(x-x_0) e^{-\beta (x-x_0)^2} \f$
+ * \f$ g(x) = c P(x-x_0) e^{-\alpha (x-x_0)^2} \f$
  *
  * - Multidimensional Gaussian (GaussPoly<D>):
  *
  * \f$ G(x) = \prod_{d=1}^D g^d(x^d) \f$
  *
- * The coefficient \f$ \alpha \f$ is common to all directions and enters the product only once.
+ * The coefficient \f$ c \f$ is common to all directions and enters the product only once.
  */
 
 template <int D> class GaussPoly : public Gaussian<D> {

@@ -60,7 +60,7 @@ public:
      * @brief Isotropic constructor (same exponent on all axes)
      * @param a   Exponent value α to be replicated on all axes (α[d] = a)
      * @param c   Global scalar coefficient
-     * @param r   Center position (Coord<D>), defaults to origin
+     * @param r   Center position (Coord<D>)
      * @param p   Per-axis monomial powers (non-negative), stored as array
      *
      * @warning This ctor does not check positivity of @p a; callers are expected
@@ -188,7 +188,7 @@ public:
      * @param[in] rhs Second Gaussian
      *
      * @details Sets exponents, center and coefficient of *this*. The coefficients of @p lhs and @p rhs are NOT
-     * included: the new coefficient is \f$ \prod_d \exp[-\mu_d R_d^2] \f$, where R is the distance between the centers
+     * included: the new coefficient is \f$ \prod_d \exp[-\mu_d R_d^2] \f$, where R is the vector between the centers
      * and \f$ \mu_d \f$ the reduced exponent \f$ \alpha_d \beta_d / (\alpha_d + \beta_d) \f$ of the two Gaussians.
      */
     void multPureGauss(const Gaussian<D> &lhs, const Gaussian<D> &rhs);

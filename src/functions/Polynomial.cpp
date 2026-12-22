@@ -23,7 +23,7 @@
  * <https://mrcpp.readthedocs.io/>
  */
 
-/**
+/*
  * \date Jun 7, 2009
  * \author Jonas Juselius <jonas.juselius@uit.no> \n
  *         CTCC, University of Tromsø

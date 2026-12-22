@@ -58,7 +58,13 @@ public:
      */
     Eigen::Vector2d firstDerivative(double x) const;
 
-    /// @warning This method is currently not implemented.
+    /**
+     * @brief Evaluate second derivative of this Legendre polynomial in x
+     * @param x External evaluation point
+     * @return Value, first and second derivative as an Eigen::Vector3d
+     *
+     * @warning This method is currently not implemented.
+     */
     Eigen::Vector3d secondDerivative(double x) const;
 
 private:

@@ -130,7 +130,7 @@ public:
      * @brief Fast accessor to a node by indices (scale, diagonal distance)
      * 
      * @param[in] n Scale (depth measured from the root scale).
-     * @param[in] l Distance to the diagonal (translation difference); l=0 hits the diagonal
+     * @param[in] l Translation of the input node minus that of the output node; l=0 hits the diagonal
      * 
      * @return Reference to the requested @ref OperatorNode.
      * @warning Valid only after calling @ref setupOperNodeCache()
@@ -181,7 +181,7 @@ protected:
     const double normPrec;     ///< Default precision used in norm-based heuristics.
     BandWidth *bandWidth;      ///< Optional per-depth band-width description (owned).
 
-    /// @name Operator-node cache (built by @ref setupOperNodeCache()).
+    /// @name Operator-node cache (built by setupOperNodeCache()).
     ///@{
     OperatorNode<T> ***nodePtrStore;   ///< Storage for contiguous (n,l) -> node pointers.
     OperatorNode<T> ***nodePtrAccess;  ///< Centered view so that index l=0 addresses the diagonal.

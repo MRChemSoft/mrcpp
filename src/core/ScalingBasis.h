@@ -95,7 +95,8 @@ public:
      * @brief Get the matrix that transforms between coefficients and values in the quadrature points
      * @param operation `Forward` (coefficients to values), otherwise values to coefficients
      *
-     * @details The input vector is multiplied from the left, see the class description and @ref math_utils::apply_filter.
+     * @details The input vector stands to the left of the matrix, see the class description and
+     * @ref math_utils::apply_filter.
      *
      * @return The K x K matrix @ref cvMap for `Forward`, otherwise @ref vcMap
      */

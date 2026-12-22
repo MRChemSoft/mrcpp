@@ -47,10 +47,10 @@ namespace mrcpp {
  *
  * They are needed when a convolution operator is constructed: the @ref CrossCorrelationCalculator combines them with the
  * scaling coefficients of the kernel, and the @ref TimeEvolution_CrossCorrelationCalculator copies them. The operators do
- * not use them after their construction. The cache is accessed with the macro @ref getCrossCorrelationCache.
+ * not use them after their construction. MRCPP accesses the cache with the macro @ref getCrossCorrelationCache.
  *
- * @warning Matrices must be loaded before several threads use the cache. Do not request new ones while other threads
- * use it.
+ * @warning If you use the cache in your own parallel code, request the matrices once before the parallel region.
+ * Construct convolution operators outside parallel regions.
  */
 template <int T> class CrossCorrelationCache final : public ObjectCache<CrossCorrelation> {
 public:
@@ -78,14 +78,14 @@ public:
     /**
      * @brief Get the left matrix for a given order, which is loaded if necessary
      * @param order Polynomial order k
-     * @return Reference to the matrix L, see @ref CrossCorrelation
+     * @return Reference to the matrix L (see @ref CrossCorrelation), valid until the object is unloaded
      */
     const Eigen::MatrixXd &getLMatrix(int order);
 
     /**
      * @brief Get the right matrix for a given order, which is loaded if necessary
      * @param order Polynomial order k
-     * @return Reference to the matrix R, see @ref CrossCorrelation
+     * @return Reference to the matrix R (see @ref CrossCorrelation), valid until the object is unloaded
      */
     const Eigen::MatrixXd &getRMatrix(int order);
 

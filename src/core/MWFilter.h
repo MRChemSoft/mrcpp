@@ -61,7 +61,8 @@ namespace mrcpp {
  * blocks one direction at a time, see @ref MWNode::mwTransform.
  *
  * @note In F, @ref apply and @ref applyInverse the wavelet part comes first, while the nodes store the scaling
- * coefficients first.
+ * coefficients first. The nodes use @ref getSubFilter, while @ref apply, @ref applyInverse,
+ * @ref getCompressionSubFilter and @ref getReconstructionSubFilter are currently not used.
  */
 class MWFilter final {
 public:
@@ -70,9 +71,9 @@ public:
      * @param k Polynomial order, from 0 to `MaxOrder`
      * @param t Type of scaling basis (`Legendre` or `Interpol`)
      *
-     * @details The files are searched for in the directory given by the environment variable
-     * `MWFILTERS_DIR`, or else in that of the MRCPP source or installation.
-     * Aborts if the order is invalid or a file cannot be opened.
+     * @details The files are read from the first of these directories that exists: the one in the environment variable
+     * `MWFILTERS_DIR`, that of the MRCPP source, that of the installation. Aborts if the order or type is invalid, or
+     * if a file cannot be opened.
      */
     MWFilter(int k, int t);
 
@@ -81,7 +82,8 @@ public:
      * @param t Type of scaling basis (`Legendre` or `Interpol`)
      * @param[in] data The full matrix F, with 2K rows and columns
      *
-     * @details The polynomial order follows from the number of columns. Aborts if it is larger than `MaxOrder`.
+     * @details The polynomial order follows from the number of columns. Aborts if it is larger than `MaxOrder`. An error is
+     * printed if the type is unknown.
      */
     MWFilter(int t, const Eigen::MatrixXd &data);
 
@@ -90,8 +92,6 @@ public:
      * @param[in,out] data Matrix with 2K rows, \f$ (s_0, s_1) \f$ is overwritten with \f$ (d, s) \f$
      *
      * @details Aborts if the number of rows is wrong.
-     *
-     * @note Currently not used, the nodes use @ref getSubFilter.
      */
     void apply(Eigen::MatrixXd &data) const;
 
@@ -100,8 +100,6 @@ public:
      * @param[in,out] data Vector of length 2K, \f$ (s_0, s_1) \f$ is overwritten with \f$ (d, s) \f$
      *
      * @details Aborts if the length is wrong.
-     *
-     * @note Currently not used, the nodes use @ref getSubFilter.
      */
     void apply(Eigen::VectorXd &data) const;
 
@@ -110,8 +108,6 @@ public:
      * @param[in,out] data Matrix with 2K rows, \f$ (d, s) \f$ is overwritten with \f$ (s_0, s_1) \f$
      *
      * @details Aborts if the number of rows is wrong.
-     *
-     * @note Currently not used, the nodes use @ref getSubFilter.
      */
     void applyInverse(Eigen::MatrixXd &data) const;
 
@@ -120,8 +116,6 @@ public:
      * @param[in,out] data Vector of length 2K, \f$ (d, s) \f$ is overwritten with \f$ (s_0, s_1) \f$
      *
      * @details Aborts if the length is wrong.
-     *
-     * @note Currently not used, the nodes use @ref getSubFilter.
      */
     void applyInverse(Eigen::VectorXd &data) const;
 
@@ -133,10 +127,10 @@ public:
     /**
      * @brief Get one block of the filter, in the form needed by @ref math_utils::apply_filter
      * @param i Index of the block, from 0 to 3
-     * @param oper Direction of the transform (`Compression` or `Reconstruction`)
+     * @param oper Direction of the transform (`Compression`, the default, or `Reconstruction`)
      *
-     * @details @ref math_utils::apply_filter multiplies the coefficients from the left, so the blocks are transposed
-     * compared to the equations in the class description. The two bits of the index give the output and input:
+     * @details For coefficients c, @ref math_utils::apply_filter computes \f$ c^T M \f$ with the block M to the right. The
+     * blocks are therefore transposed compared to the equations in the class description. The two bits of the index give the output and input:
      * - `Compression`: \f$ i = 2w + c \f$ for the contribution from child c to the scaling (w = 0) or wavelet (w = 1)
      *   part of the parent. The blocks are \f$ (H^0)^T, (H^1)^T, (G^0)^T, (G^1)^T \f$.
      * - `Reconstruction`: \f$ i = 2c + w \f$ for the contribution from the scaling or wavelet part of the parent to

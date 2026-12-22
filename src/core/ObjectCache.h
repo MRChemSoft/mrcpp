@@ -46,20 +46,21 @@ namespace mrcpp {
  * the program ends.
  *
  * The derived classes @ref FilterCache, @ref CrossCorrelationCache, @ref QuadratureCache and @ref ScalingCache know how to
- * construct their objects. They override @ref load and @ref get, such that an object is constructed when it is requested
- * for the first time. Each of them has its own global instance, which is not the one of this class.
+ * construct their objects. They override @ref load and @ref get, so that an object is constructed when it is requested
+ * for the first time. Each of them has its own global instance, which is not the one of this class. The caches are not
+ * shared between MPI processes, each process loads its own objects.
  *
  * This class can also be used directly, if the caller constructs the objects and passes them to the cache. This is how
- * the constructor of @ref LegendrePoly stores the polynomials.
+ * the constructor of @ref LegendrePoly stores the polynomials of lower degree.
  *
  * @warning The functions of this class do not take the lock. In the derived classes only the construction is protected,
  * while @ref get and @ref hasId read the table without the lock. Objects must therefore be loaded before several threads
- * use the cache, and must not be unloaded while they are in use.
+ * use the cache, and must not be unloaded or cleared while they are in use.
  */
 template <class T> class ObjectCache {
 public:
     static ObjectCache<T> &getInstance(); ///< @return Reference to the global cache, which is constructed in the first call
-    virtual void clear();                 ///< @brief Delete all objects in the cache
+    virtual void clear();                 ///< @brief Delete all objects in the cache, all references to them become invalid
 
     /**
      * @brief Construct an object, unless it is already in the cache
@@ -72,19 +73,17 @@ public:
     /**
      * @brief Add an object to the cache, unless there is already one with the same id
      * @param id Id of the object
-     * @param[in] new_o Pointer to the object
+     * @param[in] new_o Pointer to the object, which must have been created with `new`
      * @param memory Size of the object in bytes, only used for the statistics
      *
      * @details The cache takes the ownership if the object is added. If the id is already in use nothing happens, and
-     * the caller still owns the object.
+     * the caller still owns the object. Check with @ref hasId first.
      */
     void load(int id, T *new_o, int memory);
 
     /**
      * @brief Delete an object, all references to it become invalid
-     * @param id Id of the object
-     *
-     * @details A warning is printed if there is no such object.
+     * @param id Id of the object, which must be in the cache
      */
     virtual void unload(int id);
 
@@ -92,6 +91,8 @@ public:
      * @brief Get an object
      * @param id Id of the object, which must be in the cache
      * @return Reference to the object, valid until it is unloaded
+     *
+     * @warning If the object is not in the cache an error is printed, but the returned reference is invalid.
      */
     virtual T &get(int id);
 
@@ -99,7 +100,7 @@ public:
 
     int getNObjs() { return this->objs.size(); }   ///< @return Size of the table, including the entries without object
     int getMem() { return this->memLoaded; }       ///< @return Size of all objects in bytes, as given when they were added
-    int getMem(int id) { return this->mem[id]; }   ///< @return Size of one object in bytes, as given when it was added
+    int getMem(int id) { return this->mem[id]; }   ///< @return Size of the object with this id, which must be in the cache
 
 protected:
     /// @brief Construct an empty cache

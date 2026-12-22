@@ -47,6 +47,8 @@ namespace mrcpp {
  *
  * @details The type of the scaling basis is a template parameter of @ref FilterCache. This class makes it possible to
  * use a filter cache without reference to the type.
+ *
+ * @note Currently only used as base class.
  */
 class BaseFilterCache : public ObjectCache<MWFilter> {
 public:
@@ -64,12 +66,15 @@ public:
  * @details Holds one @ref MWFilter for each polynomial order, which is also the id in the @ref ObjectCache. The filters
  * are read from file when they are requested for the first time.
  *
- * The constructor of a @ref MultiResolutionAnalysis loads the filter that belongs to its scaling basis, and keeps a
- * pointer to it. All trees of this MRA use the filter through this pointer, so it must not be unloaded while the MRA is
- * in use. The cache is accessed with the macro @ref getFilterCache, or the ones for a given type.
+ * The constructors of a @ref MultiResolutionAnalysis load the filter that belongs to its scaling basis, and keep a
+ * pointer to it, which is available from @ref MultiResolutionAnalysis::getFilter. Each tree has its own copy of the MRA
+ * with the same pointer. MRCPP accesses the cache with the macros @ref getLegendreFilterCache and
+ * @ref getInterpolatingFilterCache.
  *
- * @warning Filters must be loaded before several threads use the cache. Do not request new ones while other threads
- * use it.
+ * @warning A filter must not be unloaded, and the cache not cleared, while an MRA or tree with this basis exists.
+ *
+ * @warning Filters must be loaded before several threads use the cache. Do not request new ones, or construct an MRA or
+ * a convolution operator, while other threads use it or construct trees.
  */
 template <int T> class FilterCache final : public BaseFilterCache {
 public:
@@ -97,7 +102,9 @@ public:
     /**
      * @brief Get the full matrix of the filter for a given order, which is loaded if necessary
      * @param order Polynomial order k
-     * @return Reference to the matrix, see @ref MWFilter::getFilter
+     * @return Reference to the matrix (see @ref MWFilter::getFilter), valid until the filter is unloaded
+     *
+     * @note Currently not used.
      */
     const Eigen::MatrixXd &getFilterMatrix(int order) override;
 

@@ -57,7 +57,8 @@ namespace mrcpp {
  *
  * With K = k+1, both matrices have \f$ K^2 \f$ rows and 2K columns. The row index is iK + j, the column index p.
  *
- * The matrices are used by the @ref CrossCorrelationCalculator, which gets them from the @ref CrossCorrelationCache.
+ * The matrices are used by the @ref CrossCorrelationCalculator and the @ref TimeEvolution_CrossCorrelationCalculator,
+ * which get them from the @ref CrossCorrelationCache.
  */
 class CrossCorrelation final {
 public:
@@ -66,20 +67,20 @@ public:
      * @param k Polynomial order, from 1 to `MaxOrder`
      * @param t Type of scaling basis (`Legendre` or `Interpol`)
      *
-     * @details The files are searched for in the directory given by the environment variable
-     * `MWFILTERS_DIR`, or else in that of the MRCPP source or installation.
-     * Aborts if the order is invalid or a file cannot be opened.
+     * @details The files are read from the first of these directories that exists: the one in the environment variable
+     * `MWFILTERS_DIR`, that of the MRCPP source, that of the installation. Aborts if the order or type is invalid, or
+     * if a file cannot be opened.
      */
     CrossCorrelation(int k, int t);
 
     /**
      * @brief Construct from given matrices
      * @param t Type of scaling basis (`Legendre` or `Interpol`)
-     * @param[in] ldata The left matrix L
-     * @param[in] rdata The right matrix R
+     * @param[in] ldata The left matrix L, with \f$ K^2 \f$ rows and 2K columns
+     * @param[in] rdata The right matrix R, with \f$ K^2 \f$ rows and 2K columns
      *
      * @details The polynomial order follows from the number of columns. Aborts if the order is not from 1 to `MaxOrder`,
-     * or if the matrices have a different number of columns.
+     * or if the matrices have a different number of columns. An error is printed if the type is unknown.
      */
     CrossCorrelation(int t, const Eigen::MatrixXd &ldata, const Eigen::MatrixXd &rdata);
 

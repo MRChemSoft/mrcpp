@@ -29,149 +29,58 @@
 
 namespace mrcpp {
 
-/**
- * @file
- * @brief Wall-clock timing utilities.
- */
-
-/**
- * @typedef timeT
- * @brief Timestamp type used by Timer.
- *
- * @details
- * Alias for `std::chrono::time_point<std::chrono::high_resolution_clock>`.
- * The actual clock may map to a platform-specific high-resolution source.
- * It typically offers sub-microsecond resolution but is not guaranteed to be
- * steady on all standard libraries (i.e., it may jump if the underlying clock
- * is adjusted). The @ref Timer class measures *wall* time, not CPU time.
- */
-using timeT = std::chrono::time_point<std::chrono::high_resolution_clock>;
+using timeT = std::chrono::time_point<std::chrono::high_resolution_clock>; ///< Time point of the clock used by @ref Timer
 
 /**
  * @class Timer
- * @brief Lightweight wall-time stopwatch with start/resume/stop semantics.
  *
- * @details
- * `Timer` accumulates elapsed *wall* time across one or more running intervals.
- * A newly constructed timer can optionally start immediately.
+ * @brief Records wall time between the execution of two lines of source code
  *
- * ### State machine
- * - **Stopped** (default when constructed with `start_timer == false`):
- *   - `elapsed()` returns the accumulated time.
- *   - `resume()` starts a new interval without clearing accumulated time.
- *   - `start()` clears accumulated time and starts fresh from zero.
- * - **Running** (default when constructed with `start_timer == true`):
- *   - `elapsed()` returns the live time since the most recent start/resume,
- *     ignoring previously accumulated time until `stop()` is called.
- *   - `stop()` ends the current interval and adds it to the accumulation.
+ * @details The timer measures the time between @ref start and @ref stop. With @ref resume further intervals can be
+ * added. The time is obtained with @ref elapsed. The functions of the namespace `mrcpp::print` accept a timer directly.
  *
- * ### Characteristics
- * - Measures wall time (affected by system sleep/suspend).
- * - Very low overhead; suitable for inner-loop timing in most cases.
- * - Not thread-safe: do not share a single instance across threads without
- *   external synchronization.
- *
- * ### Example
- * @code{.cpp}
- * mrcpp::Timer t;                // starts immediately by default
- * // ... code section A ...
- * t.stop();
- * double a = t.elapsed();         // seconds for section A
- *
- * t.resume();
- * // ... code section B ...
- * t.stop();
- * double total = t.elapsed();     // seconds for A + B
- *
- * t.start();                      // reset and start from zero
- * // ... code section C ...
- * double live = t.elapsed();      // live time while running
- * @endcode
+ * @note One timer must not be changed by several threads at the same time. The calculators have one timer for each
+ * thread.
  */
+
 class Timer final {
 public:
     /**
-     * @brief Construct a timer.
-     * @param start_timer If true, the timer is started immediately with
-     *                    accumulated time cleared to zero.
-     *
-     * @note Default is `true` for convenience; pass `false` to construct
-     *       a stopped timer and control the first start explicitly.
+     * @brief Construct a timer
+     * @param start_timer If true, the timer is started immediately
      */
     Timer(bool start_timer = true);
 
     /**
-     * @brief Copy constructor.
-     * @details Copies the running state, accumulated time, and the last start
-     *          timestamp. If the source is running, the copy will also be
-     *          running and will measure from the same start instant.
+     * @brief Copy a timer with its present state
+     * @param[in] timer Timer to be copied. If it is running, the copy is running, too
      */
     Timer(const Timer &timer);
 
     /**
-     * @brief Copy assignment.
-     * @details Assigns running state, accumulated time, and start timestamp.
-     *          Self-assignment is a no-op.
-     * @return Reference to `*this`.
+     * @brief Copy the present state of a timer
+     * @param[in] timer Timer to be copied. If it is running, this timer is running afterwards, too
+     * @return Reference to this timer
      */
     Timer &operator=(const Timer &timer);
 
-    /**
-     * @brief Start from zero.
-     * @details Resets the accumulated time to 0 and begins a new running
-     *          interval starting "now". Use this to time a fresh region.
-     */
-    void start();
+    void start();           ///< @brief Set the time to zero, and start the timer
+    void resume();          ///< @brief Continue a stopped timer. Prints a warning if it is running
+    void stop();            ///< @brief Stop the timer, and add the last interval to the time. Prints a warning if it is not running
 
-    /**
-     * @brief Resume without clearing accumulated time.
-     * @details If the timer is stopped, begins a new running interval starting
-     *          "now". If already running, the call has no effect besides
-     *          potentially issuing a diagnostic in the implementation.
-     */
-    void resume();
-
-    /**
-     * @brief Stop and accumulate.
-     * @details Ends the current running interval and adds its duration to the
-     *          accumulated time. If already stopped, the call has no effect
-     *          besides potentially issuing a diagnostic in the implementation.
-     */
-    void stop();
-
-    /**
-     * @brief Get elapsed time in seconds.
-     * @details
-     * - If the timer is **running**, returns the time since the most recent
-     *   `start()` or `resume()` (not including previously accumulated time).
-     * - If the timer is **stopped**, returns the total accumulated time across
-     *   all completed intervals since the last `start()`.
-     *
-     * @return Elapsed wall time in seconds as a `double`.
-     */
-    double elapsed() const;
+    double elapsed() const; ///< @return Time in seconds. After @ref resume, the timer must be stopped first to get the sum of all intervals
 
 private:
-    /// @brief True if the timer is currently running.
-    bool running{false};
+    bool running{false};    ///< True while the timer is running
+    double time_used{0.0};  ///< Sum of all finished intervals in seconds
+    timeT clock_start;      ///< Start of the last interval
 
-    /// @brief Accumulated time in seconds across completed intervals.
-    double time_used{0.0};
-
-    /// @brief Timestamp when the current interval was started/resumed.
-    timeT clock_start;
-
+    timeT now() const; ///< @return Present time
     /**
-     * @brief Current timestamp helper.
-     * @return `high_resolution_clock::now()`.
-     */
-    timeT now() const;
-
-    /**
-     * @brief Difference between two timestamps.
-     * @param t2 Later timestamp.
-     * @param t1 Earlier timestamp.
-     * @return `(t2 - t1)` expressed in seconds as a `double`.
+     * @brief Compute the time between two time points
+     * @param t2 Second time point
+     * @param t1 First time point
+     * @return Time from t1 to t2 in seconds
      */
     double diffTime(timeT t2, timeT t1) const;
 };

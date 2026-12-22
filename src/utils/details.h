@@ -24,18 +24,6 @@
  */
 
 #pragma once
-/**
- * @file
- * @brief Small cross-cutting utilities and helpers for MRCPP internals.
- *
- * This header declares:
- * - Filesystem and environment helpers (e.g., locating MW filter folders).
- * - Lightweight process information (Linux memory usage).
- * - Tiny array algorithms (equality/any checks, C-array → std::array conversion).
- * - Generic collection pretty-printer and a `std::array` stream operator.
- *
- * Most functions live in the `mrcpp::details` namespace to signal internal use.
- */
 
 #include <algorithm>
 #include <array>
@@ -43,89 +31,69 @@
 #include <sstream>
 
 namespace mrcpp {
-/**
- * @namespace mrcpp::details
- * @brief Internal utilities; APIs may change without notice.
- */
+/// @brief Small helper functions for files, memory usage and arrays
 namespace details {
-
 /**
- * @brief Check whether a path refers to an existing directory.
- * @param path Path to check.
- * @return `true` if the path exists and is a directory, otherwise `false`.
- * @note Implementation typically uses `stat(2)` and is therefore
- *       POSIX-oriented.
+ * @brief Check if a directory exists
+ * @param path Path of the directory
+ * @return True if the path exists and is a directory. Aborts if this cannot be tested, e.g. because of missing
+ * permissions
  */
 bool directory_exists(std::string path);
 
 /**
- * @brief Locate the directory containing multiresolution filter files.
+ * @brief Find the directory with the files for filters, cross-correlation and derivative operators
+ * @details The first existing directory of these three is taken: the value of the environment variable `MWFILTERS_DIR`,
+ * the directory in the source tree of MRCPP, and the directory of the installation. Aborts if none exists.
  *
- * The search strategy prefers an explicit environment override and then
- * compiled-in locations.
- *
- * @return Absolute/relative path to a directory with filter files.
- * @throws (implementation-defined) if no suitable directory is found.
- *
- * @details
- * The implementation checks (in order):
- *  1. Environment variable `MWFILTERS_DIR`, if set and points to a directory.
- *  2. Compiled-in source/install search paths (e.g., `mwfilters_source_dir()`,
- *     `mwfilters_install_dir()`).
+ * @return Path of the directory
  */
 std::string find_filters();
 
 /**
- * @brief Return the current process memory usage in kilobytes.
- * @return Resident (or data+stack) usage in kB, or a negative value on error.
- * @note Implemented via `/proc/self/statm`; available on Linux only.
+ * @brief Get the memory used by this process
+ * @details Reads the size of the data and stack segments from `/proc/self/statm`.
+ *
+ * @return Memory in kB, or -1 if this file does not exist (systems other than Linux)
  */
 int get_memory_usage();
 
 /**
- * @brief Check if all elements of a fixed-size array of doubles are equal.
- * @tparam D Array length.
- * @param exponent Input array.
- * @return `true` if all elements compare equal to the first element; otherwise `false`.
- * @warning Equality is tested with `==` (no tolerance).
+ * @brief Check if all elements of an array are equal
+ * @tparam D Number of elements
+ * @param[in] exponent Array
+ * @return True if all elements are exactly equal to the first one
  */
-template <int D>
-bool are_all_equal(const std::array<double, D> &exponent);
+template <int D> bool are_all_equal(const std::array<double, D> &exponent);
 
 /**
- * @brief Test whether any element of an array equals a given value.
- * @tparam T Element type (must be equality comparable).
- * @tparam D Array length (compile-time).
- * @param col Array to scan.
- * @param eq  Value to compare against.
- * @return `true` if at least one element satisfies `element == eq`.
- * @complexity O(D).
+ * @brief Check if at least one element of an array has a given value
+ * @tparam T Type of the elements
+ * @tparam D Number of elements
+ * @param[in] col Array
+ * @param eq Value to look for
+ * @return True if at least one element is equal to the value
  */
-template <typename T, size_t D>
-bool are_any(const std::array<T, D> &col, const T eq) {
+template <typename T, size_t D> bool are_any(const std::array<T, D> &col, const T eq) {
     return std::any_of(col.cbegin(), col.cend(), [eq](const T &el) { return el == eq; });
 };
 
 /**
- * @brief Convert a C-style pointer to a fixed-size `std::array`.
- * @tparam T Element type.
- * @tparam D Number of elements to copy.
- * @param arr Pointer to at least `D` contiguous elements of type `T`.
- * @return `std::array<T, D>` with a shallow copy of the `D` elements.
- * @warning Caller is responsible for ensuring `arr` has at least `D` valid elements.
+ * @brief Copy a C array into a std::array
+ * @tparam T Type of the elements
+ * @tparam D Number of elements
+ * @param[in] arr Pointer to the first of at least D elements
+ * @return Array with a copy of the first D elements
  */
-template <typename T, int D>
-std::array<T, D> convert_to_std_array(T *arr);
+template <typename T, int D> std::array<T, D> convert_to_std_array(T *arr);
 
 /**
- * @brief Render a collection to a compact bracketed string.
- * @tparam T A range/collection with range-for iteration and streamable elements.
- * @param coll Collection to print.
- * @return String like `"[e0, e1, ...]"`.
- * @note This utility underpins the `operator<<` overload for `std::array`.
+ * @brief Write all elements of a container into a string
+ * @tparam T Type of the container
+ * @param[in] coll Container
+ * @return String of the form `[a, b, c]`
  */
-template <typename T>
-auto stream_collection(const T &coll) -> std::string {
+template <typename T> auto stream_collection(const T &coll) -> std::string {
     std::ostringstream os;
     bool first = true;
     os << "[";
@@ -137,21 +105,17 @@ auto stream_collection(const T &coll) -> std::string {
     os << "]";
     return os.str();
 }
-
 } // namespace details
 
 /**
- * @brief Stream insertion for `std::array`, producing a compact bracketed list.
- * @tparam T Element type (must be stream-insertable).
- * @tparam D Array length.
- * @param os Output stream.
- * @param coll Array to print.
- * @return Reference to @p os.
- * @sa mrcpp::details::stream_collection
+ * @brief Print an array in the form `[a, b, c]`
+ * @tparam T Type of the elements
+ * @tparam D Number of elements
+ * @param[in,out] os Output stream
+ * @param[in] coll Array
+ * @return The output stream
  */
-template <typename T, size_t D>
-auto operator<<(std::ostream &os, const std::array<T, D> &coll) -> std::ostream & {
+template <typename T, size_t D> auto operator<<(std::ostream &os, const std::array<T, D> &coll) -> std::ostream & {
     return (os << details::stream_collection(coll));
 }
-
 } // namespace mrcpp

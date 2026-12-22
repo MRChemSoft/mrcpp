@@ -25,32 +25,60 @@
 
 #pragma once
 
+/** @brief Switch off the threads of Eigen, since MRCPP has its own parallel regions */
 #define EIGEN_DONT_PARALLELIZE
 
 #ifdef MRCPP_HAS_OMP
 #include <omp.h>
+/** @brief Number of threads that OpenMP uses for the next parallel region, 1 without OpenMP */
 #define mrcpp_get_max_threads() omp_get_max_threads()
+/** @brief Number of threads for the parallel regions of MRCPP, see @ref mrcpp::set_max_threads. 1 without OpenMP */
 #define mrcpp_get_num_threads() mrcpp::max_threads
+/** @brief Number of the calling thread in the present parallel region, starting from 0. 0 without OpenMP */
 #define mrcpp_get_thread_num() omp_get_thread_num()
+/** @brief Number of threads in the present parallel region, 1 outside of parallel regions and without OpenMP */
 #define mrcpp_get_current_num_threads() omp_get_num_threads()
+/** @brief Initialize the member `omp_lock` of the present object, does nothing without OpenMP */
 #define MRCPP_INIT_OMP_LOCK() omp_init_lock(&this->omp_lock)
+/** @brief Destroy the member `omp_lock` of the present object, does nothing without OpenMP */
 #define MRCPP_DESTROY_OMP_LOCK() omp_destroy_lock(&this->omp_lock)
+/** @brief Wait until the lock `omp_lock` of the present object is free, and set it. Does nothing without OpenMP */
 #define MRCPP_SET_OMP_LOCK() omp_set_lock(&this->omp_lock)
+/** @brief Release the lock `omp_lock` of the present object, does nothing without OpenMP */
 #define MRCPP_UNSET_OMP_LOCK() omp_unset_lock(&this->omp_lock)
+/** @brief Set the lock `omp_lock` of the present object if it is free, without waiting. Nonzero if successful. Empty without OpenMP */
 #define MRCPP_TEST_OMP_LOCK() omp_test_lock(&this->omp_lock)
 #else
+/** @brief Number of threads that OpenMP uses for the next parallel region, 1 without OpenMP */
 #define mrcpp_get_max_threads() 1
+/** @brief Number of threads for the parallel regions of MRCPP, see @ref mrcpp::set_max_threads. 1 without OpenMP */
 #define mrcpp_get_num_threads() 1
+/** @brief Number of threads in the present parallel region, 1 outside of parallel regions and without OpenMP */
 #define mrcpp_get_current_num_threads() 1
+/** @brief Number of the calling thread in the present parallel region, starting from 0. 0 without OpenMP */
 #define mrcpp_get_thread_num() 0
+/** @brief Initialize the member `omp_lock` of the present object, does nothing without OpenMP */
 #define MRCPP_INIT_OMP_LOCK()
+/** @brief Destroy the member `omp_lock` of the present object, does nothing without OpenMP */
 #define MRCPP_DESTROY_OMP_LOCK()
+/** @brief Wait until the lock `omp_lock` of the present object is free, and set it. Does nothing without OpenMP */
 #define MRCPP_SET_OMP_LOCK()
+/** @brief Release the lock `omp_lock` of the present object, does nothing without OpenMP */
 #define MRCPP_UNSET_OMP_LOCK()
+/** @brief Set the lock `omp_lock` of the present object if it is free, without waiting. Nonzero if successful. Empty without OpenMP */
 #define MRCPP_TEST_OMP_LOCK()
 #endif
 
 namespace mrcpp {
+/// @brief Number of threads for the parallel regions of MRCPP. At the start it is the default of OpenMP, e.g. from `OMP_NUM_THREADS`
 extern int max_threads;
+
+/**
+ * @brief Set the number of threads for the parallel regions of MRCPP
+ * @param threads Number of threads, values below 1 are replaced by 1
+ *
+ * @details The default of OpenMP is changed as well (`omp_set_num_threads`), and with it the number of threads in other
+ * parallel regions of the program. No effect without OpenMP.
+ */
 void set_max_threads(int threads);
 } // namespace mrcpp

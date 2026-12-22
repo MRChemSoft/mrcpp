@@ -29,149 +29,85 @@
 #include "utils/math_utils.h"
 
 namespace mrcpp {
-/**
- * @file
- * @brief Utilities for inspecting and transforming Multiwavelet (MW) trees.
- *
- * @details
- * This header declares helper routines that operate on MRCPP tree structures:
- * - adaptive refinement decisions based on wavelet norms,
- * - creation of per-scale or flat node tables (Hilbert-ordered),
- * - forward and backward multiwavelet transforms between parent/children
- *   scaling coefficients.
- *
- * Unless otherwise stated, functions are **not** thread-safe; synchronize at
- * a higher level if multiple threads may act on the same tree or buffers.
- */
+/// @brief Functions that work on the nodes and coefficients of trees
 namespace tree_utils {
 
 /**
- * @brief Decide whether a node should be split (refined) based on its wavelet norm.
+ * @brief Check if a node must be split because of its wavelet norm
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in] node Node with computed norms
+ * @param prec Precision (zero or negative: never split)
+ * @param split_fac Split factor f (0: the threshold does not depend on the scale)
+ * @param abs_prec True: absolute precision, false: relative to the norm of the tree
  *
- * @tparam D Spatial dimension of the MW tree.
- * @tparam T Coefficient type (`double` or `ComplexDouble`).
- * @param node       Node to be tested.
- * @param prec       Target accuracy (relative by default). Non-positive disables splitting.
- * @param split_fac  Scale-dependent factor. If `> MachineZero`, the threshold is
- *                   scaled by \f$2^{-0.5 \cdot \text{split\_fac} \cdot (s+1)}\f$
- *                   where `s` is the node scale; this makes refinement stricter
- *                   at finer scales.
- * @param abs_prec   When `true`, interpret `prec` as an **absolute** tolerance.
- *                   When `false`, use a **relative** tolerance multiplied by
- *                   \f$\|f\|\f$ (square-norm taken from the owning tree).
- *
- * @return `true` if the node’s wavelet norm exceeds the computed threshold and
- *         the node should be refined; `false` otherwise.
- *
- * @details
- * The decision compares \f$\|\mathbf{w}\|\f$ (node wavelet norm) to a threshold:
+ * @details A node at scale n is split if the norm of its wavelet coefficients fulfills
  * \f[
- *   \tau = \max(2\,\text{MachinePrec},\;
- *               \text{prec} \times (\text{abs\_prec} ? 1 : \|f\|) \times \text{scale\_fac})
+ *   \| w \| > \epsilon \, N \, 2^{-f(n+1)/2}
  * \f]
- * where \f$\text{scale\_fac}\f$ is determined by `split_fac` as described above.
- * If the owning tree’s square norm is zero and `abs_prec == false`, a fallback
- * of \f$\|f\|=1\f$ is used.
+ * where \f$ \epsilon \f$ is the precision and N the norm of the tree, or 1 for absolute precision. Used by the
+ * @ref WaveletAdaptor and by @ref FunctionTree::crop.
+ *
+ * @return True if the node must be split
  */
-template <int D, typename T>
-bool split_check(const MWNode<D, T> &node, double prec, double split_fac, bool abs_prec);
+template <int D, typename T> bool split_check(const MWNode<D, T> &node, double prec, double split_fac, bool abs_prec);
 
 /**
- * @brief Build a flat, Hilbert-ordered table of all non-root nodes in a tree.
+ * @brief Collect all nodes of a tree in one vector, without generated nodes
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in] tree Tree
+ * @param[in,out] table Vector to which pointers to the nodes are appended
  *
- * @tparam D Spatial dimension.
- * @tparam T Coefficient type.
- * @param tree   Input MW tree.
- * @param table  Output vector receiving pointers to all internal and leaf nodes
- *               (root depth 0 is skipped). Nodes are traversed in a Hilbert
- *               space-filling curve order; generator nodes are excluded.
- *
- * @details
- * Useful for linear passes (e.g., I/O, diagnostics, custom sweeps) where a
- * contiguous list of nodes is required.
+ * @details Parents come before their children, and the nodes follow the Hilbert curve. For periodic systems the nodes
+ * at negative scales come first.
  */
-template <int D, typename T>
-void make_node_table(MWTree<D, T> &tree, MWNodeVector<D, T> &table);
+template <int D, typename T> void make_node_table(MWTree<D, T> &tree, MWNodeVector<D, T> &table);
 
 /**
- * @brief Build per-scale Hilbert-ordered node tables.
+ * @brief Collect all nodes of a tree in one vector per scale, without generated nodes
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in] tree Tree
+ * @param[in,out] table Vectors to which pointers to the nodes are appended, normally empty. The first one belongs to
+ * the coarsest scale, which is negative for some periodic systems
  *
- * @tparam D Spatial dimension.
- * @tparam T Coefficient type.
- * @param tree    Input MW tree.
- * @param table   Output vector of vectors. Index `d` stores node pointers whose
- *                depth corresponds to `d - tree.getNNegScales()`. Each inner
- *                vector is Hilbert-ordered; generator nodes are excluded.
- *
- * @details
- * This form is convenient for level-wise processing such as multigrid cycles,
- * visualization, or per-scale statistics.
+ * @details The nodes of each scale follow the Hilbert curve.
  */
-template <int D, typename T>
-void make_node_table(MWTree<D, T> &tree, std::vector<MWNodeVector<D, T>> &table);
+template <int D, typename T> void make_node_table(MWTree<D, T> &tree, std::vector<MWNodeVector<D, T>> &table);
 
 /**
- * @brief Forward MW transform: build children scaling coefficients from a parent block.
+ * @brief Compute the scaling coefficients of all children from the coefficients of their parent
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in] tree Tree, gives the order and the filters
+ * @param[in] coeff_in Scaling and wavelet coefficients of the parent, \f$ 2^D (k+1)^D \f$ elements
+ * @param[in,out] coeff_out Scaling coefficients of the first child
+ * @param readOnlyScaling If true, the wavelet coefficients are not read and taken as zero
+ * @param stride Distance between the scaling coefficients of two children in @p coeff_out, in number of elements
+ * @param overwrite True: the output is overwritten, false: the result is added to it
  *
- * @tparam D Spatial dimension (implemented for 1, 2, 3).
- * @tparam T Coefficient type (`double` or `ComplexDouble`).
- * @param tree            Tree providing filter and arity/meta information.
- * @param coeff_in        Pointer to the parent block (size = `kp1^D` entries),
- *                        laid out in standard MRCPP order.
- * @param coeff_out       Pointer to the destination buffer for **children** blocks.
- *                        This routine writes (or accumulates) into `2^D` child
- *                        blocks separated by `stride` elements each.
- * @param readOnlyScaling If `true`, operate as if only scaling components are
- *                        present (skips mixing with wavelets internally).
- * @param stride          Stride, in elements, between consecutive child blocks
- *                        inside `coeff_out`. Must be at least `kp1^D`.
- * @param overwrite       When `true` (default), assign into `coeff_out`.
- *                        When `false`, accumulate (add) into existing values.
- *
- * @pre
- * - `coeff_out` points to sufficient writable storage:
- *   at least `2^D * stride` elements of type `T`.
- * - `coeff_in` points to at least `kp1^D` elements.
- *
- * @post
- * - The `2^D` children scaling blocks are produced in-place in `coeff_out`.
- *
- * @note
- * Complexity is \f$O(2^D \cdot k^{D+1})\f$ for polynomial order `k` (where `kp1 = k+1`).
- * For `D > 3` the routine is not implemented.
+ * @details This is the reconstruction step of the multiwavelet transform, applied to one direction after the other.
+ * Only the coefficients are used, the status and the norms of the nodes are not changed.
  */
-template <int D, typename T>
-void mw_transform(const MWTree<D, T> &tree,
-                  T *coeff_in,
-                  T *coeff_out,
-                  bool readOnlyScaling,
-                  int stride,
-                  bool overwrite = true);
-
+template <int D, typename T> void mw_transform(const MWTree<D, T> &tree, T *coeff_in, T *coeff_out, bool readOnlyScaling, int stride, bool overwrite = true);
 // template <int D, typename T> void mw_transform_back(MWTree<D, T> &tree, T *coeff_in, T *coeff_out, int stride);
 
 /**
- * @brief Backward MW transform (3D specialization): build the parent block from children.
+ * @brief Compute the scaling and wavelet coefficients of a parent from the scaling coefficients of its children
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in] tree Tree, gives the order and the filters
+ * @param[in] coeff_in Scaling coefficients of the first child
+ * @param[out] coeff_out Scaling and wavelet coefficients of the parent, \f$ 8 (k+1)^3 \f$ elements. Must not overlap
+ * with @p coeff_in
+ * @param stride Distance between the scaling coefficients of two children in @p coeff_in, in number of elements
  *
- * @tparam T Coefficient type (`double` or `ComplexDouble`).
- * @param tree      Tree providing filter and arity/meta information.
- * @param coeff_in  Pointer to the concatenated **children** blocks (8 blocks in 3D),
- *                  each of size `kp1^3`, separated by `stride` elements.
- * @param coeff_out Pointer to the **parent** block storage (size `kp1^3`).
- * @param stride    Stride, in elements, between consecutive children blocks.
+ * @details This is the compression step of the multiwavelet transform, the inverse of @ref mw_transform. Only the
+ * coefficients are used, the status and the norms of the nodes are not changed.
  *
- * @pre
- * - `coeff_in` provides at least `8 * stride` elements.
- * - `coeff_out` provides at least `kp1^3` writable elements.
- *
- * @post
- * - The parent scaling block is reconstructed into `coeff_out`.
- *
- * @note
- * Only the \f$D=3\f$ variant is provided. Use @ref mw_transform for the forward direction.
+ * @note Only for D = 3.
  */
-template <typename T>
-void mw_transform_back(MWTree<3, T> &tree, T *coeff_in, T *coeff_out, int stride);
+template <typename T> void mw_transform_back(MWTree<3, T> &tree, T *coeff_in, T *coeff_out, int stride);
 
 } // namespace tree_utils
 } // namespace mrcpp

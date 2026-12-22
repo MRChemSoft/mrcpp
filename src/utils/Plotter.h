@@ -24,19 +24,6 @@
  */
 
 #pragma once
-/**
- * @file
- * @brief Plotting utilities for MRCPP functions and trees.
- *
- * This header declares a lightweight plotting helper that samples
- * multivariate functions (or visualizes trees) on simple, equidistant
- * grids derived from user-provided span vectors. It supports 1D (line),
- * 2D (surface), and 3D (cube) outputs and can also dump tree grids.
- *
- * The plotting domain is parameterized by an origin @p O and up to three
- * span vectors @p A, @p B, @p C (not required to be orthogonal). For an
- * overview of the sampling conventions, see @ref mrcpp::Plotter.
- */
 
 #include <Eigen/Core>
 
@@ -51,254 +38,213 @@ namespace mrcpp {
 
 /**
  * @class Plotter
- * @tparam D Spatial dimension of the *function* being sampled (1–3).
- * @tparam T Scalar type of the function values (e.g., double, ComplexDouble).
+ * @tparam D Spatial dimension of the function (1, 2, or 3), not of the plot
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
  *
- * @brief Sample multivariate functions on equidistant grids and write results.
+ * @brief Writes function values on equidistant points, or the grid of a tree, to a file
  *
- * ### Domain definition
- * The sampling region is specified by:
- * - Origin **O**
- * - Span vectors **A**, **B**, **C**
+ * @details The points are generated from the origin O and the vectors A, B and C (@ref setRange), which do not have to
+ * be orthogonal:
+ * - @ref linePlot uses the line spanned by A, starting from O
+ * - @ref surfPlot uses the area spanned by A and B, starting from O
+ * - @ref cubePlot uses the volume spanned by A, B and C, starting from O
  *
- * The actual plot type determines how these are used:
- * - **Line plot**: points along **A** starting at **O**
- * - **Surface plot**: a 2D lattice in the parallelogram spanned by **A** and **B**
- * - **Cube plot**: a 3D lattice in the parallelotope spanned by **A**, **B**, **C**
+ * The first and the last point of each direction lie at the ends of the vector. The function is evaluated with
+ * @ref RepresentableFunction::evalf, by several threads at the same time.
  *
- * None of **A**, **B**, **C** need to be orthogonal.
+ * @ref gridPlot does not use the function values and vectors, but shows the nodes of a tree.
  *
- * ### Output
- * This class writes simple text files (one value per line or a cube-like block)
- * suitable for quick inspection or feeding into downstream visualization tools.
- * Grid export for trees writes a mesh for node boxes (D=3).
- *
- * @note The template parameter @p D reflects the *intrinsic* dimensionality of
- * the function/tree. A 3D function can still be sampled along a 1D line using
- * @ref linePlot by providing only **A** (and leaving **B**, **C** unused).
+ * @note For a @ref FunctionTree only the scaling part of the end nodes is evaluated, see @ref FunctionTree::evalf. To
+ * include the wavelet part, refine the grid by one scale before (`refine_grid`).
  */
 template <int D, typename T> class Plotter {
 public:
     /**
-     * @brief Construct a plotter with a given origin.
-     * @param o Plot origin (defaults to the zero vector).
+     * @brief Construct a plotter with the default file extensions
+     * @param[in] o Origin O
+     *
+     * @details The vectors are zero, they must be set with @ref setRange.
      */
     explicit Plotter(const Coord<D> &o = {});
     virtual ~Plotter() = default;
 
     /**
-     * @brief Set the filename suffix for a plot type.
+     * @brief Register the file extension for a type of plot
+     * @param t Type of the plot, see @ref type
+     * @param[in] s Extension with the dot
      *
-     * @param t Plot type key (see @ref type).
-     * @param s Suffix including the dot (e.g., ".line", ".surf").
-     *
-     * @details The suffix is appended to the base filename passed to the
-     * plotting routines. Defaults are set in the constructor.
+     * @details The constructor registers `.line`, `.surf`, `.cube` and `.grid`.
      */
     void setSuffix(int t, const std::string &s);
 
     /**
-     * @brief Set the plot origin.
-     * @param o New origin **O**.
+     * @brief Set the origin of the plots
+     * @param[in] o Origin O
      */
     void setOrigin(const Coord<D> &o);
 
     /**
-     * @brief Define (or update) the plot span vectors.
-     *
-     * @param a Vector **A** (required).
-     * @param b Vector **B** (optional; used for 2D/3D sampling).
-     * @param c Vector **C** (optional; used for 3D sampling).
-     *
-     * @note Vectors are not required to be orthogonal. The number of points
-     * per span is given at call time for each plot type.
+     * @brief Set the vectors that span the plots
+     * @param[in] a Vector A
+     * @param[in] b Vector B, not used by @ref linePlot
+     * @param[in] c Vector C, only used by @ref cubePlot
      */
     void setRange(const Coord<D> &a, const Coord<D> &b = {}, const Coord<D> &c = {});
 
     /**
-     * @brief Write a grid visualization of a function tree.
+     * @brief Write the grid of a tree to a file that can be read by geomview
+     * @param[in] tree Tree
+     * @param[in] fname File name without extension
      *
-     * @param tree Multiresolution tree to visualize.
-     * @param fname Base filename (suffix for @ref Grid is appended).
+     * @details The root nodes and the end nodes are written as cubes with different colors. The extension is `.grid` by
+     * default.
      *
-     * @details Exports the end-node grid (and roots) of @p tree. The concrete
-     * output is implementation-dependent; for D=3 it is a geomview-friendly
-     * mesh (see the .grid writer in the implementation).
-     *
-     * @warning Meaningful only when the implementation supports the given @p D.
+     * @note Only implemented for D = 3 and real functions, aborts otherwise.
      */
     void gridPlot(const MWTree<D, T> &tree, const std::string &fname);
 
     /**
-     * @brief Sample a function along a line @f$ O + s\,A @f$.
+     * @brief Write the values of a function along a line to a file
+     * @param[in] npts Number of points along A, at least 2
+     * @param[in] func Function to be plotted
+     * @param[in] fname File name without extension
      *
-     * @param npts Number of equidistant points along **A**; use @c {N}.
-     * @param func Function to evaluate.
-     * @param fname Base filename (suffix for @ref Line is appended).
-     *
-     * @details Generates @c npts[0] positions:
-     * @f$ r_i = O + \frac{i}{N-1} A,\ i=0,\dots,N-1 @f$
-     * and writes coordinates and values in text form.
-     *
-     * @pre @ref setRange must have set a non-zero **A**; otherwise this call
-     * will fail validation.
+     * @details Each line of the file contains the D coordinates of a point and the function value. The extension is
+     * `.line` by default. If the vector is zero, an error message is printed and no file is written.
      */
     void linePlot(const std::array<int, 1> &npts, const RepresentableFunction<D, T> &func, const std::string &fname);
 
     /**
-     * @brief Sample a function on a surface spanned by **A**, **B**.
+     * @brief Write the values of a function on a parallelogram to a file
+     * @param[in] npts Number of points along A and B, at least 2 in each direction
+     * @param[in] func Function to be plotted
+     * @param[in] fname File name without extension
      *
-     * @param npts Number of points along {**A**, **B**}; use @c {Na, Nb}.
-     * @param func Function to evaluate.
-     * @param fname Base filename (suffix for @ref Surface is appended).
-     *
-     * @details Generates positions
-     * @f$ r_{ij} = O + \frac{i}{N_a-1}A + \frac{j}{N_b-1}B @f$ and writes
-     * coordinates and values in text form.
-     *
-     * @pre @ref setRange must have set non-zero **A** and **B** when used in 2D/3D.
+     * @details Each line of the file contains the D coordinates of a point and the function value. The points along B
+     * run fastest. The extension is `.surf` by default. If one of the vectors is zero, an error message is printed and
+     * no file is written.
      */
     void surfPlot(const std::array<int, 2> &npts, const RepresentableFunction<D, T> &func, const std::string &fname);
 
     /**
-     * @brief Sample a function in a 3D block spanned by **A**, **B**, **C**.
+     * @brief Write the values of a function in a parallelepiped to a cube file
+     * @param[in] npts Number of points along A, B and C, at least 2 in each direction
+     * @param[in] func Function to be plotted
+     * @param[in] fname File name without extension
      *
-     * @param npts Number of points along {**A**, **B**, **C**}; use @c {Na, Nb, Nc}.
-     * @param func Function to evaluate.
-     * @param fname Base filename (suffix for @ref Cube is appended).
+     * @details The file has the Gaussian cube format without atoms: origin, number of points and step for each
+     * direction, and then the values. The points along C run fastest. The extension is `.cube` by default. If one of
+     * the vectors is zero, an error message is printed and no file is written.
      *
-     * @details Generates positions
-     * @f$ r_{ijk} = O + \frac{i}{N_a-1}A + \frac{j}{N_b-1}B + \frac{k}{N_c-1}C @f$
-     * and writes values in a simple cube-like format suitable for volumetric viewers.
-     *
-     * @pre @ref setRange must have set non-zero **A**, **B**, **C** when used in 3D.
+     * @note Only implemented for D = 3 and real functions, aborts otherwise.
      */
     void cubePlot(const std::array<int, 3> &npts, const RepresentableFunction<D, T> &func, const std::string &fname);
 
-    /**
-     * @brief Plot type selector used for file suffix mapping.
-     */
-    enum type { Line,    /**< 1D sampling along **A** */
-                Surface, /**< 2D sampling on **A**–**B** lattice */
-                Cube,    /**< 3D sampling on **A**–**B**–**C** lattice */
-                Grid     /**< Grid/mesh export for trees */
+    /// @brief Types of plots, used for the file extensions
+    enum type {
+        Line,    ///< Values along a line
+        Surface, ///< Values on a surface
+        Cube,    ///< Values in a volume
+        Grid     ///< Nodes of a tree
     };
 
 protected:
-    /** @name Plot domain and output state */
-    ///@{
-    Coord<D> O{}; ///< Plot origin.
-    Coord<D> A{}; ///< Span vector for line plots and first lattice axis.
-    Coord<D> B{}; ///< Span vector for surface/cube plots (second axis).
-    Coord<D> C{}; ///< Span vector for cube plots (third axis).
-    std::ofstream fstrm{};           ///< Owned output stream storage.
-    std::ofstream *fout{nullptr};    ///< Active output stream (points to @ref fstrm).
-    std::map<int, std::string> suffix{}; ///< Per-type filename suffix map.
-    ///@}
+    Coord<D> O{}; ///< Origin of the plots
+    Coord<D> A{}; ///< First vector, used for all plots of function values
+    Coord<D> B{}; ///< Second vector, used for surface and cube plots
+    Coord<D> C{}; ///< Third vector, used for cube plots
+    std::ofstream fstrm{};                ///< Output file
+    std::ofstream *fout{nullptr};         ///< Pointer to the output file, `nullptr` if none is open
+    std::map<int, std::string> suffix{};  ///< File extension for each type of plot
 
     /**
-     * @brief Compute step size to place @p pts samples along a span.
-     * @param vec Span vector (**A**, **B**, or **C**).
-     * @param pts Number of points along the span (>= 1).
-     * @return Component-wise step equals @f$ \frac{\text{vec}}{\max(1, pts-1)} @f$.
-     *
-     * @note When @p pts == 1 the single sample is placed at the origin offset,
-     * and the step is unused (implementation guards against division by zero).
+     * @brief Compute the step between two points, such that the points reach from the start to the end of a vector
+     * @param[in] vec Vector
+     * @param pts Number of points, at least 2
+     * @return Vector divided by the number of intervals
      */
     Coord<D> calcStep(const Coord<D> &vec, int pts) const;
 
     /**
-     * @brief Generate equidistant coordinates for a line plot.
-     * @param pts_a Points along **A**.
-     * @return Matrix of size (pts_a × D) with row-wise coordinates.
+     * @brief Compute the points of a line plot
+     * @param pts_a Number of points along A
+     * @return Matrix with one point per row and D columns. If the number is not positive, an error message is printed
+     * and the matrix is empty
      */
     Eigen::MatrixXd calcLineCoordinates(int pts_a) const;
 
     /**
-     * @brief Generate equidistant coordinates for a surface plot.
-     * @param pts_a Points along **A**.
-     * @param pts_b Points along **B**.
-     * @return Matrix of size ((pts_a*pts_b) × D) with row-wise coordinates.
+     * @brief Compute the points of a surface plot
+     * @param pts_a Number of points along A
+     * @param pts_b Number of points along B
+     * @return Matrix with one point per row and D columns, the points along B run fastest
      */
     Eigen::MatrixXd calcSurfCoordinates(int pts_a, int pts_b) const;
 
     /**
-     * @brief Generate equidistant coordinates for a cube plot.
-     * @param pts_a Points along **A**.
-     * @param pts_b Points along **B**.
-     * @param pts_c Points along **C**.
-     * @return Matrix of size ((pts_a*pts_b*pts_c) × D) with row-wise coordinates.
+     * @brief Compute the points of a cube plot
+     * @param pts_a Number of points along A
+     * @param pts_b Number of points along B
+     * @param pts_c Number of points along C
+     * @return Matrix with one point per row and D columns, the points along C run fastest
      */
     Eigen::MatrixXd calcCubeCoordinates(int pts_a, int pts_b, int pts_c) const;
 
     /**
-     * @brief Evaluate a representable function on given coordinates.
-     * @param func Function to sample.
-     * @param coords Row-major matrix of coordinates (N × D).
-     * @return Column vector of values (size N).
-     *
-     * @note The implementation may use parallel evaluation (e.g., OpenMP)
-     * when available at build time.
+     * @brief Evaluate a function in all given points with several threads
+     * @param[in] func Function
+     * @param[in] coords Matrix with one point per row
+     * @return Vector with the function values
      */
     Eigen::Matrix<T, Eigen::Dynamic, 1> evaluateFunction(const RepresentableFunction<D, T> &func, const Eigen::MatrixXd &coords) const;
 
     /**
-     * @brief Write coordinates and values as text rows.
-     * @param coords Row-major coordinates (N × D).
-     * @param values Column vector (size N).
-     *
-     * @details Each output line contains D coordinates followed by the
-     * function value. Floating-point formatting is implementation-defined.
+     * @brief Write coordinates and function values to the open file, one point per line
+     * @param[in] coords Matrix with one point per row
+     * @param[in] values Function values, aborts if the number of points is different
      */
     void writeData(const Eigen::MatrixXd &coords, const Eigen::Matrix<T, Eigen::Dynamic, 1> &values);
 
     /**
-     * @brief Write volumetric (cube) data.
-     * @param npts Lattice sizes {Na, Nb, Nc}.
-     * @param values Column vector of length Na*Nb*Nc.
+     * @brief Write function values to the open file in the cube format
+     * @param[in] npts Number of points along A, B and C
+     * @param[in] values Function values, the points along C run fastest
      *
-     * @details Default implementation may be a stub; specialized versions
-     * (e.g., D=3) provide actual volume exporters (cube/voxel formats).
+     * @note Only implemented for D = 3 and real functions, aborts otherwise.
      */
     virtual void writeCube(const std::array<int, 3> &npts, const Eigen::Matrix<T, Eigen::Dynamic, 1> &values);
 
     /**
-     * @brief Write a grid/mesh representation of a tree.
-     * @param tree Tree whose node boxes should be exported.
+     * @brief Write the root nodes and the end nodes of a tree to the open file
+     * @param[in] tree Tree
      *
-     * @details Implementation targets D=3 (geomview-like mesh). Other
-     * dimensionalities may provide no-ops or alternative encodings.
+     * @note Only implemented for D = 3 and real functions, aborts otherwise.
      */
     void writeGrid(const MWTree<D, T> &tree);
 
     /**
-     * @brief Emit a single node's box edges/faces to the active stream.
-     * @param node Node to visualize.
-     * @param color Renderer-dependent color string (implementation-defined).
+     * @brief Write the six faces of a node to the open file
+     * @param[in] node Node
+     * @param[in] color Color as text, four numbers for red, green, blue and opacity
+     *
+     * @note Only implemented for D = 3 and real functions, aborts otherwise.
      */
     void writeNodeGrid(const MWNode<D, T> &node, const std::string &color);
 
 private:
     /**
-     * @brief Validate that required span vectors are non-zero.
-     * @param dim Required plot dimensionality (1, 2, or 3).
-     * @return @c true if all needed spans (**A**, **B**, **C**) are non-zero.
+     * @brief Check that the vectors needed for a plot are not zero
+     * @param dim Dimension of the plot: 1 checks A, 2 checks A and B, 3 checks all three
+     * @return True if none of them is zero
      */
     bool verifyRange(int dim) const;
 
     /**
-     * @brief Open/prepare the output file stream.
-     * @param fname Base filename plus suffix (if non-empty).
-     *
-     * @details If @p fname is empty, reuses the current stream; otherwise
-     * closes any previous stream and opens the new one.
+     * @brief Open a file for writing
+     * @param[in] fname File name with extension. If it is empty, the file that is already open is used
      */
     void openPlot(const std::string &fname);
-
-    /**
-     * @brief Close the output stream if open and reset state.
-     */
-    void closePlot();
+    void closePlot(); ///< @brief Close the output file
 };
 
 } // namespace mrcpp

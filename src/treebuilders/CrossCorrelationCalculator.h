@@ -25,19 +25,6 @@
 
 #pragma once
 
-/**
- * @file
- * @brief Cross-correlation tree calculator for 2D functions with a 1D kernel.
- *
- * @details
- * Declares @ref mrcpp::CrossCorrelationCalculator, a concrete
- * @ref TreeCalculator that evaluates a (discrete) cross–correlation between a
- * two–dimensional multiresolution function and a one–dimensional kernel,
- * typically along one axis of each 2D node.  The implementation leverages a
- * @ref CrossCorrelationCache to reuse banded operator data and reduce
- * per–node setup costs across the traversal.
- */
-
 #include "TreeCalculator.h"
 #include "core/CrossCorrelationCache.h"
 
@@ -45,89 +32,48 @@ namespace mrcpp {
 
 /**
  * @class CrossCorrelationCalculator
- * @brief Applies a cached cross–correlation with a 1D kernel to a 2D tree.
  *
- * @details
- * This calculator specializes @ref TreeCalculator for 2D nodes
- * (`TreeCalculator<2>`).  During traversal, @ref calcNode pulls the relevant
- * coefficient band(s) from the current node, applies a cross–correlation with
- * the supplied 1D @ref kernel, and writes the result back to the destination
- * tree/state managed by the base calculator.
+ * @brief Calculator for the operator tree of a convolution with a one-dimensional kernel
  *
- * ### Design notes
- * - The kernel is provided as a `FunctionTree<1>` and is **not owned** by the
- *   calculator (the caller must guarantee its lifetime).
- * - Internally, @ref applyCcc parametrizes on the scalar coefficient type
- *   (`double`, `std::complex<double>`, …) via the template parameter `T` of
- *   @ref CrossCorrelationCache, enabling reuse for both real and complex trees.
- * - A @ref CrossCorrelationCache is used to memoize structure- and
- *   bandwidth-dependent intermediates (e.g., band shapes, transforms) so that
- *   repeated applications across many nodes are efficient.
+ * @details The matrix elements of the convolution between the scaling functions of two boxes at the same scale n are
+ * \f[
+ *   \int \int \phi^n_{i, l_0}(x) \, K(x - y) \, \phi^n_{j, l_1}(y) \, dx \, dy
+ * \f]
+ * They depend only on the distance between the boxes. The kernel is given as a @ref FunctionTree, with scaling functions of
+ * order 2k+1. The integrals of products of three scaling functions are tabulated in @ref CrossCorrelation. The matrix
+ * elements are therefore obtained by multiplying these matrices with the scaling coefficients of two neighbouring nodes of
+ * the kernel. The result is transformed to the components T, B, C and A of the operator node.
+ *
+ * The calculator is used by the @ref ConvolutionOperator for each term of the kernel.
+ *
+ * @note Only implemented for uniform scaling factors.
  */
 class CrossCorrelationCalculator final : public TreeCalculator<2> {
 public:
     /**
-     * @brief Construct a calculator using a given 1D kernel.
-     *
-     * @param k Reference to a 1D function tree representing the correlation
-     *          kernel. The pointer is stored; the object must outlive the
-     *          calculator.
-     *
-     * @note No ownership is transferred; `k` must remain valid for the entire
-     *       calculation.
+     * @brief Construct the calculator for a given kernel
+     * @param[in,out] k Kernel, must exist as long as the calculator. Missing nodes are generated
      */
     CrossCorrelationCalculator(FunctionTree<1> &k)
             : kernel(&k) {}
 
 private:
-    /**
-     * @brief Non-owning pointer to the 1D kernel used in the cross–correlation.
-     */
-    FunctionTree<1> *kernel;
+    FunctionTree<1> *kernel; ///< Kernel of the convolution
 
     /**
-     * @brief Compute the cross–correlated output for a single 2D node.
-     *
-     * @param node The node to process within the current output tree. The node's
-     *             scale/index determine the coefficient bands to read/write.
-     *
-     * @details
-     * This override fetches the node's input coefficients (from the source tree
-     * configured in the base @ref TreeCalculator), prepares/cache-reuses the
-     * operator band via a @ref CrossCorrelationCache, and applies the
-     * correlation along the appropriate axis. The resulting coefficients are
-     * accumulated into the node's output buffer.
-     *
-     * @warning The method assumes that the base calculator has already
-     *          orchestrated any required refinement and that input/output tree
-     *          storage is valid for @p node.
+     * @brief Compute one node of the operator tree
+     * @param[in,out] node Operator node
      */
     void calcNode(MWNode<2> &node) override;
 
     /**
-     * @brief Apply the cached cross–correlation to a node with a concrete scalar type.
+     * @brief Compute the matrix elements for the four children of a node
+     * @param[in,out] node Operator node
+     * @param[in] ccc Cache with the cross-correlation matrices for the type of the scaling basis
      *
-     * @tparam T Coefficient scalar type of the node (e.g., `double`,
-     *           `std::complex<double>`).
-     * @param node The target node to which the operator is applied.
-     * @param ccc  A cross–correlation cache specialized for @p T that provides
-     *             band sizes, temporary buffers, and any preassembled operator
-     *             pieces required for efficient application.
-     *
-     * @details
-     * Performs the type-specific core computation:
-     *  - obtains the relevant coefficient band(s) from @p node,
-     *  - uses @p ccc to assemble or retrieve the required operator slice
-     *    derived from @ref kernel,
-     *  - applies the correlation (with the proper band width and alignment),
-     *  - writes/accumulates the result into the node's output coefficients.
-     *
-     * The separation into this templated helper allows the public
-     * @ref calcNode to dispatch based on the underlying node coefficient type
-     * without duplicating logic.
+     * @details The matrix elements are stored as scaling coefficients of the children, before the transform to the node itself.
      */
-    template <int T>
-    void applyCcc(MWNode<2> &node, CrossCorrelationCache<T> &ccc);
+    template <int T> void applyCcc(MWNode<2> &node, CrossCorrelationCache<T> &ccc);
 };
 
 } // namespace mrcpp

@@ -30,39 +30,104 @@
 
 namespace mrcpp {
 
+/**
+ * @class DerivativeCalculator
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ *
+ * @brief Calculator for the application of a derivative operator
+ *
+ * @details Computes the derivative of a function in one direction. Unlike in the @ref ConvolutionCalculator, all four components of
+ * the operator are applied at the scale of the end nodes, so there are no contributions from other scales. In the other
+ * directions the coefficients are not changed. No contribution is skipped because of its size, so there is no precision.
+ *
+ * The calculator is used by the functions `apply`, `divergence` and `gradient` on a fixed grid, which must already be large enough
+ * for the result. Statistics are printed at print level 10, the time used by each thread at level 20.
+ */
 template <int D, typename T> class DerivativeCalculator final : public TreeCalculator<D, T> {
 public:
+    /**
+     * @brief Construct the calculator for a given operator, direction and input function
+     * @param dir Direction of the derivative (0, 1 or 2, smaller than D)
+     * @param[in] o Derivative operator, must exist as long as the calculator
+     * @param[in,out] f Input function, must exist as long as the calculator. Missing nodes are generated
+     */
     DerivativeCalculator(int dir, DerivativeOperator<D> &o, FunctionTree<D, T> &f);
-    ~DerivativeCalculator() override;
+    ~DerivativeCalculator() override; ///< @brief Print the statistics
 
+    /**
+     * @brief Get the nodes that are computed
+     * @param[in] tree Output tree
+     * @return New vector with the end nodes of the tree, must be deleted by the caller
+     */
     MWNodeVector<D, T> *getInitialWorkVector(MWTree<D, T> &tree) const override;
+
+    /**
+     * @brief Compute the derivative of a single node, without the tree
+     * @param[in] fNode Input node, with computed norms
+     * @param[out] gNode Output node, the coefficients are overwritten
+     *
+     * @warning Only for operators that do not couple neighbouring nodes, e.g. @ref ABGVOperator with a = b = 0. Band widths are not
+     * needed.
+     */
     void calcNode(MWNode<D, T> &fNode, MWNode<D, T> &gNode);
 
 private:
-    int applyDir;
-    FunctionTree<D, T> *fTree;
-    DerivativeOperator<D> *oper;
+    int applyDir;                ///< Direction of the derivative
+    FunctionTree<D, T> *fTree;   ///< Input function
+    DerivativeOperator<D> *oper; ///< Derivative operator
 
-    std::vector<Timer> band_t;
-    std::vector<Timer> calc_t;
-    std::vector<Timer> norm_t;
-    OperatorStatistics operStat;
+    std::vector<Timer> band_t;   ///< Time for finding the input nodes, for each thread
+    std::vector<Timer> calc_t;   ///< Time for applying the operator, for each thread
+    std::vector<Timer> norm_t;   ///< Time for computing the norms, for each thread
+    OperatorStatistics operStat; ///< Number of nodes and components used
 
+    /**
+     * @brief Collect the input nodes within the band width around an output node, in the direction of the derivative
+     * @param[in] gNode Output node
+     * @param[out] idx_band Index of each input node, the indices are appended
+     * @return Vector with the input nodes, without those outside of the world
+     */
     MWNodeVector<D, T> makeOperBand(const MWNode<D, T> &gNode, std::vector<NodeIndex<D>> &idx_band);
 
-    void initTimers();
-    void clearTimers();
-    void printTimers() const;
+    void initTimers();        ///< @brief Create the timers for all threads
+    void clearTimers();       ///< @brief Delete all timers
+    void printTimers() const; ///< @brief Print the timers at print level 20
 
+    /**
+     * @brief Compute one node of the derivative
+     * @param[in,out] node Output node
+     */
     void calcNode(MWNode<D, T> &node) override;
+
+    /// @brief Print and reset the timers
     void postProcess() override {
         printTimers();
         clearTimers();
         initTimers();
     }
 
+    /**
+     * @brief Apply the operator, for a given pair of nodes and components
+     * @param[in,out] os State with the present nodes and components
+     *
+     * @details Nothing is done if the nodes are outside of the band width, or if they or their components differ in one of the
+     * other directions.
+     */
     void applyOperator(OperatorState<D, T> &os);
+
+    /**
+     * @brief Apply the operator to the output node at the same position, for a given pair of components
+     * @param[in,out] os State with the present nodes and components
+     *
+     * @details The band width is taken to be zero.
+     */
     void applyOperator_bw0(OperatorState<D, T> &os);
+
+    /**
+     * @brief Multiply the input coefficients with the operator matrix, and add the result to the output node
+     * @param[in,out] os State with the coefficients and the matrix
+     */
     void tensorApplyOperComp(OperatorState<D, T> &os);
 };
 

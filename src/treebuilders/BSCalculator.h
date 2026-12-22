@@ -32,17 +32,46 @@
 
 namespace mrcpp {
 
+/**
+ * @class BSCalculator
+ *
+ * @brief Calculator for the operator tree of the B-spline derivative
+ *
+ * @details The matrix elements between the scaling functions of two boxes are nonzero only for the same box and the two
+ * neighbours. They are tabulated for boxes of size one, for each polynomial order, and are read from file. For a node of the
+ * operator tree at scale n they are multiplied by \f$ 2^{p(n+1)} \f$, where p is the order of the derivative. The result is
+ * transformed to the components T, B, C and A of the operator node.
+ *
+ * The calculator is used by the @ref BSOperator.
+ */
 class BSCalculator final : public TreeCalculator<2> {
 public:
+    /**
+     * @brief Construct the calculator, and read the matrix elements
+     * @param[in] basis Scaling basis of the functions
+     * @param n Order of the derivative (1, 2 or 3), aborts for other values
+     */
     explicit BSCalculator(const ScalingBasis &basis, int n);
 
 private:
-    const int diff_order;
-    Eigen::MatrixXd S_m1;
-    Eigen::MatrixXd S_0;
-    Eigen::MatrixXd S_p1;
+    const int diff_order; ///< Order of the derivative
+    Eigen::MatrixXd S_m1; ///< Matrix elements for the input box to the right of the output box
+    Eigen::MatrixXd S_0;  ///< Matrix elements within the same box
+    Eigen::MatrixXd S_p1; ///< Matrix elements for the input box to the left of the output box
 
+    /**
+     * @brief Compute one node of the operator tree
+     * @param[in,out] node Operator node
+     */
     void calcNode(MWNode<2> &node);
+
+    /**
+     * @brief Read the matrix elements for the type and order of the scaling basis from file
+     * @param[in] basis Scaling basis
+     * @param n Order of the derivative as character, part of the file name
+     *
+     * @details The files are in the same directory as those of @ref MWFilter.
+     */
     void readSMatrix(const ScalingBasis &basis, char n);
 };
 

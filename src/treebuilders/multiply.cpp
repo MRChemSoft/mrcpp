@@ -44,31 +44,6 @@
 
 namespace mrcpp {
 
-/** @brief Multiplication of two MW function representations, adaptive grid
- *
- * @param[in] prec: Build precision of output function
- * @param[out] out: Output function to be built
- * @param[in] c: Numerical coefficient
- * @param[in] inp_a: Input function a
- * @param[in] inp_b: Input function b
- * @param[in] maxIter: Maximum number of refinement iterations in output tree
- * @param[in] absPrec: Build output tree based on absolute precision
- * @param[in] useMaxNorms: Build output tree based on norm estimates from input
- *
- * @details The output function will be computed as the product of the two input
- * functions (including the numerical coefficient), using the general algorithm:
- * - Compute MW coefs on current grid
- * - Refine grid where necessary based on `prec`
- * - Repeat until convergence or `maxIter` is reached
- * - `prec < 0` or `maxIter = 0` means NO refinement
- * - `maxIter < 0` means no bound
- * - conjugate is applied on inp_b
- *
- * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
- * no coefs).
- *
- */
 template <int D, typename T>
 void multiply(double prec, FunctionTree<D, T> &out, T c, FunctionTree<D, T> &inp_a, FunctionTree<D, T> &inp_b, int maxIter, bool absPrec, bool useMaxNorms, bool conjugate) {
     FunctionTreeVector<D, T> tmp_vec;
@@ -77,30 +52,6 @@ void multiply(double prec, FunctionTree<D, T> &out, T c, FunctionTree<D, T> &inp
     multiply(prec, out, tmp_vec, maxIter, absPrec, useMaxNorms, conjugate);
 }
 
-/** @brief Multiplication of several MW function representations, adaptive grid
- *
- * @param[in] prec: Build precision of output function
- * @param[out] out: Output function to be built
- * @param[in] inp: Vector of input function
- * @param[in] maxIter: Maximum number of refinement iterations in output tree
- * @param[in] absPrec: Build output tree based on absolute precision
- * @param[in] useMaxNorms: Build output tree based on norm estimates from input
- *
- * @details The output function will be computed as the product of all input
- * functions in the vector (including their numerical coefficients), using
- * the general algorithm:
- * - Compute MW coefs on current grid
- * - Refine grid where necessary based on `prec`
- * - Repeat until convergence or `maxIter` is reached
- * - `prec < 0` or `maxIter = 0` means NO refinement
- * - `maxIter < 0` means no bound
- * - conjugate is applied on all the trees in inp, except the first
- *
- * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
- * no coefs).
- *
- */
 template <int D, typename T> void multiply(double prec, FunctionTree<D, T> &out, FunctionTreeVector<D, T> &inp, int maxIter, bool absPrec, bool useMaxNorms, bool conjugate) {
     for (size_t i = 0; i < inp.size(); i++)
         if (out.getMRA() != get_func(inp, i).getMRA()) MSG_ABORT("Incompatible MRA");
@@ -141,27 +92,6 @@ template <int D, typename T> void multiply(double prec, FunctionTree<D, T> &out,
     multiply(prec, out, inp_vec, maxIter, absPrec, useMaxNorms, conjugate);
 }
 
-/** @brief Out-of-place square of MW function representations, adaptive grid
- *
- * @param[in] prec: Build precision of output function
- * @param[out] out: Output function to be built
- * @param[in] inp: Input function to square
- * @param[in] maxIter: Maximum number of refinement iterations in output tree
- * @param[in] absPrec: Build output tree based on absolute precision
- *
- * @details The output function will be computed as the square of the input
- * function, using the general algorithm:
- * - Compute MW coefs on current grid
- * - Refine grid where necessary based on `prec`
- * - Repeat until convergence or `maxIter` is reached
- * - `prec < 0` or `maxIter = 0` means NO refinement
- * - `maxIter < 0` means no bound
- *
- * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
- * no coefs).
- *
- */
 template <int D, typename T> void square(double prec, FunctionTree<D, T> &out, FunctionTree<D, T> &inp, int maxIter, bool absPrec, bool conjugate) {
     if (out.getMRA() != inp.getMRA()) MSG_ABORT("Incompatible MRA");
 
@@ -186,28 +116,6 @@ template <int D, typename T> void square(double prec, FunctionTree<D, T> &out, F
     print::separator(10, ' ');
 }
 
-/** @brief Out-of-place power of MW function representations, adaptive grid
- *
- * @param[in] prec: Build precision of output function
- * @param[out] out: Output function to be built
- * @param[in] inp: Input function to square
- * @param[in] p: Numerical power
- * @param[in] maxIter: Maximum number of refinement iterations in output tree
- * @param[in] absPrec: Build output tree based on absolute precision
- *
- * @details The output function will be computed as the input function raised
- * to the given power, using the general algorithm:
- * - Compute MW coefs on current grid
- * - Refine grid where necessary based on `prec`
- * - Repeat until convergence or `maxIter` is reached
- * - `prec < 0` or `maxIter = 0` means NO refinement
- * - `maxIter < 0` means no bound
- *
- * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
- * no coefs).
- *
- */
 template <int D, typename T> void power(double prec, FunctionTree<D, T> &out, FunctionTree<D, T> &inp, double p, int maxIter, bool absPrec) {
     if (out.getMRA() != inp.getMRA()) MSG_ABORT("Incompatible MRA");
     if (inp.conjugate()) MSG_ABORT("Not implemented");
@@ -233,23 +141,6 @@ template <int D, typename T> void power(double prec, FunctionTree<D, T> &out, Fu
     print::separator(10, ' ');
 }
 
-/** @brief Dot product of two MW function vectors, adaptive grid
- *
- * @param[in] prec: Build precision of output function
- * @param[out] out: Output function to be built
- * @param[in] inp_a: Input function vector
- * @param[in] inp_b: Input function vector
- * @param[in] maxIter: Maximum number of refinement iterations in output tree
- * @param[in] absPrec: Build output tree based on absolute precision
- *
- * @details The output function will be computed as the dot product of the two
- * input vectors (including their numerical coefficients). The precision
- * parameter is used only in the multiplication part, the final addition will
- * be on the fixed union grid of the components.
- *
- * @note The length of the input vectors must be the same.
- *
- */
 template <int D, typename T> void dot(double prec, FunctionTree<D, T> &out, FunctionTreeVector<D, T> &inp_a, FunctionTreeVector<D, T> &inp_b, int maxIter, bool absPrec) {
     if (inp_a.size() != inp_b.size()) MSG_ABORT("Input length mismatch");
 
@@ -270,19 +161,6 @@ template <int D, typename T> void dot(double prec, FunctionTree<D, T> &out, Func
     clear(tmp_vec, true);
 }
 
-/** @returns Dot product <bra|ket> of two MW function representations
- *
- * @param[in] bra: Bra side input function
- * @param[in] ket: Ket side input function
- *
- * @details The dot product is computed with the trees in compressed form, i.e.
- * scaling coefs only on root nodes, wavelet coefs on all nodes. Since wavelet
- * functions are orthonormal through ALL scales and the root scaling functions
- * are orthonormal to all finer level wavelet functions, this becomes a rather
- * efficient procedure as you only need to compute the dot product where the
- * grids overlap.
- *
- */
 template <int D, typename T, typename U, typename V> V dot(FunctionTree<D, T> &bra, FunctionTree<D, U> &ket) {
     if (bra.getMRA() != ket.getMRA()) MSG_ABORT("Trees not compatible");
     MWNodeVector<D, T> nodeTable;
@@ -317,18 +195,6 @@ template <int D, typename T, typename U, typename V> V dot(FunctionTree<D, T> &b
     return result;
 }
 
-/** @brief abs-dot product of two MW function representations
- *
- * @param[in] bra: Bra side input function
- * @param[in] ket: Ket side input function
- *
- * If exact=true: the grid of ket MUST include the grid of bra.
- * If exact=false: does not at any time read the coefficients individually.
- * The product is done for the end nodes of the bra multiplied by the nodes from the
- * ket with either the same idx, or using a lower scale and assuming uniform
- * distribution within the node.
- * If the product is zero, the functions are disjoints.
- */
 template <int D, typename T> double node_norm_dot(FunctionTree<D, T> &bra, FunctionTree<D, T> &ket, bool exact) {
     if (bra.getMRA() != ket.getMRA()) MSG_ABORT("Incompatible MRA");
 

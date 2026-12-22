@@ -25,30 +25,6 @@
 
 #pragma once
 
-/**
- * @file
- * @brief Grid construction, copying, clearing, and refinement helpers for multiresolution trees.
- *
- * @details
- * This header declares a family of utilities to *construct* and *modify* the
- * topology (grid) of @ref mrcpp::FunctionTree without necessarily computing or
- * moving coefficients. The functions support several sources:
- * analytic/representable functions, existing trees, vectors of trees, and
- * explicit scale counts.
- *
- * ### Conventions
- * - `D` is the spatial dimension (typically 1–3).
- * - `T` is the coefficient scalar type (`double` or `std::complex<double>`).
- * - Functions named `build_grid` create (or enlarge) the *tree structure*
- *   of `out` to be adequate for representing the given input(s).
- * - Functions named `copy_grid` copy only the *structure* (no coefficients).
- * - `copy_func` copies *both* structure and coefficients.
- * - Functions named `refine_grid` add resolution either explicitly by a scale
- *   count or adaptively by a precision criterion.
- * - Functions return `int` indicate the number of newly created end-nodes
- *   (i.e., how many refinements were actually performed).
- */
-
 #include "functions/RepresentableFunction.h"
 #include "trees/FunctionTree.h"
 #include "trees/FunctionTreeVector.h"
@@ -57,198 +33,185 @@
 namespace mrcpp {
 
 /**
- * @brief Create a uniform grid of fixed depth.
+ * @brief Extend a grid uniformly, without coefficients
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Tree whose grid is extended
+ * @param scales Number of times that all end nodes are split
  *
- * @tparam D Spatial dimension.
- * @tparam T Coefficient scalar type.
- * @param[out] out Target tree whose topology will be (re)built.
- * @param[in]  scales Number of refinement steps from the current state.
- *
- * @details
- * Starting from the current `out` topology (typically roots), subdivide each
- * active end-node `scales` times so that a regular grid of depth increased by
- * `scales` is obtained. No coefficients are computed or modified.
+ * @details The coefficients of the present end nodes are discarded, and the new nodes have no coefficients.
  */
-template <int D, typename T>
-void build_grid(FunctionTree<D, T> &out, int scales);
+template <int D, typename T> void build_grid(FunctionTree<D, T> &out, int scales);
 
 /**
- * @brief Build an adaptive grid suitable for a Gaussian expansion.
+ * @brief Extend a grid such that it can resolve a Gaussian expansion, without coefficients
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @param[in,out] out Tree whose grid is extended
+ * @param[in] inp Gaussian expansion
+ * @param maxIter Maximum number of refinements for each Gaussian (negative: no limit)
  *
- * @tparam D Spatial dimension.
- * @param[out] out Target **real** tree to receive the grid.
- * @param[in]  inp Analytic Gaussian expansion used as refinement oracle.
- * @param[in]  maxIter Maximum refinement passes; negative means “unbounded”
- *                     until convergence by the internal criterion.
- *
- * @details
- * Iteratively refines the tree so that the structure can represent `inp`
- * within the library’s default per-node criterion (e.g., band-limited model or
- * local projection error). Coefficients are not guaranteed to be written.
+ * @details The grid is extended for one Gaussian after the other, depending on its position and exponent
+ * (@ref AnalyticAdaptor). Narrow Gaussians lead to a finer grid. The coefficients of the present end
+ * nodes are discarded, and the new nodes have no coefficients.
  */
-template <int D>
-void build_grid(FunctionTree<D> &out, const GaussExp<D> &inp, int maxIter = -1);
+template <int D> void build_grid(FunctionTree<D> &out, const GaussExp<D> &inp, int maxIter = -1);
 
 /**
- * @brief Build an adaptive grid for a generic representable function.
+ * @brief Extend a grid such that it can resolve an analytic function, without coefficients
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Tree whose grid is extended
+ * @param[in] inp Analytic function
+ * @param maxIter Maximum number of refinements (negative: no limit)
  *
- * @tparam D Spatial dimension.
- * @tparam T Coefficient scalar type.
- * @param[out] out Target tree.
- * @param[in]  inp Representable function serving as refinement oracle.
- * @param[in]  maxIter Maximum refinement passes; negative means unbounded.
+ * @details A node is split if the function is too narrow for its scale, unless it is zero in this node
+ * (@ref AnalyticAdaptor). The coefficients of the present end
+ * nodes are discarded, and the new nodes have no coefficients.
  *
- * @details
- * Uses evaluations/projections of `inp` to determine where refinement is
- * needed so that the resulting grid can capture `inp` with the library’s
- * default tolerance heuristic.
+ * @note The grid is only extended for functions that implement `isVisibleAtScale`, e.g. Gaussians.
  */
-template <int D, typename T>
-void build_grid(FunctionTree<D, T> &out, const RepresentableFunction<D, T> &inp, int maxIter = -1);
+template <int D, typename T> void build_grid(FunctionTree<D, T> &out, const RepresentableFunction<D, T> &inp, int maxIter = -1);
 
 /**
- * @brief Build a grid that can accommodate another tree’s resolution/support.
+ * @brief Extend a grid such that it contains the grid of another function, without coefficients
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Tree whose grid is extended
+ * @param[in] inp Function with the grid to be included
+ * @param maxIter Maximum number of refinements (negative: no limit)
  *
- * @tparam D Spatial dimension.
- * @tparam T Coefficient scalar type.
- * @param[out] out Target tree to be enlarged/refined.
- * @param[in]  inp Source tree whose structure (support + finest scales) is used.
- *
- * @details
- * Ensures that `out` has at least the resolution present in `inp` wherever
- * `inp` has support (a *grid union* operation). Coefficients are not copied.
+ * @details All nodes of the other function are included, unless @p maxIter is reached (@ref CopyAdaptor). Nodes that
+ * are already present are kept. The coefficients of the present end nodes are discarded, and the new nodes have no
+ * coefficients.
  */
-template <int D, typename T>
-void build_grid(FunctionTree<D, T> &out, FunctionTree<D, T> &inp, int maxIter = -1);
+template <int D, typename T> void build_grid(FunctionTree<D, T> &out, FunctionTree<D, T> &inp, int maxIter = -1);
 
 /**
- * @brief Build a grid that is a union of a vector of trees.
+ * @brief Extend a grid such that it contains the grids of several functions, without coefficients
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Tree whose grid is extended
+ * @param[in] inp Functions with the grids to be included, the numerical coefficients are not used
+ * @param maxIter Maximum number of refinements (negative: no limit)
  *
- * @tparam D Spatial dimension.
- * @tparam T Coefficient scalar type.
- * @param[out] out Target tree.
- * @param[in]  inp Vector of trees whose supports/resolutions are merged.
- * @param[in]  maxIter Optional iteration cap for staged refinement strategies.
+ * @details The result contains the union of all grids, unless @p maxIter is reached (@ref CopyAdaptor). Nodes that are
+ * already present are kept. The coefficients of the present end
+ * nodes are discarded, and the new nodes have no coefficients.
  */
-template <int D, typename T>
-void build_grid(FunctionTree<D, T> &out, FunctionTreeVector<D, T> &inp, int maxIter = -1);
+template <int D, typename T> void build_grid(FunctionTree<D, T> &out, FunctionTreeVector<D, T> &inp, int maxIter = -1);
 
 /**
- * @brief Build a grid that is a union of a list of tree pointers.
+ * @brief Extend a grid such that it contains the grids of several functions, without coefficients
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Tree whose grid is extended
+ * @param[in] inp Pointers to the functions with the grids to be included
+ * @param maxIter Maximum number of refinements (negative: no limit)
  *
- * @tparam D Spatial dimension.
- * @tparam T Coefficient scalar type.
- * @param[out] out Target tree.
- * @param[in]  inp List of tree pointers to merge.
- * @param[in]  maxIter Optional iteration cap for staged refinement strategies.
+ * @details The result contains the union of all grids, unless @p maxIter is reached (@ref CopyAdaptor). Nodes that are
+ * already present are kept. The coefficients of the present end
+ * nodes are discarded, and the new nodes have no coefficients.
  */
-template <int D, typename T>
-void build_grid(FunctionTree<D, T> &out, std::vector<FunctionTree<D, T> *> &inp, int maxIter = -1);
+template <int D, typename T> void build_grid(FunctionTree<D, T> &out, std::vector<FunctionTree<D, T> *> &inp, int maxIter = -1);
 
 /**
- * @brief Deep copy a tree structure *and* coefficients.
+ * @brief Compute the representation of a function on the present grid of another tree
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Output function, the grid is kept and all coefficients are overwritten
+ * @param[in] inp Input function
  *
- * @tparam D Spatial dimension.
- * @tparam T Coefficient scalar type.
- * @param[out] out Destination tree (reallocated as needed).
- * @param[in]  inp Source tree.
+ * @details The result is an exact copy only if the grid of the output function contains that of the input function. Use
+ * @ref copy_grid before to get an identical function.
  */
-template <int D, typename T>
-void copy_func(FunctionTree<D, T> &out, FunctionTree<D, T> &inp);
+template <int D, typename T> void copy_func(FunctionTree<D, T> &out, FunctionTree<D, T> &inp);
 
 /**
- * @brief Copy only the tree topology (no coefficients).
+ * @brief Replace a grid by that of another function, without coefficients
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Tree whose grid is replaced
+ * @param[in] inp Function with the grid to be copied
  *
- * @tparam D Spatial dimension.
- * @tparam T Coefficient scalar type.
- * @param[out] out Destination tree (structure rebuilt).
- * @param[in]  inp Source tree whose topology is replicated.
+ * @details Unlike with `build_grid`, the present grid is removed first.
  */
-template <int D, typename T>
-void copy_grid(FunctionTree<D, T> &out, FunctionTree<D, T> &inp);
+template <int D, typename T> void copy_grid(FunctionTree<D, T> &out, FunctionTree<D, T> &inp);
 
 /**
- * @brief Copy only the topology for all components of a composite function.
+ * @brief Replace the grids of all components by those of another function, without coefficients
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @param[in,out] out Function to be replaced
+ * @param[in] inp Function with the grids to be copied
  *
- * @tparam D Spatial dimension.
- * @param[out] out Destination composite function (components allocated as needed).
- * @param[in]  inp Source composite function.
- *
- * @details
- * For each component present in @p inp, ensure @p out has a corresponding
- * component with identical tree structure. Coefficients are not copied.
+ * @details The present trees are deleted. The metadata, i.e. the type, the number of components etc., are also copied.
  */
-template <int D>
-void copy_grid(CompFunction<D> &out, CompFunction<D> &inp);
+template <int D> void copy_grid(CompFunction<D> &out, CompFunction<D> &inp);
 
 /**
- * @brief Clear the grid topology (prune to roots, drop nodes).
+ * @brief Remove the coefficients of a function, but keep its grid
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Function to be cleared
  *
- * @tparam D Spatial dimension.
- * @tparam T Coefficient scalar type.
- * @param[out] out Tree to clear; MRA association remains intact.
+ * @details The coefficients are marked as not computed, the memory is kept. Use @ref FunctionTree::clear to remove the
+ * grid as well.
  */
-template <int D, typename T>
-void clear_grid(FunctionTree<D, T> &out);
+template <int D, typename T> void clear_grid(FunctionTree<D, T> &out);
 
 /**
- * @brief Refine uniformly by a fixed number of scales.
+ * @brief Refine the grid of a function uniformly
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Function to be refined
+ * @param scales Number of times that all end nodes are split
  *
- * @tparam D Spatial dimension.
- * @tparam T Coefficient scalar type.
- * @param[in,out] out Tree to refine.
- * @param[in]     scales Number of subdivision steps to apply.
- * @return Number of new end-nodes created by the refinement.
+ * @details The function is not changed, since the coefficients are transformed to the new nodes.
+ *
+ * @return Number of new nodes, i.e. all children of the nodes that were split
  */
-template <int D, typename T>
-int refine_grid(FunctionTree<D, T> &out, int scales);
+template <int D, typename T> int refine_grid(FunctionTree<D, T> &out, int scales);
 
 /**
- * @brief Adaptive refinement driven by a precision threshold.
+ * @brief Refine the grid of a function once where its wavelet norm is large
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Function to be refined
+ * @param prec Precision (zero or negative: no refinement)
+ * @param absPrec True: absolute precision, false: precision relative to the norm of the function
  *
- * @tparam D Spatial dimension.
- * @tparam T Coefficient scalar type.
- * @param[in,out] out Tree to refine.
- * @param[in]     prec Target precision (threshold).
- * @param[in]     absPrec If `true`, interpret @p prec as absolute tolerance;
- *                        otherwise relative to a norm estimate.
- * @return Number of new end-nodes created.
+ * @details End nodes with a wavelet norm above the precision are split (@ref WaveletAdaptor). The function is not
+ * changed, since the coefficients are transformed to the new nodes.
  *
- * @details
- * Subdivides those nodes whose local error/indicator exceeds the requested
- * threshold. The precise indicator depends on the library configuration
- * (e.g., wavelet-norm-based splitting).
+ * @return Number of new nodes, i.e. all children of the nodes that were split
  */
-template <int D, typename T>
-int refine_grid(FunctionTree<D, T> &out, double prec, bool absPrec = false);
+template <int D, typename T> int refine_grid(FunctionTree<D, T> &out, double prec, bool absPrec = false);
 
 /**
- * @brief Refine `out` so that its grid is at least as fine as `inp`.
+ * @brief Refine the grid of a function once where another function has a finer grid
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Function to be refined
+ * @param[in] inp Function with the finer grid
  *
- * @tparam D Spatial dimension.
- * @tparam T Coefficient scalar type.
- * @param[in,out] out Destination tree to refine.
- * @param[in]     inp Source tree providing the target finest scales.
- * @return Number of new end-nodes created.
+ * @details End nodes are split if the other function has nodes below them (@ref CopyAdaptor). This is done for one
+ * scale only, so several calls can be necessary to include the whole grid. The function is not changed, since the
+ * coefficients are transformed to the new nodes.
+ *
+ * @return Number of new nodes, i.e. all children of the nodes that were split
  */
-template <int D, typename T>
-int refine_grid(FunctionTree<D, T> &out, FunctionTree<D, T> &inp);
+template <int D, typename T> int refine_grid(FunctionTree<D, T> &out, FunctionTree<D, T> &inp);
 
 /**
- * @brief Adaptive refinement using a representable function as oracle.
+ * @brief Refine the grid of a function once where it is too coarse for an analytic function
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Function to be refined
+ * @param[in] inp Analytic function
  *
- * @tparam D Spatial dimension.
- * @tparam T Coefficient scalar type.
- * @param[in,out] out Tree to refine.
- * @param[in]     inp Representable function guiding refinement.
- * @return Number of new end-nodes created.
+ * @details End nodes are split if the analytic function is too narrow for their scale (@ref AnalyticAdaptor). This is
+ * done for one scale only. The function is not changed, since the coefficients are transformed to the new nodes.
  *
- * @details
- * Samples or projects @p inp on candidate nodes and refines where the
- * estimated local error is above the internal criterion, creating a grid
- * appropriate for subsequently projecting @p inp.
+ * @return Number of new nodes, i.e. all children of the nodes that were split
  */
-template <int D, typename T>
-int refine_grid(FunctionTree<D, T> &out, const RepresentableFunction<D, T> &inp);
-
+template <int D, typename T> int refine_grid(FunctionTree<D, T> &out, const RepresentableFunction<D, T> &inp);
 } // namespace mrcpp

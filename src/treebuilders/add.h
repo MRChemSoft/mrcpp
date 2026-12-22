@@ -25,116 +25,70 @@
 
 #pragma once
 
-/**
- * @file add.h
- * @brief Adaptive linear combination of multiresolution (MW) function trees.
- *
- * @details
- * These routines build an output MW function as a weighted sum of one or more
- * input trees on an adaptively refined grid. The refinement loop is driven by a
- * precision target:
- *  - **Relative precision** (default): refine while local wavelet details are
- *    not small compared to the local function norm.
- *  - **Absolute precision** (`absPrec = true`): refine until local details
- *    fall below a fixed absolute threshold.
- *
- * Unless noted otherwise, all input trees and the output must share the same
- * `MultiResolutionAnalysis` (domain, basis, scales). The output grid is
- * extended as needed; it is not cleared automatically.
- */
-
 namespace mrcpp {
 
 /**
- * @brief Adaptive sum of two MW functions with scalar weights.
+ * @brief Compute the linear combination of two functions on an adaptive grid, out = a A + b B
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param prec Precision of the output function (zero or negative: no refinement)
+ * @param[in,out] out Output function
+ * @param a Coefficient of the first function
+ * @param[in] tree_a First function A
+ * @param b Coefficient of the second function
+ * @param[in] tree_b Second function B
+ * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
+ * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
+ * @param conjugate Only for complex functions: take the complex conjugate of all input functions, not of the
+ * coefficients
  *
- * @tparam D Spatial dimension (1, 2, or 3).
- * @tparam T Coefficient type (e.g., `double`, `ComplexDouble`).
+ * @details The functions are added node by node with the @ref AdditionCalculator. The coefficients are computed on the
+ * present grid of the output tree. Nodes with a wavelet norm above the precision are split and their children computed,
+ * until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor).
  *
- * @param[in]  prec      Target build precision (relative by default; see @p absPrec).
- * @param[out] out       Output tree to construct (its grid is extended as needed).
- * @param[in]  a         Scalar weight multiplying @p tree_a.
- * @param[in]  tree_a    First input function tree.
- * @param[in]  b         Scalar weight multiplying @p tree_b.
- * @param[in]  tree_b    Second input function tree.
- * @param[in]  maxIter   Maximum refinement iterations; negative means unbounded.
- * @param[in]  absPrec   If true, interpret @p prec as absolute; else relative.
- * @param[in]  conjugate If true and @p T is complex, apply complex conjugation
- *                       to the second operand (@p tree_b) during accumulation.
- *
- * @details
- * Builds
- * \f[
- *   \text{out} \leftarrow a\,\text{tree\_a} \;+\;
- *   b\,(\,\text{conjugate}\ ?\ \overline{\text{tree\_b}}:\text{tree\_b}\,),
- * \f]
- * on a grid refined to meet @p prec under the chosen precision policy.
+ * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
  */
 template <int D, typename T>
-void add(double prec,
-         FunctionTree<D, T> &out,
-         T a,
-         FunctionTree<D, T> &tree_a,
-         T b,
-         FunctionTree<D, T> &tree_b,
-         int maxIter = -1,
-         bool absPrec = false,
-         bool conjugate = false);
+void add(double prec, FunctionTree<D, T> &out, T a, FunctionTree<D, T> &tree_a, T b, FunctionTree<D, T> &tree_b, int maxIter = -1, bool absPrec = false, bool conjugate = false);
 
 /**
- * @brief Adaptive linear combination from a vector of (coefficient, tree) pairs.
+ * @brief Compute the linear combination of several functions on an adaptive grid
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param prec Precision of the output function (zero or negative: no refinement)
+ * @param[in,out] out Output function
+ * @param[in] inp Coefficients and functions
+ * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
+ * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
+ * @param conjugate Only for complex functions: take the complex conjugate of all input functions, not of the
+ * coefficients
  *
- * @tparam D Spatial dimension (1, 2, or 3).
- * @tparam T Coefficient type.
+ * @details The functions are added node by node with the @ref AdditionCalculator. The coefficients are computed on the
+ * present grid of the output tree. Nodes with a wavelet norm above the precision are split and their children computed,
+ * until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor).
  *
- * @param[in]  prec      Target build precision (relative by default; see @p absPrec).
- * @param[out] out       Output tree to construct.
- * @param[in]  inp       Vector of pairs \f$(\alpha_k, f_k)\f$ (type `FunctionTreeVector`).
- * @param[in]  maxIter   Maximum refinement iterations; negative means unbounded.
- * @param[in]  absPrec   If true, interpret @p prec as absolute; else relative.
- * @param[in]  conjugate If true and @p T is complex, apply complex conjugation
- *                       to all trees except the first one during accumulation.
- *
- * @details
- * Builds
- * \f[
- *   \text{out} \leftarrow \sum_k \alpha_k\, g_k,
- * \f]
- * where \f$g_k = \overline{f_k}\f$ if @p conjugate is true (and \f$k>0\f$ in the
- * complex case), otherwise \f$g_k = f_k\f$. The grid is refined adaptively
- * to satisfy @p prec.
+ * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
  */
-template <int D, typename T>
-void add(double prec,
-         FunctionTree<D, T> &out,
-         FunctionTreeVector<D, T> &inp,
-         int maxIter = -1,
-         bool absPrec = false,
-         bool conjugate = false);
+template <int D, typename T> void add(double prec, FunctionTree<D, T> &out, FunctionTreeVector<D, T> &inp, int maxIter = -1, bool absPrec = false, bool conjugate = false);
 
 /**
- * @brief Convenience overload: adaptive sum of a list of trees with unit weights.
+ * @brief Compute the sum of several functions on an adaptive grid
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param prec Precision of the output function (zero or negative: no refinement)
+ * @param[in,out] out Output function
+ * @param[in] inp Pointers to the functions, all coefficients are 1
+ * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
+ * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
+ * @param conjugate Only for complex functions: take the complex conjugate of all input functions, not of the
+ * coefficients
  *
- * @tparam D Spatial dimension (1, 2, or 3).
- * @tparam T Coefficient type.
+ * @details The functions are added node by node with the @ref AdditionCalculator. The coefficients are computed on the
+ * present grid of the output tree. Nodes with a wavelet norm above the precision are split and their children computed,
+ * until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor).
  *
- * @param[in]  prec      Target build precision (relative by default; see @p absPrec).
- * @param[out] out       Output tree to construct.
- * @param[in]  inp       List of tree pointers; each term is taken with weight 1.
- * @param[in]  maxIter   Maximum refinement iterations; negative means unbounded.
- * @param[in]  absPrec   If true, interpret @p prec as absolute; else relative.
- * @param[in]  conjugate If true and @p T is complex, apply complex conjugation
- *                       to all trees except the first during accumulation.
- *
- * @details
- * Equivalent to the `FunctionTreeVector` overload with all coefficients set to 1.
+ * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
  */
-template <int D, typename T>
-void add(double prec,
-         FunctionTree<D, T> &out,
-         std::vector<FunctionTree<D, T> *> &inp,
-         int maxIter = -1,
-         bool absPrec = false,
-         bool conjugate = false);
+template <int D, typename T> void add(double prec, FunctionTree<D, T> &out, std::vector<FunctionTree<D, T> *> &inp, int maxIter = -1, bool absPrec = false, bool conjugate = false);
 
 } // namespace mrcpp

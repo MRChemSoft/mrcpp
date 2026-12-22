@@ -36,23 +36,298 @@ template <int D, typename T> class FunctionTree;
 template <int D> class DerivativeOperator;
 template <int D> class ConvolutionOperator;
 
+/// @brief Unit matrix, the default for the relation between the components of the input and output functions
 constexpr ComplexDouble  defaultMetric [4][4] ={{1,0,0,0},{0,1,0,0},{0,0,1,0},{0,0,0,1}};
 
+/**
+ * @brief Apply a convolution operator to a function on an adaptive grid
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param prec Precision of the output function (zero or negative: no refinement)
+ * @param[in,out] out Output function
+ * @param[in,out] oper Convolution operator, its band widths are changed
+ * @param[in] inp Input function
+ * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
+ * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
+ *
+ * @details The operator is applied with the @ref ConvolutionCalculator. The coefficients are computed on the present
+ * grid of the output tree. Nodes with a wavelet norm above the precision are split and their children computed, until
+ * no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor). The contributions of all scales
+ * are added at the end. Aborts for a complex operator if the functions are real.
+ *
+ * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ *
+ * @warning The band widths are stored in the operator. Do not apply the same operator in two calls at the same time.
+ */
 template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, int maxIter = -1, bool absPrec = false);
+
+/**
+ * @brief Apply a convolution operator to all components of a function on adaptive grids
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @param prec Precision of the output function (zero or negative: no refinement)
+ * @param[out] out Output function, its previous content is replaced
+ * @param[in,out] oper Convolution operator, its band widths are changed
+ * @param[in] inp Input function
+ * @param[in] metric Array with 4 x 4 factors. The result for input component i enters output component j with the
+ * factor metric[i][j], where only one input component can contribute to each output component. By default each
+ * component keeps its place
+ * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
+ * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
+ *
+ * @details Each component is computed as in the function for a single @ref FunctionTree. The metadata of the input
+ * function are copied. If the operator is complex, the result is complex, and a real input function is converted first.
+ *
+ * @warning The band widths are stored in the operator. Do not apply the same operator in two calls at the same time.
+ */
 template <int D> void apply(double prec, CompFunction<D> &out, ConvolutionOperator<D> &oper, const CompFunction<D> &inp, const ComplexDouble (*metric)[4] = defaultMetric, int maxIter = -1, bool absPrec = false);
+
+/**
+ * @brief Apply a convolution operator to a function on an adaptive grid, with a precision that depends on the position
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param prec Precision of the output function (zero or negative: no refinement)
+ * @param[in,out] out Output function
+ * @param[in,out] oper Convolution operator, its band widths are changed
+ * @param[in] inp Input function
+ * @param[in,out] precTrees Functions that determine the local precision, their maximum norms are computed
+ * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
+ * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
+ *
+ * @details The operator is applied with the @ref ConvolutionCalculator. The coefficients are computed on the present
+ * grid of the output tree. Nodes with a wavelet norm above the precision are split and their children computed, until
+ * no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor). The contributions of all scales
+ * are added at the end.
+ *
+ * For each node the precision is divided by the largest value of @ref MWNode::getMaxSquareNorm (its square root) of the
+ * functions in @p precTrees. This is useful if the result is multiplied by these functions afterwards: less accuracy is
+ * needed where they are small. Without any function the precision is not changed.
+ *
+ * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ *
+ * @warning The band widths are stored in the operator. Do not apply the same operator in two calls at the same time.
+ */
 template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, FunctionTreeVector<D, T> &precTrees, int maxIter = -1, bool absPrec = false);
+
+/**
+ * @brief Apply a convolution operator to all components of a function, with a precision that depends on the position
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param prec Precision of the output function (zero or negative: no refinement)
+ * @param[out] out Output function, its previous content is replaced
+ * @param[in,out] oper Convolution operator, its band widths are changed
+ * @param[in] inp Input function
+ * @param[in,out] precTrees Array with one vector of functions for each input component, see the function for a single
+ * @ref FunctionTree
+ * @param[in] metric Array with 4 x 4 factors. The result for input component i enters output component j with the
+ * factor metric[i][j], where only one input component can contribute to each output component. Must be given
+ * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
+ * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
+ *
+ * @details Each component is computed as in the function for a single @ref FunctionTree.
+ */
 template <int D, typename T> void apply(double prec, CompFunction<D> &out, ConvolutionOperator<D> &oper, CompFunction<D> &inp, FunctionTreeVector<D, T> *precTrees, ComplexDouble (*metric)[4] = nullptr, int maxIter = -1, bool absPrec = false);
+
+/**
+ * @brief Apply a convolution operator, without the contributions from inside of the unit cell
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param prec Precision of the output function (zero or negative: no refinement)
+ * @param[in,out] out Output function
+ * @param[in,out] oper Convolution operator, its band widths are changed
+ * @param[in] inp Input function
+ * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
+ * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
+ *
+ * @details For periodic systems: only the periodic images of the function outside of the unit cell are used, which
+ * gives the far field. The rest is the same as for the function `apply`. The root scale of the operator must be zero.
+ *
+ * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ *
+ * @warning The band widths are stored in the operator. Do not apply the same operator in two calls at the same time.
+ */
 template <int D, typename T> void apply_far_field(double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, int maxIter = -1, bool absPrec = false);
+
+/**
+ * @brief Apply a convolution operator to all components, without the contributions from inside of the unit cell
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @param prec Precision of the output function (zero or negative: no refinement)
+ * @param[out] out Output function
+ * @param[in,out] oper Convolution operator, its band widths are changed
+ * @param[in] inp Input function
+ * @param[in] metric Array with 4 x 4 factors. The result for input component i enters output component j with the
+ * factor metric[i][j], where only one input component can contribute to each output component. By default each
+ * component keeps its place
+ * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
+ * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
+ *
+ * @details For periodic systems: only the periodic images of the function outside of the unit cell are used, which
+ * gives the far field. The rest is the same as for the function `apply`. The root scale of the operator must be zero.
+ *
+ * @warning The band widths are stored in the operator. Do not apply the same operator in two calls at the same time.
+ */
 template <int D> void apply_far_field(double prec, CompFunction<D> &out, ConvolutionOperator<D> &oper, CompFunction<D> &inp, const ComplexDouble (*metric)[4] = defaultMetric, int maxIter = -1, bool absPrec = false);
+
+/**
+ * @brief Apply a convolution operator, without the contributions from outside of the unit cell
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param prec Precision of the output function (zero or negative: no refinement)
+ * @param[in,out] out Output function
+ * @param[in,out] oper Convolution operator, its band widths are changed
+ * @param[in] inp Input function
+ * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
+ * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
+ *
+ * @details For periodic systems: only the function inside of the unit cell is used, without its periodic images, which
+ * gives the near field. The rest is the same as for the function `apply`. The root scale of the operator must not be
+ * positive.
+ *
+ * @note The calculation starts from the grid that is present in the output tree, which should not contain coefficients.
+ *
+ * @warning The band widths are stored in the operator. Do not apply the same operator in two calls at the same time.
+ */
 template <int D, typename T> void apply_near_field(double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, int maxIter = -1, bool absPrec = false);
+
+/**
+ * @brief Apply a convolution operator to all components, without the contributions from outside of the unit cell
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @param prec Precision of the output function (zero or negative: no refinement)
+ * @param[in,out] out Output function, the trees must exist
+ * @param[in,out] oper Convolution operator, its band widths are changed
+ * @param[in] inp Input function
+ * @param[in] metric Array with 4 x 4 factors. The result for input component i enters output component j with the
+ * factor metric[i][j], where only one input component can contribute to each output component. By default each
+ * component keeps its place
+ * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
+ * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
+ *
+ * @details For periodic systems: only the function inside of the unit cell is used, without its periodic images, which
+ * gives the near field. The rest is the same as for the function `apply`. The root scale of the operator must not be
+ * positive.
+ *
+ * @warning The band widths are stored in the operator. Do not apply the same operator in two calls at the same time.
+ */
 template <int D> void apply_near_field(double prec, CompFunction<D> &out, ConvolutionOperator<D> &oper, CompFunction<D> &inp, const ComplexDouble (*metric)[4] = defaultMetric, int maxIter = -1, bool absPrec = false);
+
+/**
+ * @brief Compute the derivative of a function in one direction
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Output function, should contain only empty root nodes
+ * @param[in,out] oper Derivative operator, its band widths are changed
+ * @param[in] inp Input function
+ * @param dir Direction of the derivative (0, 1 or 2, smaller than D), must always be given
+ *
+ * @details The grid of the result is not adaptive, it follows from that of the input function. For strictly local
+ * operators, e.g. @ref ABGVOperator with a = b = 0, it is a copy of it. For operators that couple neighbouring nodes it
+ * is extended by one node on each side in the direction of the derivative. The operator is applied with the
+ * @ref DerivativeCalculator.
+ *
+ * @warning The band widths are stored in the operator. Do not apply the same operator in two calls at the same time.
+ */
 template <int D, typename T> void apply(FunctionTree<D, T> &out, DerivativeOperator<D> &oper, FunctionTree<D, T> &inp, int dir = -1);
+
+/**
+ * @brief Compute the derivative of all components of a function in one direction
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @param[out] out Output function, its previous content is replaced
+ * @param[in,out] oper Derivative operator, its band widths are changed
+ * @param[in] inp Input function
+ * @param dir Direction of the derivative (0, 1 or 2, smaller than D), must always be given
+ * @param[in] metric Array with 4 x 4 factors. The result for input component i enters output component j with the
+ * factor metric[i][j], where only one input component can contribute to each output component. By default each
+ * component keeps its place
+ *
+ * @details Each component is computed as in the function for a single @ref FunctionTree. The metadata of the input
+ * function are copied.
+ *
+ * @warning The band widths are stored in the operator. Do not apply the same operator in two calls at the same time.
+ */
 template <int D> void apply(CompFunction<D> &out, DerivativeOperator<D> &oper, CompFunction<D> &inp, int dir = -1, const ComplexDouble (*metric)[4] = defaultMetric);
+
+/**
+ * @brief Compute the divergence of a vector function, the sum over d of the derivative of component d in direction d
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Output function, should contain only empty root nodes
+ * @param[in,out] oper Derivative operator, its band widths are changed
+ * @param[in] inp Coefficients and functions, one for each of the D directions
+ *
+ * @details The derivatives are computed separately and added on the union of their grids. Aborts if the length of the
+ * vector is not D.
+ *
+ * @warning The band widths are stored in the operator. Do not apply the same operator in two calls at the same time.
+ */
 template <int D, typename T> void divergence(FunctionTree<D, T> &out, DerivativeOperator<D> &oper, FunctionTreeVector<D, T> &inp);
+
+/**
+ * @brief Compute the divergence of a vector function, currently not implemented
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[out] out Output function
+ * @param[in] oper Derivative operator
+ * @param[in] inp Input functions
+ * @param[in] metric Factors between the components of input and output
+ *
+ * @warning Aborts always.
+ */
 template <int D, typename T> void divergence(CompFunction<D> &out, DerivativeOperator<D> &oper, FunctionTreeVector<D, T> *inp, const ComplexDouble (*metric)[4] = defaultMetric);
+
+/**
+ * @brief Compute the divergence of a vector function, the sum over d of the derivative of component d in direction d
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] out Output function, should contain only empty root nodes
+ * @param[in,out] oper Derivative operator, its band widths are changed
+ * @param[in] inp Pointers to the functions, one for each of the D directions
+ *
+ * @details The derivatives are computed separately and added on the union of their grids. Aborts if the length of the
+ * vector is not D.
+ *
+ * @warning The band widths are stored in the operator. Do not apply the same operator in two calls at the same time.
+ */
 template <int D, typename T> void divergence(FunctionTree<D, T> &out, DerivativeOperator<D> &oper, std::vector<FunctionTree<D, T> *> &inp);
+
+/**
+ * @brief Compute the divergence of a vector function, currently not implemented
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[out] out Output function
+ * @param[in] oper Derivative operator
+ * @param[in] inp Input functions
+ * @param[in] metric Factors between the components of input and output
+ *
+ * @warning Aborts always.
+ */
 template <int D, typename T> void divergence(CompFunction<D> &out, DerivativeOperator<D> &oper, std::vector<FunctionTree<D, T> *> *inp, const ComplexDouble (*metric)[4]  = defaultMetric);
+
+/**
+ * @brief Compute the gradient of a function
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] oper Derivative operator, its band widths are changed
+ * @param[in] inp Input function
+ *
+ * @return Vector with the derivatives in all D directions, with the coefficients 1. The trees are allocated here and
+ * must be deleted by the caller, e.g. with `clear(vec, true)`
+ *
+ * @warning The band widths are stored in the operator. Do not apply the same operator in two calls at the same time.
+ */
 template <int D, typename T> FunctionTreeVector<D, T> gradient(DerivativeOperator<D> &oper, FunctionTree<D, T> &inp);
+
+/**
+ * @brief Compute the gradient of all components of a function in three dimensions
+ * @param[in,out] oper Derivative operator, its band widths are changed
+ * @param[in] inp Input function
+ * @param[in] metric Array with 4 x 4 factors. The result for input component i enters output component j with the
+ * factor metric[i][j], where only one input component can contribute to each output component. By default each
+ * component keeps its place
+ *
+ * @return Vector with pointers to the derivatives in the directions 0, 1 and 2. The functions are allocated here and
+ * must be deleted by the caller
+ *
+ * @warning The band widths are stored in the operator. Do not apply the same operator in two calls at the same time.
+ */
 std::vector<CompFunction<3>*> gradient(DerivativeOperator<3> &oper, CompFunction<3> &inp, const ComplexDouble  (*metric)[4] = defaultMetric);
 // clang-format on
 

@@ -30,49 +30,26 @@
 namespace mrcpp {
 
 /**
- * @file
- * @brief Complex wrapper utilities for multiwavelet trees and operators.
+ * @class ComplexObject
+ * @tparam MWClass Class of the two parts, e.g. @ref FunctionTree or @ref ConvolutionOperator
  *
- * @details
- * This header declares a lightweight wrapper, @ref ComplexObject, that groups
- * pointers to the real and imaginary parts of an object (e.g., a function
- * tree or a convolution operator). It also declares an `apply` routine that
- * applies a (possibly complex) convolution operator to a (possibly complex)
- * function, writing the result to a (possibly complex) output.
+ * @brief Pointers to the real and imaginary part of a function or operator
  *
- * The pattern keeps real and imaginary parts as separate objects for memory
- * locality and to reuse existing real-valued kernels, while allowing users to
- * orchestrate complex arithmetic at a higher level.
+ * @details The two parts are not owned. This is only used by the function `apply` for complex objects that are stored
+ * in two real parts.
  */
-
-/**
- * @brief Aggregates pointers to the real and imaginary parts of an object.
- *
- * @tparam MWClass Underlying class type of the wrapped objects
- *         (e.g., `FunctionTree<D>` or `ConvolutionOperator<D>`).
- *
- * @details
- * The struct is a non-owning pair of pointers. It does **not** manage
- * lifetime—callers must ensure both referenced objects outlive the wrapper.
- *
- * @note
- * The members are intentionally public for ergonomic access in kernels.
- */
-template <typename MWClass>
-struct ComplexObject {
-    /** @brief Pointer to the real component (non-owning). */
-    MWClass* real;
-    /** @brief Pointer to the imaginary component (non-owning). */
-    MWClass* imaginary;
+template <typename MWClass> struct ComplexObject {
+    MWClass *real;      ///< Real part
+    MWClass *imaginary; ///< Imaginary part
 
     /**
-     * @brief Construct from lvalue references to the real and imaginary parts.
-     * @param realPart      Reference to the real component.
-     * @param imaginaryPart Reference to the imaginary component.
+     * @brief Construct the object from two existing parts
+     * @param[in] realPart Real part, must exist as long as this object
+     * @param[in] imaginaryPart Imaginary part, must exist as long as this object
      */
-    ComplexObject(MWClass& realPart, MWClass& imaginaryPart)
-        : real(&realPart)
-        , imaginary(&imaginaryPart) {}
+    ComplexObject(MWClass &realPart, MWClass &imaginaryPart)
+            : real(&realPart)
+            , imaginary(&imaginaryPart) {}
 };
 
 // clang-format off
@@ -80,47 +57,29 @@ struct ComplexObject {
 //template <int D> class ConvolutionOperator;
 
 /**
- * @brief Apply a (complex) convolution operator to a (complex) function.
+ * @brief Apply a complex convolution operator, given as real and imaginary part, to a complex function
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @param prec Precision of the output function (zero or negative: no refinement)
+ * @param[in,out] out Real and imaginary part of the output function
+ * @param[in,out] oper Real and imaginary part of the operator, their band widths are changed
+ * @param[in] inp Real and imaginary part of the input function
+ * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
+ * @param absPrec True: absolute precision, false: precision relative to the norm of the output function
  *
- * @tparam D Spatial dimensionality of the multiwavelet representation.
+ * @details Computes the four combinations of real and imaginary parts, and adds them:
+ * - real part: (real operator) (real input) - (imaginary operator) (imaginary input)
+ * - imaginary part: (imaginary operator) (real input) + (real operator) (imaginary input)
  *
- * @param prec     Target accuracy. If `absPrec == false`, this is interpreted
- *                 as a **relative** tolerance; otherwise as an **absolute** tolerance.
- * @param out      Destination complex function trees (real/imag). On return,
- *                 contains \f$ \text{oper} \{\text{inp}\} \f$ within the requested
- *                 accuracy.
- * @param oper     Complex convolution operator (real/imag components).
- * @param inp      Input complex function trees to be transformed.
- * @param maxIter  Optional cap on internal refinement/iteration steps.
- *                 Use `-1` (default) for the implementation’s automatic choice.
- * @param absPrec  When `true`, treat `prec` as absolute; when `false`, as relative.
+ * The limits of @p maxIter and @p absPrec hold for the applications of the operator, not for the two additions.
  *
- * @pre
- * - `out.real`, `out.imaginary`, `inp.real`, `inp.imaginary`,
- *   `oper.real`, and `oper.imaginary` are non-null and represent
- *   consistent discretizations (same MRA/order/domain).
- *
- * @post
- * - `out` holds the complex result. Implementations typically compute:
- *   \f[
- *     \Re(\text{out}) = \Re(\text{oper})\Re(\text{inp})
- *                      - \Im(\text{oper})\Im(\text{inp}),
- *     \qquad
- *     \Im(\text{out}) = \Re(\text{oper})\Im(\text{inp})
- *                      + \Im(\text{oper})\Re(\text{inp}),
- *   \f]
- *   with adaptive refinement to honor `prec`.
- *
- * @note
- * The exact refinement strategy and stopping criteria are backend-dependent.
- * For reproducibility across runs/nodes, set the relevant MPI/OpenMP controls
- * prior to calling.
+ * @note Only available for D = 1. Operators with complex trees, e.g. @ref TimeEvolutionOperator, are applied with the
+ * function for a single operator and a complex @ref FunctionTree instead.
  */
 template <int D>
 void apply
 (
-    double prec, ComplexObject< FunctionTree<D> >& out,
-    ComplexObject< ConvolutionOperator<D> >& oper, ComplexObject< FunctionTree<D> >& inp,
+    double prec, ComplexObject< FunctionTree<D> > &out,
+    ComplexObject< ConvolutionOperator<D> > &oper, ComplexObject< FunctionTree<D> > &inp,
     int maxIter = -1, bool absPrec = false
 );
 // clang-format on

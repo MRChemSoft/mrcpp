@@ -120,6 +120,7 @@ public:
             this->cplx[i] = nullptr;
         }
     }
+
     CompFunctionData<D> data;        ///< Metadata
     int &Ncomp = data.Ncomp;         ///< Number of components
     int &rank = data.rank;           ///< Index of the function in a vector
@@ -310,7 +311,8 @@ public:
      * @brief Allocate a new tree for one component, set to zero
      * @param i Index of the component (0 to 3), its present tree is deleted
      *
-     * @details Aborts if the default MRA or the type of the function is not set.
+     * @details Aborts if the default MRA or the type of the function is not set. The number of components becomes at
+     * least i + 1. Components with a lower index must be allocated as well before the function is used.
      *
      * @warning For a function in shared memory all ranks of @ref mpi::comm_share must call it, followed by
      * @ref mpi::barrier before one of them changes the function.
@@ -365,11 +367,11 @@ public:
      * memory.
      *
      * Otherwise aborts for a real function that is added to a complex one, and for two real functions if the
-     * coefficient or one of two different prefactors is not real. The coefficient must be real if the other function is
+     * coefficient or one of two different prefactors is not real. Also aborts if the prefactors must be multiplied in
+     * and the components of this function have different ones. The coefficient must be real if the other function is
      * real.
      *
-     * @warning If this function is in shared memory, the other one must be in shared memory as well, or this function
-     * must not be zero.
+     * @warning If this function is in shared memory, it must not be zero.
      */
     void add(ComplexDouble c, CompFunction<D> inp);
 
@@ -434,7 +436,7 @@ public:
      * @param i Index of the component (0 to 3)
      *
      * @details Aborts if the function is not real. If there is no tree, it is allocated and set to zero, which must not
-     * be done by several threads at the same time.
+     * be done by several threads at the same time (see @ref alloc_comp).
      *
      * @return Reference to the tree
      */
@@ -445,7 +447,7 @@ public:
      * @param i Index of the component (0 to 3)
      *
      * @details Aborts if the function is not complex. If there is no tree, it is allocated and set to zero, which must
-     * not be done by several threads at the same time.
+     * not be done by several threads at the same time (see @ref alloc_comp).
      *
      * @return Reference to the tree
      */
@@ -719,8 +721,8 @@ template <int D> void multiply(CompFunction<D> &out, CompFunction<D> &inp_a,
  * @param nrefine Maximum number of times that the grid of the input function is refined where f is too narrow for it
  * @param conjugate Must be false
  *
- * @details See the function for a @ref CompFunctionVector. With MPI only the function of the first worker is used, but
- * its type must be set on all workers. All of them get the result. The input must not be in shared memory.
+ * @details See the function for a @ref CompFunctionVector. With MPI only the tree of the first worker is used, and all
+ * workers get the result. The input must not be in shared memory.
  *
  * @warning Collective: with MPI all workers must call it. With several workers at least one bank is needed
  * (@ref Bank).
@@ -970,7 +972,7 @@ void rotate(CompFunctionVector &Phi, const ComplexMatrix &U, double prec = -1.0)
  * functions are kept, except for the type and the number of components.
  *
  * With MPI the nodes are exchanged by the banks, and each output function is constructed on its owner. On the other
- * workers only its type is set, trees that are already there are not updated (@ref mpi::free_foreign).
+ * workers only its type is set, trees that are already there are deleted or not updated (@ref mpi::free_foreign).
  *
  * @warning Collective: with MPI all workers must call it. With several workers at least one bank is needed
  * (@ref Bank).

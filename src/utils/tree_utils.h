@@ -45,7 +45,7 @@ namespace tree_utils {
  * \f[
  *   \| w \| > \epsilon \, N \, 2^{-f(n+1)/2}
  * \f]
- * where \f$ \epsilon \f$ is the precision and N the norm of the tree, or 1 for absolute precision. Used by the
+ * where \f$ \epsilon \f$ is the precision and N the norm of the tree, or 1 for absolute precision. Used e.g. by the
  * @ref WaveletAdaptor and by @ref FunctionTree::crop.
  *
  * @return True if the node must be split
@@ -59,8 +59,10 @@ template <int D, typename T> bool split_check(const MWNode<D, T> &node, double p
  * @param[in] tree Tree
  * @param[in,out] table Vector to which pointers to the nodes are appended
  *
- * @details Parents come before their children, and the nodes follow the Hilbert curve. For periodic systems the nodes
- * at negative scales come first.
+ * @details The nodes have the order `Hilbert` of the @ref TreeIterator, and parents come before their children. For
+ * periodic systems the nodes above the root nodes come first.
+ *
+ * @warning The nodes belong to the tree: the pointers are valid only until nodes are deleted.
  */
 template <int D, typename T> void make_node_table(MWTree<D, T> &tree, MWNodeVector<D, T> &table);
 
@@ -70,9 +72,11 @@ template <int D, typename T> void make_node_table(MWTree<D, T> &tree, MWNodeVect
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  * @param[in] tree Tree
  * @param[in,out] table Vectors to which pointers to the nodes are appended, normally empty. The first one belongs to
- * the coarsest scale, which is negative for some periodic systems
+ * the coarsest scale of the tree, which is above the root nodes for some periodic systems
  *
- * @details The nodes of each scale follow the Hilbert curve.
+ * @details The nodes of each scale have the same order as in the other version.
+ *
+ * @warning The nodes belong to the tree: the pointers are valid only until nodes are deleted.
  */
 template <int D, typename T> void make_node_table(MWTree<D, T> &tree, std::vector<MWNodeVector<D, T>> &table);
 
@@ -104,8 +108,6 @@ template <int D, typename T> void mw_transform(const MWTree<D, T> &tree, T *coef
  *
  * @details This is the compression step of the multiwavelet transform, the inverse of @ref mw_transform. Only the
  * coefficients are used, the status and the norms of the nodes are not changed.
- *
- * @note Only for D = 3.
  */
 template <typename T> void mw_transform_back(MWTree<3, T> &tree, T *coeff_in, T *coeff_out, int stride);
 

@@ -52,7 +52,11 @@ template <int D, typename T> class MWTree;
  *
  * Before the first call of @ref init the print level is -1, so that nothing is printed at the levels 0 and higher.
  * Messages of the macros `MSG_INFO`, `MSG_WARN`, `MSG_ERROR` and `MSG_ABORT` do not have a level, they are always
- * printed.
+ * printed. In MPI runs a message comes only from the process that calls the macro, and the macros with `_ABORT` end
+ * only this process. The MPI launcher then normally ends the others.
+ *
+ * @warning The settings are shared by all threads and not protected by a lock: change them only outside of parallel
+ * regions. Text that is printed by several threads at the same time can be mixed.
  */
 class Printer final {
 public:
@@ -64,8 +68,10 @@ public:
      * @param[in] file Name of the output file without extension, or `nullptr` for the standard output
      *
      * @details With a file name, each process prints to its own file: `<file>-<rank>.out`, or `<file>.out` if there is
-     * only one process. An existing file is overwritten. Without a file name, only the process with rank 0 prints. With
-     * the default arguments all processes have rank 0, thus all of them print to the standard output.
+     * only one process. An existing file is overwritten. Without a file name, all processes use the standard output,
+     * and the print level is set to -1 for all ranks except 0. These print only messages of the macros and text with a
+     * negative level, unless @ref setPrintLevel is called later. With the default arguments all processes have rank 0,
+     * thus all of them print.
      *
      * Numbers are printed in scientific notation afterwards.
      */
@@ -88,6 +94,10 @@ public:
     /**
      * @brief Set the precision of floating point numbers
      * @param i New precision, in number of digits after the decimal point
+     *
+     * @details Applies to the present output stream, so call it after @ref init. The same holds for @ref setScientific
+     * and @ref setFixed.
+     *
      * @return Old precision
      */
     static int setPrecision(int i) {
@@ -109,7 +119,7 @@ public:
     }
 
     static int getWidth() { return printWidth; }      ///< @return Line width, in number of characters
-    static int getPrecision() { return printPrec; }   ///< @return Precision of floating point numbers, in digits after the decimal point
+    static int getPrecision() { return printPrec; }   ///< @return Precision given to @ref setPrecision, in digits after the decimal point
     static int getPrintLevel() { return printLevel; } ///< @return Print level
 
     static std::ostream *out; ///< Output stream, the standard output by default
@@ -117,7 +127,7 @@ public:
 private:
     static int printWidth; ///< Line width, 60 by default
     static int printLevel; ///< Print level, -1 by default
-    static int printPrec;  ///< Precision of floating point numbers, 12 by default
+    static int printPrec;  ///< Precision given to @ref setPrecision, 12 at the start
     static int printRank;  ///< MPI rank given to @ref init
     static int printSize;  ///< Number of MPI processes given to @ref init
 
@@ -148,7 +158,7 @@ void separator(int level, const char &c, int newlines = 0);
 /**
  * @brief Print a centered title between two lines
  * @param level Print level of the text
- * @param[in] txt Title, must not be longer than the line width
+ * @param[in] txt Title
  * @param newlines Number of empty lines after it
  * @param[in] c Character of the first line, the second one consists of `-`
  */
@@ -256,7 +266,7 @@ template <int D, typename T> void tree(int level, const std::string &txt, const 
         *mrcpp::Printer::out << "Error: " << __func__ << "(), line " << __LINE__ << ": " << STR << std::endl;                             \
     }
 
-/** @brief Print an error message with file, function, line and backtrace, and abort */
+/** @brief Print an error message with file, function and line, and abort. The backtrace is printed to the standard output */
 #define MSG_ABORT(STR)                                                                                                                    \
     {                                                                                                                                     \
         *mrcpp::Printer::out << "Error: " << __FILE__ << ": " << __func__ << "(), line " << __LINE__ << ": " << STR << std::endl;         \
@@ -287,7 +297,7 @@ template <int D, typename T> void tree(int level, const std::string &txt, const 
         abort();                                                                                                                          \
     }
 
-/** @brief Print a message once that this part of the code is experimental and needs testing, and continue */
+/** @brief Print a message once per process that this part of the code is experimental and needs testing, and continue */
 #define NEEDS_TESTING                                                                                                                     \
     {                                                                                                                                     \
         static bool __once = true;                                                                                                        \

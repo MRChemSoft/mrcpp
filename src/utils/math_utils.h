@@ -75,33 +75,29 @@ double factorial(int n);
  */
 int ipow(int m, int e);
 
+/* Tensor products, currently not used */
+
 /**
  * @brief Compute the tensor product (Kronecker product) of two matrices
  * @param[in] A First matrix
  * @param[in] B Second matrix
  * @return Matrix of the blocks \f$ A_{ij} B \f$
- *
- * @note Currently not used.
  */
 Eigen::MatrixXd tensor_product(const Eigen::MatrixXd &A, const Eigen::MatrixXd &B);
 
 /**
  * @brief Compute the tensor product of a matrix and a column vector
- * @param[in] A Matrix, with as many rows as @p B has elements
+ * @param[in] A Matrix
  * @param[in] B Vector
  * @return Matrix of the blocks \f$ B_i A \f$, one below the other
- *
- * @note Currently not used.
  */
 Eigen::MatrixXd tensor_product(const Eigen::MatrixXd &A, const Eigen::VectorXd &B);
 
 /**
  * @brief Compute the tensor product of a column vector and a matrix
  * @param[in] A Vector
- * @param[in] B Matrix, with as many columns as @p A has elements
+ * @param[in] B Matrix
  * @return Matrix of the blocks \f$ A_i B \f$, one below the other
- *
- * @note Currently not used.
  */
 Eigen::MatrixXd tensor_product(const Eigen::VectorXd &A, const Eigen::MatrixXd &B);
 
@@ -110,8 +106,6 @@ Eigen::MatrixXd tensor_product(const Eigen::VectorXd &A, const Eigen::MatrixXd &
  * @param[in] A Column vector
  * @param[in] B Row vector
  * @return Matrix with the elements \f$ A_i B_j \f$
- *
- * @note Currently not used.
  */
 Eigen::MatrixXd tensor_product(const Eigen::VectorXd &A, const Eigen::VectorXd &B);
 
@@ -119,17 +113,13 @@ Eigen::MatrixXd tensor_product(const Eigen::VectorXd &A, const Eigen::VectorXd &
  * @brief Compute the tensor product of a vector with itself, as a vector
  * @param[in] A Vector with n elements
  * @param[out] B Vector with the elements \f$ B_{i n + j} = A_i A_j \f$, must have the size \f$ n^2 \f$
- *
- * @note Currently not used.
  */
 void tensor_self_product(const Eigen::VectorXd &A, Eigen::VectorXd &B);
 
 /**
- * @brief Tensor product of a vector with itself, as a matrix
+ * @brief Fill a matrix with products of the elements of a vector
  * @param[in] A Vector with n elements
  * @param[out] B Matrix, must have the size n x n
- *
- * @note Currently not used.
  */
 void tensor_self_product(const Eigen::VectorXd &A, Eigen::MatrixXd &B);
 
@@ -157,12 +147,12 @@ double matrix_norm_2(const Eigen::MatrixXd &M);
 /**
  * @brief Apply a filter matrix to the first direction of a set of coefficients, and rotate the directions
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
- * @param[in,out] out Output coefficients, \f$ (k+1)^D \f$ elements
+ * @param[in,out] out Output coefficients, \f$ (k+1)^D \f$ elements. Must not overlap with @p in
  * @param[in] in Input coefficients, \f$ (k+1)^D \f$ elements. The index of the first direction runs fastest
  * @param[in] filter Filter matrix of size (k+1) x (k+1)
  * @param kp1 Number of scaling functions per direction, k+1
  * @param kp1_dm1 Number of coefficients for the other directions, \f$ (k+1)^{D-1} \f$
- * @param fac If zero, the output is overwritten, otherwise the result is added to it
+ * @param fac Zero or negative: the output is overwritten, positive: the result is added to it. Not used as a factor
  *
  * @details With the input written as a matrix with k+1 rows, the function computes
  * \f[
@@ -170,8 +160,6 @@ double matrix_norm_2(const Eigen::MatrixXd &M);
  * \f]
  * The transformed direction becomes the last one in the output. After D calls, one for each direction, the original
  * order is restored.
- *
- * @note The result is not multiplied with @p fac.
  */
 template <typename T> void apply_filter(T *out, T *in, const Eigen::MatrixXd &filter, int kp1, int kp1_dm1, double fac);
 

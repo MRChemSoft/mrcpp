@@ -50,12 +50,18 @@ namespace mrcpp {
  * - @ref cubePlot uses the volume spanned by A, B and C, starting from O
  *
  * The first and the last point of each direction lie at the ends of the vector. The function is evaluated with
- * @ref RepresentableFunction::evalf, by several threads at the same time.
+ * @ref RepresentableFunction::evalf.
  *
  * @ref gridPlot does not use the function values and vectors, but shows the nodes of a tree.
  *
  * @note For a @ref FunctionTree only the scaling part of the end nodes is evaluated, see @ref FunctionTree::evalf. To
  * include the wavelet part, refine the grid by one scale before (`refine_grid`).
+ *
+ * @warning The function is evaluated by several threads at the same time. It must not change common data without
+ * protection.
+ *
+ * @warning With MPI each process that calls one of the functions writes the file, and an existing file is overwritten.
+ * Let only one process plot, or use different file names.
  */
 template <int D, typename T> class Plotter {
 public:
@@ -97,7 +103,7 @@ public:
      * @param[in] fname File name without extension
      *
      * @details The root nodes and the end nodes are written as cubes with different colors. The extension is `.grid` by
-     * default.
+     * default. The coordinates in the file are divided by the scaling factors of the world.
      *
      * @note Only implemented for D = 3 and real functions, aborts otherwise.
      */
@@ -105,36 +111,39 @@ public:
 
     /**
      * @brief Write the values of a function along a line to a file
-     * @param[in] npts Number of points along A, at least 2
+     * @param[in] npts Number of points along A
      * @param[in] func Function to be plotted
      * @param[in] fname File name without extension
      *
-     * @details Each line of the file contains the D coordinates of a point and the function value. The extension is
-     * `.line` by default. If the vector is zero, an error message is printed and no file is written.
+     * @details Each line of the file contains the D coordinates of a point and the function value, `(re,im)` for
+     * complex functions. The extension is `.line` by default. If the vector is zero, an error message is printed and no
+     * file is written.
      */
     void linePlot(const std::array<int, 1> &npts, const RepresentableFunction<D, T> &func, const std::string &fname);
 
     /**
      * @brief Write the values of a function on a parallelogram to a file
-     * @param[in] npts Number of points along A and B, at least 2 in each direction
+     * @param[in] npts Number of points along A and B
      * @param[in] func Function to be plotted
      * @param[in] fname File name without extension
      *
-     * @details Each line of the file contains the D coordinates of a point and the function value. The points along B
-     * run fastest. The extension is `.surf` by default. If one of the vectors is zero, an error message is printed and
-     * no file is written.
+     * @details Each line of the file contains the D coordinates of a point and the function value, `(re,im)` for
+     * complex functions. The points along B run fastest. The extension is `.surf` by default. If one of the vectors is
+     * zero, an error message is printed and no file is written.
+     *
+     * @note Only for D = 2 and 3, prints an error message for D = 1.
      */
     void surfPlot(const std::array<int, 2> &npts, const RepresentableFunction<D, T> &func, const std::string &fname);
 
     /**
      * @brief Write the values of a function in a parallelepiped to a cube file
-     * @param[in] npts Number of points along A, B and C, at least 2 in each direction
+     * @param[in] npts Number of points along A, B and C
      * @param[in] func Function to be plotted
      * @param[in] fname File name without extension
      *
      * @details The file has the Gaussian cube format without atoms: origin, number of points and step for each
-     * direction, and then the values. The points along C run fastest. The extension is `.cube` by default. If one of
-     * the vectors is zero, an error message is printed and no file is written.
+     * direction, and then the values, six per line. The points along C run fastest. The extension is `.cube` by
+     * default. If one of the vectors is zero, an error message is printed and no file is written.
      *
      * @note Only implemented for D = 3 and real functions, aborts otherwise.
      */
@@ -149,18 +158,18 @@ public:
     };
 
 protected:
-    Coord<D> O{}; ///< Origin of the plots
-    Coord<D> A{}; ///< First vector, used for all plots of function values
-    Coord<D> B{}; ///< Second vector, used for surface and cube plots
-    Coord<D> C{}; ///< Third vector, used for cube plots
-    std::ofstream fstrm{};                ///< Output file
-    std::ofstream *fout{nullptr};         ///< Pointer to the output file, `nullptr` if none is open
-    std::map<int, std::string> suffix{};  ///< File extension for each type of plot
+    Coord<D> O{};                        ///< Origin of the plots
+    Coord<D> A{};                        ///< First vector, used for all plots of function values
+    Coord<D> B{};                        ///< Second vector, used for surface and cube plots
+    Coord<D> C{};                        ///< Third vector, used for cube plots
+    std::ofstream fstrm{};               ///< Output file
+    std::ofstream *fout{nullptr};        ///< Pointer to the output file, `nullptr` if none is open
+    std::map<int, std::string> suffix{}; ///< File extension for each type of plot
 
     /**
      * @brief Compute the step between two points, such that the points reach from the start to the end of a vector
      * @param[in] vec Vector
-     * @param pts Number of points, at least 2
+     * @param pts Number of points
      * @return Vector divided by the number of intervals
      */
     Coord<D> calcStep(const Coord<D> &vec, int pts) const;
@@ -177,7 +186,8 @@ protected:
      * @brief Compute the points of a surface plot
      * @param pts_a Number of points along A
      * @param pts_b Number of points along B
-     * @return Matrix with one point per row and D columns, the points along B run fastest
+     * @return Matrix with one point per row and D columns, the points along B run fastest. If there are no points, an
+     * error message is printed and the matrix is empty
      */
     Eigen::MatrixXd calcSurfCoordinates(int pts_a, int pts_b) const;
 
@@ -186,7 +196,8 @@ protected:
      * @param pts_a Number of points along A
      * @param pts_b Number of points along B
      * @param pts_c Number of points along C
-     * @return Matrix with one point per row and D columns, the points along C run fastest
+     * @return Matrix with one point per row and D columns, the points along C run fastest. If there are no points, an
+     * error message is printed and the matrix is empty
      */
     Eigen::MatrixXd calcCubeCoordinates(int pts_a, int pts_b, int pts_c) const;
 

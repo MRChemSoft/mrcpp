@@ -37,12 +37,11 @@ using timeT = std::chrono::time_point<std::chrono::high_resolution_clock>; ///< 
  * @brief Records wall time between the execution of two lines of source code
  *
  * @details The timer measures the time between @ref start and @ref stop. With @ref resume further intervals can be
- * added. The time is obtained with @ref elapsed. The functions of the namespace `mrcpp::print` accept a timer directly.
+ * added. The time is obtained with @ref elapsed. The functions
+ * @ref print::footer, @ref print::time and @ref print::tree accept a timer directly.
  *
- * @note One timer must not be changed by several threads at the same time. The calculators have one timer for each
- * thread.
+ * @warning A timer has no lock: it must not be changed by several threads at the same time.
  */
-
 class Timer final {
 public:
     /**
@@ -68,7 +67,7 @@ public:
     void resume();          ///< @brief Continue a stopped timer. Prints a warning if it is running
     void stop();            ///< @brief Stop the timer, and add the last interval to the time. Prints a warning if it is not running
 
-    double elapsed() const; ///< @return Time in seconds. After @ref resume, the timer must be stopped first to get the sum of all intervals
+    double elapsed() const; ///< @return Time in seconds
 
 private:
     bool running{false};    ///< True while the timer is running

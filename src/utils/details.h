@@ -43,6 +43,7 @@ bool directory_exists(std::string path);
 
 /**
  * @brief Find the directory with the files for filters, cross-correlation and derivative operators
+ *
  * @details The first existing directory of these three is taken: the value of the environment variable `MWFILTERS_DIR`,
  * the directory in the source tree of MRCPP, and the directory of the installation. Aborts if none exists.
  *
@@ -52,6 +53,7 @@ std::string find_filters();
 
 /**
  * @brief Get the memory used by this process
+ *
  * @details Reads the size of the data and stack segments from `/proc/self/statm`.
  *
  * @return Memory in kB, or -1 if this file does not exist (systems other than Linux)

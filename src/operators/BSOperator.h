@@ -35,11 +35,13 @@ namespace mrcpp {
  *
  * @brief B-spline derivative operator as defined by Anderson et al., J Comp Phys X 4, 100033 (2019)
  *
- * @details Derivative operator of order one, two or three. Each box couples to its two neighbours in the
- * direction of the derivative. The matrix elements are read from file by the @ref BSCalculator.
+ * @details Derivative operator of order one, two or three. The function is projected onto B-splines before the derivative is
+ * taken, which removes the discontinuities between the boxes. Each box couples to its two neighbours in the direction of the
+ * derivative. At the edge
+ * of a non-periodic world the missing neighbour counts as zero, in a periodic world it is the periodic image.
+ * The matrix elements are read from file by the @ref BSCalculator.
  *
- * @note This is the recommended derivative operator only for smooth functions. Use the @ref ABGVOperator if the function has
- * known cusps or discontinuities.
+ * @note Recommended for smooth functions only. Use the @ref ABGVOperator for functions with cusps or discontinuities.
  */
 template <int D> class BSOperator final : public DerivativeOperator<D> {
 public:

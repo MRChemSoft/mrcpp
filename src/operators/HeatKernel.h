@@ -40,7 +40,8 @@ namespace mrcpp {
  * \f[
  *   K_t(r) = \frac{1}{(4 \pi t)^{D/2}} \exp \left( - \frac{|r|^2}{4t} \right) , \qquad t > 0
  * \f]
- * The integral over the D-dimensional space is 1. The kernel is used by the @ref HeatOperator.
+ * The integral over the D-dimensional space is 1. The kernel is used by the @ref HeatOperator. It is stored as a one-dimensional
+ * expansion in r, as required by the @ref ConvolutionOperator.
  */
 template <int D> class HeatKernel final : public GaussExp<1> {
 public:

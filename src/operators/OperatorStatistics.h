@@ -38,14 +38,14 @@ namespace mrcpp {
  * @brief Counters for the nodes and components involved in the application of an operator
  *
  * @details Each @ref ConvolutionCalculator and @ref DerivativeCalculator has one object of this class. It counts the output nodes
- * g and the contributions from the input nodes f, in total and for each pair of components. There is one set of counters for
- * each thread, they are added up by @ref flushNodeCounters. Only the sums are printed.
+ * g and the contributions from the input nodes f, in total and for each pair of components. The counters are kept
+ * separately for each thread and added up by @ref flushNodeCounters. Only the sums are printed.
  *
  * The calculators print the result in their destructor at print level 10.
  */
 class OperatorStatistics final {
 public:
-    OperatorStatistics();  ///< @brief Allocate one set of counters for each OpenMP thread
+    OperatorStatistics();  ///< @brief Allocate `mrcpp_get_max_threads()` sets of counters
     ~OperatorStatistics(); ///< @brief Free the counters
 
     /**

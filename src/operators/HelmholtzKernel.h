@@ -44,8 +44,11 @@ namespace mrcpp {
  * \f[
  *   \alpha_m = h \, \frac{2}{\sqrt{\pi}} \, \exp \left( - \frac{\mu^2}{4} e^{-2 s_m} + s_m \right)
  * \f]
- * where h is the distance between the points. The first and the last coefficient are divided by two. The kernel is used by
- * the @ref HelmholtzOperator.
+ * where h is the distance between the points. The first and the last coefficient are divided by two.
+ *
+ * The expansion approximates the kernel only down to the smallest distance, and it is finite at r = 0. The kernel is used
+ * by the @ref HelmholtzOperator. It is stored as a one-dimensional
+ * expansion in r, as required by the @ref ConvolutionOperator.
  */
 class HelmholtzKernel final : public GaussExp<1> {
 public:
@@ -53,12 +56,11 @@ public:
      * @brief Construct the expansion for a given range of distances
      * @param mu Exponential parameter \f$ \mu > 0 \f$
      * @param epsilon Precision, determines the integration limits and the distance between the points
-     * @param r_min Smallest distance
+     * @param r_min Smallest distance, larger than zero
      * @param r_max Largest distance
      *
-     * @details The expansion is constructed for the range from r_min/r_max to 1 and then scaled with @p r_max. The number of
-     * Gaussians increases when the precision becomes tighter or the range becomes larger. Aborts if it exceeds
-     * `MaxSepRank`.
+     * @details The number of Gaussians increases when @p epsilon, @p r_min or @p mu becomes smaller. It does not depend on
+     * @p r_max, since the kernel decays exponentially. Aborts if it exceeds `MaxSepRank`.
      */
     HelmholtzKernel(double mu, double epsilon, double r_min, double r_max);
 };

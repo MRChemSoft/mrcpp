@@ -46,6 +46,8 @@ namespace mrcpp {
  *
  * @note Unlike for the @ref ConvolutionOperator, no precision is needed to apply these operators: the grid of the result follows
  * from the grid of the input function.
+ *
+ * @warning Construct operators outside of parallel regions. The constructors use OpenMP themselves and load caches.
  */
 template <int D> class DerivativeOperator : public MWOperator<D> {
 public:

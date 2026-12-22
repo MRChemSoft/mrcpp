@@ -55,6 +55,8 @@ public:
      * @param prec Build precision
      *
      * @details The Gaussian expansion is constructed with the precision @p prec / 10, the operator trees with @p prec.
+     *
+     * @warning Not for periodic worlds. Use the constructor with @p root and @p reach there.
      */
     HelmholtzOperator(const MultiResolutionAnalysis<3> &mra, double m, double prec);
 
@@ -66,9 +68,10 @@ public:
      * @param root Root scale of the operator
      * @param reach Largest distance at the root scale in number of boxes
      *
-     * @details Used for periodic systems, where the root scale can be coarser than that of the world. The kernel then covers
-     * larger distances, which follow from the root scale and the reach. The Gaussian expansion is constructed with the
-     * precision @p prec / 100, the operator trees with @p prec.
+     * @details Used for periodic worlds. The input function is taken from the world box and its periodic images, within the world
+     * box enlarged by the factor @p reach at the scale @p root. A larger reach or a coarser root scale includes more images.
+     *
+     * The Gaussian expansion is constructed with the precision @p prec / 100, the operator trees with @p prec.
      */
     HelmholtzOperator(const MultiResolutionAnalysis<3> &mra, double m, double prec, int root, int reach = 1);
     HelmholtzOperator(const HelmholtzOperator &oper) = delete;

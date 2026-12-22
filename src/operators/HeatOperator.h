@@ -52,6 +52,8 @@ public:
      * @param prec Build precision
      *
      * @details The Gaussian is projected with the precision @p prec / 10, the operator tree is built with @p prec.
+     *
+     * @warning Not for periodic worlds. Use the constructor with @p root and @p reach there.
      */
     HeatOperator(const MultiResolutionAnalysis<D> &mra, double t, double prec);
 
@@ -63,8 +65,10 @@ public:
      * @param root Root scale of the operator
      * @param reach Largest distance at the root scale in number of boxes
      *
-     * @details Used for periodic systems, where the root scale can be coarser than that of the world. The Gaussian is
-     * projected with the precision @p prec / 100, the operator tree is built with @p prec.
+     * @details Used for periodic worlds. The input function is taken from the world box and its periodic images, within the world
+     * box enlarged by the factor @p reach at the scale @p root. A larger reach or a coarser root scale includes more images.
+     *
+     * The Gaussian is projected with the precision @p prec / 100, the operator tree is built with @p prec.
      */
     HeatOperator(const MultiResolutionAnalysis<D> &mra, double t, double prec, int root, int reach = 1);
     HeatOperator(const HeatOperator &oper) = delete;

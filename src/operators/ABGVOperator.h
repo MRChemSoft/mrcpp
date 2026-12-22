@@ -41,7 +41,8 @@ namespace mrcpp {
  * \f[
  *   f(x_{right}) = (1-a) \, f_{box} + a \, f_{neighbour} , \qquad f(x_{left}) = (1-b) \, f_{box} + b \, f_{neighbour}
  * \f]
- * The matrix elements are computed by the @ref ABGVCalculator.
+ * At the edge of a non-periodic world the missing neighbour counts as zero, in a periodic world it is the periodic image. The
+ * matrix elements are computed by the @ref ABGVCalculator.
  *
  * @note This is the recommended derivative operator for functions with cusps or discontinuities. The @ref BSOperator is
  * recommended for smooth functions.

@@ -43,18 +43,22 @@ namespace mrcpp {
  * \f[
  *   \alpha_m = h \, \frac{4}{\sqrt{\pi}} \, \frac{\cosh s_m}{1 + e^{-\sinh s_m}}
  * \f]
- * where h is the distance between the points. The first and the last coefficient are divided by two. The kernel is used by
- * the @ref PoissonOperator.
+ * where h is the distance between the points. The first and the last coefficient are divided by two. These values hold for
+ * distances in units of the largest distance r_max. The stored exponents are divided by r_max^2 and the coefficients by r_max.
+ *
+ * The expansion approximates 1/r only between the smallest and the largest distance, and it is finite at r = 0. The kernel is
+ * used by the @ref PoissonOperator. It is stored as a one-dimensional
+ * expansion in r, as required by the @ref ConvolutionOperator.
  */
 class PoissonKernel final : public GaussExp<1> {
 public:
     /**
      * @brief Construct the expansion for a given range of distances
      * @param epsilon Precision, determines the integration limits and the distance between the points
-     * @param r_min Smallest distance
+     * @param r_min Smallest distance, larger than zero
      * @param r_max Largest distance
      *
-     * @details The expansion is constructed for the range from r_min/r_max to 1 and then scaled with @p r_max. The number of
+     * @details The expansion is constructed for the range from r_min/r_max to 1 and then scaled. The number of
      * Gaussians increases when the precision becomes tighter or the range becomes larger. Aborts if it exceeds
      * `MaxSepRank`.
      */

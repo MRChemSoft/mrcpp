@@ -72,6 +72,8 @@ public:
      *
      * @details The operator covers the whole world box. The operator trees are built with the precision @p prec, the Gaussians
      * are projected with @p prec / 10.
+     *
+     * @warning Not for periodic worlds. Use the constructor with @p root and @p reach there.
      */
     ConvolutionOperator(const MultiResolutionAnalysis<D> &mra, GaussExp<1> &kernel, double prec);
 
@@ -83,8 +85,10 @@ public:
      * @param root Root scale of the operator
      * @param reach Largest distance at the root scale in number of boxes
      *
-     * @details Used for periodic systems, where the root scale can be coarser than that of the world. The operator trees are
-     * built with the precision @p prec, the Gaussians are projected with @p prec / 100.
+     * @details Used for periodic worlds. The input function is taken from the world box and its periodic images, within the world
+     * box enlarged by the factor @p reach at the scale @p root. A larger reach or a coarser root scale includes more images.
+     *
+     * The operator trees are built with the precision @p prec, the Gaussians are projected with @p prec / 100.
      */
     ConvolutionOperator(const MultiResolutionAnalysis<D> &mra, GaussExp<1> &kernel, double prec, int root, int reach);
     ConvolutionOperator(const ConvolutionOperator &oper) = delete;

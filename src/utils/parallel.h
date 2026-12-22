@@ -118,14 +118,14 @@ bool my_func(int j);
 
 /**
  * @brief Check whether a function belongs to this worker
- * @param[in] func Function, its index is given by `CompFunction::rank`
+ * @param[in] func Function, its index is given by @ref CompFunction::rank
  * @return True if it belongs to this worker
  */
 bool my_func(const CompFunction<3> &func);
 
 /**
  * @brief Check whether a function belongs to this worker
- * @param[in] func Pointer to the function, its index is given by `CompFunction::rank`
+ * @param[in] func Pointer to the function, its index is given by @ref CompFunction::rank
  * @return True if it belongs to this worker
  */
 bool my_func(CompFunction<3> *func);
@@ -134,7 +134,7 @@ bool my_func(CompFunction<3> *func);
 
 /**
  * @brief Delete the trees of all functions that do not belong to this worker
- * @param[in,out] Phi Vector of functions. The owner is given by `CompFunction::rank`, not by the position
+ * @param[in,out] Phi Vector of functions. The owner is given by @ref CompFunction::rank, not by the position
  */
 void free_foreign(CompFunctionVector &Phi);
 
@@ -161,8 +161,8 @@ void send_function(const CompFunction<3> &func, int dst, int tag, MPI_Comm comm 
  * @param tag First tag of the messages with the trees, the same as in @ref send_function
  * @param comm Communicator, by default all workers
  *
- * @details All metadata are overwritten, including the index `CompFunction::rank`, which determines to which worker the
- * function belongs, and the flag for shared memory. Does nothing without MPI.
+ * @details All metadata are overwritten, including the index @ref CompFunction::rank, which determines to which worker
+ * the function belongs, and the flag for shared memory. Does nothing without MPI.
  *
  * @warning Do not receive into a function in shared memory.
  */
@@ -184,7 +184,8 @@ void share_function(CompFunction<3> &func, int src, int tag, MPI_Comm comm);
 
 /**
  * @brief Sum a function over all ranks, with the result on rank 0
- * @param prec Absolute precision for `CompFunction::crop`, which is called after each addition (negative: no cropping)
+ * @param prec Absolute precision for @ref CompFunction::crop, which is called after each addition (negative: no
+ * cropping)
  * @param[in,out] func Contribution of this rank, on rank 0 replaced by the sum
  * @param comm Communicator
  *

@@ -47,7 +47,7 @@
 
 namespace mrcpp {
 
-template <int D> MultiResolutionAnalysis<D> *defaultCompMRA = nullptr; // Global MRA
+template <int D> MultiResolutionAnalysis<D> *defaultCompMRA = nullptr; ///< Default MRA for new trees
 
 template <int D> CompFunction<D>::CompFunction(MultiResolutionAnalysis<D> &mra) {
     defaultCompMRA<D> = &mra;
@@ -116,22 +116,12 @@ template <int D> CompFunction<D>::CompFunction(const CompFunctionData<D> &indata
         this->free();
 }
 
-/** @brief Copy constructor
- *
- * Shallow copy: meta data is copied along with the component pointers,
- * NO transfer of ownership.
- */
 template <int D> CompFunction<D>::CompFunction(const CompFunction<D> &compfunc) {
     func_ptr = compfunc.func_ptr;
     CompD = func_ptr->real;
     CompC = func_ptr->cplx;
 }
 
-/** @brief Copy constructor
- *
- * Shallow copy: meta data is copied along with the component pointers,
- * NO transfer of ownership.
- */
 template <int D> CompFunction<D> &CompFunction<D>::operator=(const CompFunction<D> &compfunc) {
     if (this != &compfunc) {
         func_ptr = compfunc.func_ptr;
@@ -142,10 +132,6 @@ template <int D> CompFunction<D> &CompFunction<D>::operator=(const CompFunction<
 }
 
 template <int D>
-/** @brief Parameter copy
- *
- * Returns a copy without defined trees.
- */
 CompFunction<D> CompFunction<D>::paramCopy(bool alloc) const {
     CompFunction<D> out(func_ptr->data, alloc);
     // we do not copy tree sizes:
@@ -322,11 +308,6 @@ template <int D> int CompFunction<D>::getNNodes() const {
     return nNodes;
 }
 
-/** @brief Soft complex conjugate
- *
- * Will use complex conjugate in operations (add, multiply etc.)
- * Does change the state (conj flag), but does not actively change all coefficients.
- */
 template <int D> void CompFunction<D>::dagger() {
     func_ptr->data.conj = not(func_ptr->data.conj);
     for (int i = 0; i < Ncomp(); i++) {
@@ -388,11 +369,6 @@ template <int D> void CompFunction<D>::setCplx(FunctionTree<D, ComplexDouble> *t
     }
 }
 
-/** @brief In place addition.
- *
- * Output is extended to union grid.
- *
- */
 template <int D> void CompFunction<D>::add(ComplexDouble c, CompFunction<D> inp) {
     if (inp.getSquareNorm() < MachineZero) {
         // nothing to add
@@ -494,7 +470,6 @@ template <int D> int CompFunction<D>::crop(double prec, bool absPrec) {
     return nChunksremoved;
 }
 
-/** @brief In place multiply with scalar. Fully in-place.*/
 template <int D> void CompFunction<D>::rescale(ComplexDouble c) {
     bool need_to_rescale = not(isShared()) or mpi::share_master();
     bool need_complex_functions = ((abs(c.imag()) > MachineZero) and isreal());
@@ -527,10 +502,6 @@ template class CompFunction<1>;
 template class CompFunction<2>;
 template class CompFunction<3>;
 
-/** @brief Deep copy that changes type from real to complex
- *
- * Deep copy: makes an exact copy with type complex from a real input
- */
 template <int D> void CopyToComplex(CompFunction<D> &out, const CompFunction<D> &inp) {
     out.func_ptr->data = inp.func_ptr->data;
     out.defcomplex();
@@ -547,10 +518,6 @@ template <int D> void CopyToComplex(CompFunction<D> &out, const CompFunction<D> 
     }
 }
 
-/** @brief Deep copy
- *
- * Deep copy: meta data is copied along with the content of each component.
- */
 template <int D> void deep_copy(CompFunction<D> *out, const CompFunction<D> &inp) {
     out->func_ptr->data = inp.func_ptr->data;
     out->alloc(inp.Ncomp());
@@ -564,10 +531,6 @@ template <int D> void deep_copy(CompFunction<D> *out, const CompFunction<D> &inp
     }
 }
 
-/** @brief Deep copy
- *
- * Deep copy: meta func_ptr->data is copied along with the content of each component.
- */
 template <int D> void deep_copy(CompFunction<D> &out, const CompFunction<D> &inp) {
     out.func_ptr->data = inp.func_ptr->data;
     out.alloc(inp.Ncomp());
@@ -581,11 +544,6 @@ template <int D> void deep_copy(CompFunction<D> &out, const CompFunction<D> &inp
     }
 }
 
-/** @brief out = a*inp_a + b*inp_b
- *
- * Recast into linear_combination.
- *
- */
 template <int D> void add(CompFunction<D> &out, ComplexDouble a, CompFunction<D> inp_a, ComplexDouble b, CompFunction<D> inp_b, double prec, bool conjugate) {
     std::vector<ComplexDouble> coefs(2);
     coefs[0] = a;
@@ -598,10 +556,6 @@ template <int D> void add(CompFunction<D> &out, ComplexDouble a, CompFunction<D>
     linear_combination(out, coefs, funcs, prec, conjugate);
 }
 
-/** @brief out = c_0*inp_0 + c_1*inp_1 + ... + c_N*inp_N
- *
- * OMP parallel, but not MPI parallel
- */
 template <int D> void linear_combination(CompFunction<D> &out, const std::vector<ComplexDouble> &c, std::vector<CompFunction<D>> &inp, double prec, bool conjugate) {
     double thrs = MachineZero;
     bool need_to_add = not(out.isShared()) or mpi::share_master();
@@ -667,11 +621,6 @@ template <int D> void linear_combination(CompFunction<D> &out, const std::vector
     }
 }
 
-/** @brief out = conj(inp) * inp
- *
- *  Note that output is always real
- *
- */
 template <int D> void make_density(CompFunction<D> &out, CompFunction<D> inp, double prec) {
     multiply(prec, out, 1.0, inp, inp, -1, false, false, true);
     if (out.iscomplex()) {
@@ -687,17 +636,10 @@ template <int D> void make_density(CompFunction<D> &out, CompFunction<D> inp, do
 }
 
 
-/** @brief out = inp_a * inp_b
- *
- */
 template <int D> void multiply(CompFunction<D> &out, CompFunction<D> inp_a, CompFunction<D> inp_b, double prec, bool absPrec, bool useMaxNorms, bool conjugate) {
     multiply(prec, out, 1.0, inp_a, inp_b, -1, absPrec, useMaxNorms, conjugate);
 }
 
-/** @brief out = inp_a * inp_b
- *  Takes conjugate of inp_a if conjugate=true
- *  In case of mixed real/complex inputs, the real functions are converted into complex functions.
- */
 template <int D> void multiply(double prec, CompFunction<D> &out, double coef, CompFunction<D> inp_a, CompFunction<D> inp_b, int maxIter, bool absPrec, bool useMaxNorms, bool conjugate) {
     if (inp_b.func_ptr->conj) MSG_ABORT("Not implemented");
     if (inp_a.func_ptr->conj) conjugate = (not conjugate);
@@ -796,10 +738,6 @@ template <int D> void multiply(double prec, CompFunction<D> &out, double coef, C
     mpi::share_function(out, 0, 9911, mpi::comm_share);
 }
 
-/** @brief out = inp_a * f
- *
- *  Only one component is multiplied
- */
 template <int D> void multiply(CompFunction<D> &out, CompFunction<D> &inp_a, RepresentableFunction<D, double> &f, double prec, int nrefine, bool conjugate) {
     if (inp_a.Ncomp() > 1) MSG_ABORT("Not implemented");
     if (inp_a.isreal() != 1) MSG_ABORT("Not implemented");
@@ -812,10 +750,6 @@ template <int D> void multiply(CompFunction<D> &out, CompFunction<D> &inp_a, Rep
     //    multiply(out, *inp_a.CompD[0], f, prec, nrefine, conjugate);
 }
 
-/** @brief out = inp_a * f
- *
- *  Only one component is multiplied
- */
 template <int D> void multiply(CompFunction<D> &out, CompFunction<D> &inp_a, RepresentableFunction<D, ComplexDouble> &f, double prec, int nrefine, bool conjugate) {
     MSG_ABORT("Not implemented");
     (void)f;
@@ -831,9 +765,6 @@ template <int D> void multiply(CompFunction<D> &out, CompFunction<D> &inp_a, Rep
     out = CompVecOut[0];
 }
 
-/** @brief out = inp_a * f
- *
- */
 template <int D> void multiply(CompFunction<D> &out, FunctionTree<D, double> &inp_a, RepresentableFunction<D, double> &f, double prec, int nrefine, bool conjugate) {
     CompFunction<D> func_a;
     func_a.func_ptr->isreal = 1;
@@ -852,12 +783,6 @@ template <int D> void multiply(CompFunction<D> &out, FunctionTree<D, ComplexDoub
     func_a.CompC[0] = nullptr;
 }
 
-/** @brief Compute <bra|ket> = int bra^\dag(r) * ket(r) dr.
- *
- *  Sum of component dots.
- *  Notice that the <bra| position is complex conjugated in the tree multiplication.
- *
- */
 template <int D> ComplexDouble dot(CompFunction<D> bra, CompFunction<D> ket) {
     if (bra.func_ptr->conj or ket.func_ptr->conj) MSG_ABORT("Not implemented");
     ComplexDouble dotprodtot = 0.0;
@@ -879,10 +804,6 @@ template <int D> ComplexDouble dot(CompFunction<D> bra, CompFunction<D> ket) {
     return dotprodtot;
 }
 
-/** @brief Compute  <bra|ket> = int |bra^\dag(r)| * |ket(r)| dr.
- *
- *  sum of components
- */
 template <int D> double node_norm_dot(CompFunction<D> bra, CompFunction<D> ket) {
     double dotprodtot = 0.0;
     for (int comp = 0; comp < bra.Ncomp(); comp++) {
@@ -968,13 +889,12 @@ void CompFunctionVector::distribute() {
     for (size_t i = 0; i < this->size(); i++) (*this)[i].func_ptr->rank = i;
 }
 
-/** @brief Make a linear combination of functions
- *
- * Uses "local" representation: treats one node at a time.
- * For each node, all functions are transformed simultaneously
- * by a dense matrix multiplication.
- * Phi input functions, Psi output functions
- * Phi and Psi are complex.
+/**
+ * @brief Compute linear combinations of complex functions, see `rotate`
+ * @param[in] Phi Input functions
+ * @param[in] U Matrix
+ * @param[in,out] Psi Output functions
+ * @param prec Absolute precision (negative: keep all nodes)
  */
 void rotate_cplx(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVector &Psi, double prec) {
 
@@ -1267,14 +1187,6 @@ void rotate_cplx(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVe
     }
 }
 
-/** @brief Make a linear combination of functions
- *
- * Uses "local" representation: treats one node at a time.
- * For each node, all functions are transformed simultaneously
- * by a dense matrix multiplication.
- * Phi input functions, Psi output functions
- *
- */
 void rotate(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVector &Psi, double prec) {
 
     if (Phi[0].iscomplex()) {
@@ -1573,8 +1485,12 @@ void rotate(CompFunctionVector &Phi, const ComplexMatrix &U, double prec) {
     return;
 }
 
-/** @brief Save all nodes in bank; identify them using serialIx from refTree
- * shift is a shift applied in the id
+/**
+ * @brief Store the coefficients of all functions that belong to this worker in the banks, see CompFunction.h
+ * @param[in] Phi Functions
+ * @param[in] refTree Tree that contains the grids of all functions
+ * @param[in,out] account Account for the data
+ * @param sizes Number of coefficients for each node (zero or negative: only what is needed)
  */
 void save_nodes(CompFunctionVector &Phi, FunctionTree<3> &refTree, BankAccount &account, int sizes) {
     int sizecoeff = (1 << refTree.getDim()) * refTree.getKp1_d();
@@ -1625,15 +1541,6 @@ void save_nodes(CompFunctionVector &Phi, FunctionTree<3> &refTree, BankAccount &
     }
 }
 
-/** @brief Multiply all orbitals with a function
- *
- * @param Phi: orbitals to multiply
- * @param f  : function to multiply
- *
- * Computes the product of each orbital with a function
- * in parallel using a local representation.
- * Input trees are extended by one scale at most.
- */
 CompFunctionVector multiply(CompFunctionVector &Phi, RepresentableFunction<3> &f, double prec, CompFunction<3> *Func, int nrefine, bool all) {
     int N = Phi.size();
     const int D = 3;
@@ -1974,25 +1881,16 @@ ComplexVector dot(CompFunctionVector &Bra, CompFunctionVector &Ket) {
     return result;
 }
 
-/** @brief Compute Löwdin orthonormalization matrix
- *
- * @param Phi: orbitals to orthonomalize
- *
- * Computes the inverse square root of the orbital overlap matrix S^(-1/2)
- */
 ComplexMatrix calc_lowdin_matrix(CompFunctionVector &Phi) {
     ComplexMatrix S_tilde = calc_overlap_matrix(Phi);
     ComplexMatrix S_m12 = math_utils::hermitian_matrix_pow(S_tilde, -1.0 / 2.0);
     return S_m12;
 }
 
-/** @brief Orbital transformation out_j = sum_i inp_i*U_ij
- *
- * NOTE: OrbitalVector is considered a ROW vector, so rotation
- *       means matrix multiplication from the right
- *
- * MPI: Rank distribution of output vector is the same as input vector
- *
+/**
+ * @brief Compute the overlap matrix of complex functions, see `calc_overlap_matrix`
+ * @param[in] BraKet Functions
+ * @return Overlap matrix, the same on all workers
  */
 ComplexMatrix calc_overlap_matrix_cplx(CompFunctionVector &BraKet) {
     int N = BraKet.size();
@@ -2287,9 +2185,12 @@ ComplexMatrix calc_overlap_matrix(CompFunctionVector &BraKet) {
     return S;
 }
 
-/** @brief Compute the overlap matrix S_ij = <bra_i|ket_j>
- *
- *  Will take the conjugate of bra before integrating
+/**
+ * @brief Compute the overlap matrix between two sets of functions, at least one of them complex, see
+ * `calc_overlap_matrix`
+ * @param[in] Bra First functions, their complex conjugates are used
+ * @param[in] Ket Second functions
+ * @return Overlap matrix, the same on all workers
  */
 ComplexMatrix calc_overlap_matrix_cplx(CompFunctionVector &Bra, CompFunctionVector &Ket) {
     mrcpp::mpi::barrier(mrcpp::mpi::comm_wrk); // for consistent timings
@@ -2547,9 +2448,6 @@ ComplexMatrix calc_overlap_matrix_cplx(CompFunctionVector &Bra, CompFunctionVect
     return S;
 }
 
-/** @brief Compute the overlap matrix S_ij = <bra_i|ket_j>
- *
- */
 ComplexMatrix calc_overlap_matrix(CompFunctionVector &Bra, CompFunctionVector &Ket) {
 
     if (Bra[0].iscomplex() or Ket[0].iscomplex()) { return calc_overlap_matrix_cplx(Bra, Ket); }
@@ -2739,9 +2637,6 @@ ComplexMatrix calc_overlap_matrix(CompFunctionVector &Bra, CompFunctionVector &K
     return S;
 }
 
-/** @brief Orthogonalize the functions in Bra against all orbitals in Ket
- *
- */
 void orthogonalize(double prec, CompFunctionVector &Bra, CompFunctionVector &Ket) {
     // TODO: generalize for cases where Ket functions are not orthogonal to each other?
     ComplexMatrix S = calc_overlap_matrix(Bra, Ket);
@@ -2763,9 +2658,6 @@ void orthogonalize(double prec, CompFunctionVector &Bra, CompFunctionVector &Ket
     }
 }
 
-/** @brief Orthogonalize the Bra against Ket
- *
- */
 template <int D> void orthogonalize(double prec, CompFunction<D> &Bra, CompFunction<D> &Ket) {
     (void) prec;
     ComplexDouble overlap = dot(Bra, Ket);

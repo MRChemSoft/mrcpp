@@ -42,9 +42,6 @@
 
 namespace mrcpp {
 
-/** generate an approximation of the 3d poisson kernel expanded in
- * gaussian functions this routine assumes that the expansion be centered
- */
 PoissonKernel::PoissonKernel(double epsilon, double r_min, double r_max)
         : GaussExp<1>() {
     // Constructed on [rMin/rMax, 1.0], and then rescaled to [rMin,rMax]

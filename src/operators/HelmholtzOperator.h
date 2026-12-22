@@ -23,18 +23,6 @@
  * <https://mrcpp.readthedocs.io/>
  */
 
-/**
- * @file HelmholtzOperator.h
- * @brief Declaration of a 3D separable convolution operator for the Helmholtz/Yukawa kernel.
- *
- * @details
- * This header declares @ref mrcpp::HelmholtzOperator, a specialized
- * @ref ConvolutionOperator that applies the screened Coulomb (Yukawa) Green's function
- * in three spatial dimensions via a Gaussian expansion. The radial kernel
- * \f$ e^{-\mu r}/r \f$ is approximated as a finite sum of 1D Gaussians, enabling
- * separated application across Cartesian coordinates in the MRCPP multiwavelet basis.
- */
-
 #pragma once
 
 #include "ConvolutionOperator.h"
@@ -43,73 +31,48 @@ namespace mrcpp {
 
 /**
  * @class HelmholtzOperator
- * @ingroup operators
  *
- * @brief Separable 3D convolution approximating the Helmholtz (Yukawa) Green's function.
+ * @brief Convolution with the Green's function of the bound-state Helmholtz equation
  *
- * @details
- * The continuous kernel
+ * @details The operator computes the convolution
  * \f[
- *   H(\mathbf r - \mathbf r') = \frac{e^{-\mu \lvert \mathbf r - \mathbf r' \rvert}}
- *                                     {\lvert \mathbf r - \mathbf r' \rvert}
+ *   g(r) = \int \frac{e^{-\mu |r-r'|}}{|r-r'|} \, f(r') \, dr'
  * \f]
- * is approximated by a Gaussian sum
+ * This is the solution of the equation \f$ (-\nabla^2 + \mu^2) g = 4 \pi f \f$. To make the operator separable in the
+ * Cartesian directions, the kernel is approximated by a sum of Gaussians (@ref HelmholtzKernel):
  * \f[
- *   H(\mathbf r - \mathbf r')
- *   \;\approx\;
- *   \sum_{m=1}^{M} \alpha_m \exp\!\big( -\beta_m \lvert \mathbf r - \mathbf r' \rvert^2 \big),
+ *   \frac{e^{-\mu |r-r'|}}{|r-r'|} \approx \sum_{m=1}^M \alpha_m \exp \left( - \beta_m |r-r'|^2 \right)
  * \f]
- * which admits a *separable* representation in Cartesian coordinates, allowing the
- * operator to be assembled as a tensor product of 1D convolution blocks within the
- * MRCPP framework. The expansion coefficients \f$ \alpha_m, \beta_m \f$ and the
- * separation rank \f$ M \f$ are chosen internally based on the requested build
- * precision.
  *
- * ### Usage notes
- * - This class is a convenience wrapper that constructs the Gaussian expansion and
- *   the corresponding multiwavelet operator trees; application is handled by the
- *   @ref ConvolutionOperator base.
- * - For periodic worlds and explicit scale control, use the constructor that accepts
- *   @p root and @p reach (see below).
- *
- * @see ConvolutionOperator, HelmholtzKernel
+ * @note The factor \f$ 1/(4\pi) \f$ is not included in the kernel.
  */
 class HelmholtzOperator final : public ConvolutionOperator<3> {
 public:
     /**
-     * @brief Build a Helmholtz (Yukawa) convolution operator on the default scale window.
+     * @brief Construct the operator for distances up to the diagonal of the world box
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param m Exponential parameter \f$ \mu > 0 \f$
+     * @param prec Build precision
      *
-     * @param mra  3D @ref MultiResolutionAnalysis defining domain and basis.
-     * @param m    Screening parameter \f$ \mu > 0 \f$ of the Yukawa kernel.
-     * @param prec Target build precision controlling the Gaussian expansion accuracy
-     *             and operator assembly tolerances.
-     *
-     * @details
-     * Internally:
-     * 1. Estimates admissible radial bounds from @p mra.
-     * 2. Constructs a Gaussian expansion for \f$ e^{-\mu r}/r \f$ at the requested accuracy.
-     * 3. Lifts the 1D kernels to separable operator blocks and caches them.
+     * @details The Gaussian expansion is constructed with the precision @p prec / 10, the operator trees with @p prec.
      */
     HelmholtzOperator(const MultiResolutionAnalysis<3> &mra, double m, double prec);
 
     /**
-     * @brief Build a Helmholtz operator with explicit root scale and reach (useful for PBC).
+     * @brief Construct the operator with given root scale and reach
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param m Exponential parameter \f$ \mu > 0 \f$
+     * @param prec Build precision
+     * @param root Root scale of the operator
+     * @param reach Largest distance at the root scale in number of boxes
      *
-     * @param mra   3D @ref MultiResolutionAnalysis.
-     * @param m     Screening parameter \f$ \mu \f$ (same as above).
-     * @param prec  Target build precision.
-     * @param root  Operator root level (coarsest scale at which the operator is defined).
-     * @param reach Operator half-bandwidth at @p root (controls extent; relevant for periodic worlds).
-     *
-     * @details
-     * This overload confines the operator to a specified scale window and adjusts the
-     * radial extent accordingly—suitable for periodic boundary conditions and scenarios
-     * requiring strict bandwidth control.
+     * @details Used for periodic systems, where the root scale can be coarser than that of the world. The kernel then covers
+     * larger distances, which follow from the root scale and the reach. The Gaussian expansion is constructed with the
+     * precision @p prec / 100, the operator trees with @p prec.
      */
     HelmholtzOperator(const MultiResolutionAnalysis<3> &mra, double m, double prec, int root, int reach = 1);
-
-    HelmholtzOperator(const HelmholtzOperator &oper) = delete;            ///< Non-copyable
-    HelmholtzOperator &operator=(const HelmholtzOperator &oper) = delete; ///< Non-assignable
+    HelmholtzOperator(const HelmholtzOperator &oper) = delete;
+    HelmholtzOperator &operator=(const HelmholtzOperator &oper) = delete;
 };
 
 } // namespace mrcpp

@@ -23,23 +23,6 @@
  * <https://mrcpp.readthedocs.io/>
  */
 
-/**
- * @file PoissonOperator.h
- * @brief Separable multiwavelet convolution operator for the 3D Poisson kernel.
- *
- * The operator realizes a fast approximation of the Green's function
- * \f$ P(\mathbf r-\mathbf r') = 1/\lvert \mathbf r-\mathbf r'\rvert \f$
- * by expanding it into a finite sum of Gaussians,
- * \f[
- *   \frac{1}{\lvert \mathbf r-\mathbf r'\rvert}
- *   \;\approx\;
- *   \sum_{m=1}^{M} \alpha_m \exp\!\big(-\beta_m \lvert \mathbf r-\mathbf r'\rvert^2\big),
- * \f]
- * which enables a tensor–separable application along Cartesian axes in the
- * multiwavelet framework. See @ref ConvolutionOperator for assembly details and
- * @ref PoissonOperator (implementation) for construction mechanics.
- */
-
 #pragma once
 
 #include "ConvolutionOperator.h"
@@ -48,47 +31,46 @@ namespace mrcpp {
 
 /**
  * @class PoissonOperator
- * @brief Convolution with the Poisson Green's function kernel in 3D.
  *
- * @details
- * The Poisson kernel is approximated by a Gaussian expansion, allowing the operator
- * to be applied as a separated product over Cartesian directions:
+ * @brief Convolution with the Green's function of the Poisson equation
+ *
+ * @details The operator computes the potential g of a charge distribution f:
  * \f[
- *   P(\mathbf r-\mathbf r')
- *   = \frac{1}{\lvert \mathbf r-\mathbf r'\rvert}
- *   \;\approx\; \sum_{m=1}^{M} \alpha_m \exp\!\big(-\beta_m \lvert \mathbf r-\mathbf r'\rvert^2\big).
+ *   g(r) = \int \frac{f(r')}{|r-r'|} \, dr'
  * \f]
- * Each 1D Gaussian term is projected to a function tree and lifted to operator blocks
- * via cross-correlation; the full 3D operator is then cached for efficient application.
+ * This is the solution of the Poisson equation \f$ -\nabla^2 g = 4 \pi f \f$. To make the operator separable in the Cartesian
+ * directions, the kernel is approximated by a sum of Gaussians (@ref PoissonKernel):
+ * \f[
+ *   \frac{1}{|r-r'|} \approx \sum_{m=1}^M \alpha_m \exp \left( - \beta_m |r-r'|^2 \right)
+ * \f]
  *
- * The expansion accuracy and kernel width are controlled by the requested build precision.
- * An overload with explicit @p root/@p reach can confine the operator to a chosen scale window
- * (useful for periodic-style setups or domain-decomposition experiments).
- *
- * @see ConvolutionOperator, PoissonKernel
+ * @note The factor \f$ 1/(4\pi) \f$ is not included in the kernel.
  */
 class PoissonOperator final : public ConvolutionOperator<3> {
 public:
     /**
-     * @brief Construct a Poisson operator on the default root/reach of the provided MRA.
+     * @brief Construct the operator for distances up to the diagonal of the world box
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param prec Build precision
      *
-     * @param mra   3D @ref MultiResolutionAnalysis defining the domain and scaling basis.
-     * @param prec  Target build precision controlling the Gaussian expansion (smaller ⇒ tighter/longer rank).
+     * @details The Gaussian expansion is constructed with the precision @p prec / 10, the operator trees with @p prec.
      */
     PoissonOperator(const MultiResolutionAnalysis<3> &mra, double prec);
 
     /**
-     * @brief Construct a Poisson operator with an explicit scale window.
+     * @brief Construct the operator with given root scale and reach
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param prec Build precision
+     * @param root Root scale of the operator
+     * @param reach Largest distance at the root scale in number of boxes
      *
-     * @param mra    3D @ref MultiResolutionAnalysis.
-     * @param prec   Target build precision.
-     * @param root   Operator root level (coarsest scale where the operator resides).
-     * @param reach  Operator reach (half-width, in levels) around @p root; affects bandwidth/PBC-like extent.
+     * @details Used for periodic systems, where the root scale can be coarser than that of the world. The kernel then covers
+     * larger distances, which follow from the root scale and the reach. The Gaussian expansion is constructed with the
+     * precision @p prec / 100, the operator trees with @p prec.
      */
     PoissonOperator(const MultiResolutionAnalysis<3> &mra, double prec, int root, int reach = 1);
-
-    PoissonOperator(const PoissonOperator &oper) = delete;            ///< Non-copyable
-    PoissonOperator &operator=(const PoissonOperator &oper) = delete; ///< Non-assignable
+    PoissonOperator(const PoissonOperator &oper) = delete;
+    PoissonOperator &operator=(const PoissonOperator &oper) = delete;
 };
 
 } // namespace mrcpp

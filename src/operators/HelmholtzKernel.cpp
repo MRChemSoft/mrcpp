@@ -42,8 +42,6 @@
 
 namespace mrcpp {
 
-/** generate an approximation of the 3d helmholtz kernel expanded in gaussian functions
- */
 HelmholtzKernel::HelmholtzKernel(double mu, double epsilon, double r_min, double r_max)
         : GaussExp<1>() {
     // Constructed on [rMin/rMax, 1.0], and then rescaled to [rMin,rMax]

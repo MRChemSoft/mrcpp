@@ -23,26 +23,6 @@
  * <https://mrcpp.readthedocs.io/>
  */
 
-/**
- * @file PHOperator.h
- * @brief Declaration of a Holoborodko-style smoothing derivative operator.
- *
- * @details
- * This header declares @ref mrcpp::PHOperator, a lightweight derivative operator
- * constructed from the smooth, low-noise differentiators introduced by
- * Pavel Holoborodko (see
- * <a href="http://www.holoborodko.com/pavel/numerical-methods/numerical-derivative/smooth-low-noise-differentiators/">
- * reference link</a>).
- *
- * The operator is assembled in the multiwavelet framework and is intended
- * primarily for experimentation/validation with smoothing differentiators.
- * For robust production work:
- * - use @ref mrcpp::ABGVOperator for functions with cusps/discontinuities,
- * - or @ref mrcpp::BSOperator for sufficiently smooth functions.
- *
- * @see mrcpp::DerivativeOperator, mrcpp::ABGVOperator, mrcpp::BSOperator
- */
-
 #pragma once
 
 #include "DerivativeOperator.h"
@@ -51,47 +31,31 @@ namespace mrcpp {
 
 /**
  * @class PHOperator
- * @ingroup operators
+ * @tparam D Spatial dimension (1, 2, or 3)
  *
- * @brief Derivative operator based on Holoborodko’s smooth, low-noise differentiators.
+ * @brief Derivative operator based on the smoothing derivative of
+ * <a href="http://www.holoborodko.com/pavel/numerical-methods/numerical-derivative/smooth-low-noise-differentiators/">
+ * Pavel Holoborodko</a>
  *
- * @tparam D Spatial dimension (1, 2, or 3).
+ * @details Derivative operator of order one or two. Each box couples to its two neighbours in the direction of the derivative.
+ * The matrix elements are read from file by the @ref PHCalculator.
  *
- * @details
- * This class derives from @ref DerivativeOperator and provides a separable,
- * single-component derivative approximation whose stencil is defined by the
- * Holoborodko differentiators. Internally, the concrete operator blocks are
- * produced by a PH-specific calculator and stored in an @ref OperatorTree.
- *
- * @note This is **not** the recommended operator for general calculations. Prefer
- * @ref ABGVOperator for non-smooth data and @ref BSOperator for smooth data.
+ * @note This is NOT the recommended derivative operator for practical calculations, it is a proof-of-concept operator. Use
+ * the @ref ABGVOperator for functions with cusps and the @ref BSOperator for smooth functions.
  */
 template <int D> class PHOperator final : public DerivativeOperator<D> {
 public:
     /**
-     * @brief Construct a PH-based derivative operator.
-     *
-     * @param mra   MultiResolutionAnalysis defining the domain and basis.
-     * @param order Derivative order (typically 1 or 2).
-     *
-     * @warning Orders beyond those implemented by the underlying calculator
-     *          are not supported.
+     * @brief Construct the operator for a given order of the derivative
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param order Order of the derivative (1 or 2), aborts for other values
      */
     PHOperator(const MultiResolutionAnalysis<D> &mra, int order);
-
-    PHOperator(const PHOperator &oper) = delete;            ///< Non-copyable
-    PHOperator &operator=(const PHOperator &oper) = delete; ///< Non-assignable
+    PHOperator(const PHOperator &oper) = delete;
+    PHOperator &operator=(const PHOperator &oper) = delete;
 
 protected:
-    /**
-     * @brief Build and cache the internal operator representation.
-     *
-     * @details
-     * Creates the PH calculator for the current scaling basis and requested order,
-     * assembles an @ref OperatorTree with bandwidth control, transforms it to the
-     * multiwavelet domain, and initializes the separable expansion.
-     */
-    void initialize();
+    void initialize(); ///< @brief Construct the operator tree
 };
 
 } // namespace mrcpp

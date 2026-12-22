@@ -30,84 +30,45 @@
 namespace mrcpp {
 
 /**
- * @file HeatOperator.h
- * @brief Declaration of a separable convolution operator that realizes the heat
- *        semigroup \( e^{t\Delta} \) in \(D\) dimensions.
- *
- * @details
- * In \f$\mathbb{R}^D\f$, the heat propagator at time \(t>0\) is a Gaussian
- * convolution
- * \f[
- *   (e^{t\Delta} f)(\mathbf x)
- *   =
- *   \int_{\mathbb{R}^D}
- *     K_t(\mathbf x-\mathbf y)\, f(\mathbf y)\, d\mathbf y,
- *   \qquad
- *   K_t(\mathbf r)
- *   =
- *   \frac{1}{(4\pi t)^{D/2}}
- *   \exp\!\left(-\frac{\|\mathbf r\|^2}{4t}\right).
- * \f]
- * This class builds a rank-1 separable @ref ConvolutionOperator using a single 1D
- * Gaussian kernel in each coordinate and assembles the \(D\)-dimensional operator
- * as their tensor product. The amplitude/exponent are chosen so the overall kernel
- * matches \(K_t\).
- *
- * Construction delegates to the base class to:
- *  - project the 1D kernel to a function tree on a 1D MRA,
- *  - lift it to operator trees via cross-correlation,
- *  - transform/caches the result in the multiwavelet domain.
- *
- * The overload with explicit @p root and @p reach is useful for periodic boundary
- * conditions (PBC) or when the operator must be confined to a specific scale window.
- *
- * @see ConvolutionOperator, HeatKernel
- */
-
-/**
  * @class HeatOperator
- * @ingroup operators
- * @brief D-dimensional heat semigroup as a separable Gaussian convolution.
+ * @tparam D Spatial dimension (1, 2, or 3)
  *
- * @tparam D Spatial dimension (1, 2, or 3).
+ * @brief Convolution with the heat kernel
  *
- * @note The kernel is normalized so that \(\int_{\mathbb{R}^D} K_t = 1\) and
- *       the map \(f \mapsto e^{t\Delta}f\) is positivity-preserving and
- *       \(L^1\)-contractive in the continuous setting.
+ * @details The operator \f$ \exp ( t \nabla^2 ) \f$ gives the solution of the heat equation
+ * \f$ \partial_t u = \nabla^2 u \f$ at the time t from the function at the time 0. It is a convolution with a single Gaussian
+ * (@ref HeatKernel):
+ * \f[
+ *   \exp \left( t \nabla^2 \right) f(r) = \frac{1}{(4 \pi t)^{D/2}}
+ *   \int \exp \left( - \frac{|r-r'|^2}{4t} \right) f(r') \, dr' , \qquad t > 0
+ * \f]
  */
 template <int D> class HeatOperator final : public ConvolutionOperator<D> {
 public:
     /**
-     * @brief Construct the heat operator \(e^{t\Delta}\) on the default scale window.
+     * @brief Construct the operator for a given time
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param t Time, larger than zero
+     * @param prec Build precision
      *
-     * @param mra  D-dimensional @ref MultiResolutionAnalysis defining domain and basis.
-     * @param t    Diffusion time; must be strictly positive. Smaller @p t yields a
-     *             narrower Gaussian and requires finer resolution.
-     * @param prec Target build precision used while projecting the kernel and assembling
-     *             the operator.
-     *
-     * @pre @p t > 0.
-     * @see ConvolutionOperator
+     * @details The Gaussian is projected with the precision @p prec / 10, the operator tree is built with @p prec.
      */
     HeatOperator(const MultiResolutionAnalysis<D> &mra, double t, double prec);
 
     /**
-     * @brief Construct the heat operator with an explicit operator scale window.
+     * @brief Construct the operator for a given time, with given root scale and reach
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param t Time, larger than zero
+     * @param prec Build precision
+     * @param root Root scale of the operator
+     * @param reach Largest distance at the root scale in number of boxes
      *
-     * @param mra   D-dimensional @ref MultiResolutionAnalysis.
-     * @param t     Diffusion time; must be strictly positive.
-     * @param prec  Target build precision.
-     * @param root  Operator root (coarsest) scale.
-     * @param reach Operator bandwidth (half-width in levels) at @p root; useful for
-     *              periodic boundary conditions or domain tiling. Defaults to 1.
-     *
-     * @pre @p t > 0.
-     * @see MWOperator, ConvolutionOperator
+     * @details Used for periodic systems, where the root scale can be coarser than that of the world. The Gaussian is
+     * projected with the precision @p prec / 100, the operator tree is built with @p prec.
      */
     HeatOperator(const MultiResolutionAnalysis<D> &mra, double t, double prec, int root, int reach = 1);
-
-    HeatOperator(const HeatOperator &oper) = delete;            ///< Non-copyable
-    HeatOperator &operator=(const HeatOperator &oper) = delete; ///< Non-assignable
+    HeatOperator(const HeatOperator &oper) = delete;
+    HeatOperator &operator=(const HeatOperator &oper) = delete;
 };
 
 } // namespace mrcpp

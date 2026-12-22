@@ -44,6 +44,8 @@ namespace mrcpp {
  * functions span the same space as the Legendre basis, and all of them have degree k. A coefficient is the function
  * value in the corresponding point times \f$ \sqrt{w_j} \f$, so the transformations between coefficients and values
  * are diagonal matrices.
+ *
+ * This is the basis of a @ref MultiResolutionAnalysis that is constructed from a polynomial order.
  */
 class InterpolatingBasis final : public ScalingBasis {
 public:
@@ -53,7 +55,8 @@ public:
      *
      * @details Also loads the quadrature rule with k+1 points into the @ref QuadratureCache.
      *
-     * @warning Not thread safe, see the constructor of @ref LegendrePoly.
+     * @warning Not thread safe: fills the global caches of Legendre polynomials and quadrature rules. Construct the
+     * basis outside parallel regions.
      */
     InterpolatingBasis(int k)
             : ScalingBasis(k, Interpol) {

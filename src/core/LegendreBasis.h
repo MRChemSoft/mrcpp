@@ -42,6 +42,9 @@ namespace mrcpp {
  * \f]
  * where \f$ P_j \f$ are the standard Legendre polynomials. Function j has degree j. Only the first one has a nonzero
  * integral. The transformations between coefficients and values in the quadrature points are dense matrices.
+ *
+ * This is the only basis supported by the @ref TimeEvolutionOperator. The integral of a function over a node is given by
+ * a single coefficient, see @ref FunctionNode::integrate.
  */
 class LegendreBasis final : public ScalingBasis {
 public:
@@ -51,7 +54,8 @@ public:
      *
      * @details Also loads the quadrature rule with k+1 points into the @ref QuadratureCache.
      *
-     * @warning Not thread safe, see the constructor of @ref LegendrePoly.
+     * @warning Not thread safe: fills the global caches of Legendre polynomials and quadrature rules. Construct the
+     * basis outside parallel regions.
      */
     LegendreBasis(int k)
             : ScalingBasis(k, Legendre) {

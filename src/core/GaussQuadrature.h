@@ -32,7 +32,7 @@
 namespace mrcpp {
 
 const int MaxGaussOrder = 42;          ///< Maximum number of quadrature points per interval
-static const double EPS = 3.0e-12;     ///< The Newton iteration for a quadrature point stops when the last step is not larger
+static const double EPS = 3.0e-12;     ///< Convergence threshold for the Newton steps towards a quadrature point
 static const int NewtonMaxIter = 10;   ///< Maximum number of Newton iterations for a quadrature point
 static const int MaxQuadratureDim = 7; ///< Maximum dimension for @ref GaussQuadrature::integrate_nd, currently not used
 
@@ -46,12 +46,13 @@ static const int MaxQuadratureDim = 7; ///< Maximum dimension for @ref GaussQuad
  * \f[
  *   \int_A^B f(x) \, dx \approx \sum_{i=1}^{mK} w_i f(x_i)
  * \f]
- * which is exact up to rounding if f is a polynomial of degree up to 2K-1 in each interval. All points lie inside the
- * intervals, in ascending order.
+ * The Gauss-Legendre formula is exact if f is a polynomial of degree up to 2K-1 in each interval. All points lie
+ * inside the intervals, in ascending order.
  *
  * The points and weights for [-1,1] are computed once in the constructor and kept, so that bounds and number of
  * intervals can be changed later. The rules used for the scaling basis, on [0,1] with a single interval, are kept in
- * the @ref QuadratureCache.
+ * the @ref QuadratureCache. MRCPP itself uses only the points and weights, the integrate functions are meant for
+ * direct use.
  *
  * @note The order of a quadrature rule is the number of points K. A scaling basis of polynomial order k uses the rule
  * of order k+1.
@@ -60,12 +61,12 @@ class GaussQuadrature final {
 public:
     /**
      * @brief Construct a quadrature rule
-     * @param k Number of quadrature points per interval, at most @ref MaxGaussOrder
+     * @param k Number of quadrature points per interval, from 1 to @ref MaxGaussOrder
      * @param a Lower bound A
      * @param b Upper bound B, must be larger than @p a
      * @param inter Number of intervals, at least 1
      *
-     * @details For invalid arguments an error is printed, but the program continues.
+     * @warning Invalid arguments are not rejected: an error is printed, but the object must not be used.
      *
      * @warning Not thread safe, see the constructor of @ref LegendrePoly.
      */
@@ -79,14 +80,14 @@ public:
     double integrate(RepresentableFunction<1> &func) const;
 
     /**
-     * @brief Integrate a function over the square with side [A,B]
+     * @brief Integrate a function over the square [A,B] x [A,B]
      * @param[in] func Function to integrate
      * @return The sum \f$ \sum_{ij} w_i w_j f(x_i, x_j) \f$
      */
     double integrate(RepresentableFunction<2> &func) const;
 
     /**
-     * @brief Integrate a function over the cube with side [A,B]
+     * @brief Integrate a function over the cube [A,B] x [A,B] x [A,B]
      * @param[in] func Function to integrate
      * @return The sum \f$ \sum_{ijk} w_i w_j w_k f(x_i, x_j, x_k) \f$
      */
@@ -136,7 +137,7 @@ protected:
      */
     void rescaleRoots(Eigen::VectorXd &rts, double a, double b, int inter = 1) const;
 
-    /// @brief Counterpart of @ref rescaleRoots for the weights, currently not used
+    /// @note Currently not used. The weights of this object are computed by @ref calcScaledPtsWgts.
     void rescaleWeights(Eigen::VectorXd &wgts, double a, double b, int inter = 1) const;
 
     /// @brief Compute points and weights on [A,B] from those on [-1,1]

@@ -40,19 +40,22 @@ namespace mrcpp {
  *
  * @details A scaling basis of order k consists of K = k+1 polynomials \f$ \phi_0, \ldots, \phi_k \f$ of degree up to
  * k, which are orthonormal on [0,1] and zero outside. The scaling functions at scale n and translation l are
- * \f$ \phi^n_{jl}(x) = 2^{n/2} \phi_j(2^n x - l) \f$.
+ * \f$ \phi^n_{jl}(x) = 2^{n/2} \phi_j(2^n x - l) \f$ (for a world without scaling factors).
  *
- * The class stores the polynomials and the two matrices that transform between the coefficients \f$ s_j \f$ of a
- * function and its values \f$ v_i \f$ in the K Gauss-Legendre points \f$ x_i \f$ on [0,1]:
+ * The class stores the polynomials and the two matrices C (@ref cvMap) and V (@ref vcMap), which transform between
+ * the coefficients \f$ s_j \f$ of a function and its values \f$ v_i \f$ in the K Gauss-Legendre points \f$ x_i \f$
+ * on [0,1]:
  * \f[
  *   v_i = \sum_{j=0}^k s_j \, C_{ji} , \quad C_{ji} = \phi_j(x_i) , \qquad
  *   s_j = \sum_{i=0}^k v_i \, V_{ij} , \quad V_{ij} = w_i \phi_j(x_i)
  * \f]
  * with the quadrature weights \f$ w_i \f$. The matrices are inverses of each other. They are used by
- * @ref MWNode::cvTransform, which also takes care of the scale of the node.
+ * @ref MWNode::cvTransform, which also applies the factor for the scale of the child nodes.
  *
  * The derived classes @ref LegendreBasis and @ref InterpolatingBasis fill the polynomials and matrices in their
- * constructors. A @ref MultiResolutionAnalysis keeps its own copy of the basis.
+ * constructors. The user creates one of them and passes it to a @ref MultiResolutionAnalysis, which keeps its own copy
+ * and selects the @ref MWFilter of the same type and order (at most `MaxOrder`). The wavelet functions are never
+ * constructed, they enter only through this filter.
  */
 class ScalingBasis {
 public:
@@ -69,7 +72,9 @@ public:
      * @param[in] r Points, one for each column of @p vals
      * @param[in,out] vals Matrix with K rows, set to \f$ \mathrm{vals}(j,d) = \phi_j(r_d) \f$
      *
-     * @details The size of @p vals determines the number of points. An error is printed if it does not have K rows.
+     * @details The number of columns of @p vals determines the number of points.
+     *
+     * @warning @p vals must have K rows. Otherwise an error is printed, but the evaluation continues.
      */
     void evalf(const double *r, Eigen::MatrixXd &vals) const;
 
@@ -80,7 +85,11 @@ public:
     int getScalingOrder() const { return this->order; }         ///< @return Polynomial order k
     int getQuadratureOrder() const { return this->order + 1; }  ///< @return Number of quadrature points, K = k+1
 
-    const Eigen::MatrixXd &getQuadratureValues() const { return this->quadVals; } ///< @return The matrix @ref quadVals
+    /**
+     * @return The matrix @ref quadVals
+     * @note Currently not used. The function values in the quadrature points are given by @ref getCVMap for both bases.
+     */
+    const Eigen::MatrixXd &getQuadratureValues() const { return this->quadVals; }
 
     /**
      * @brief Get the matrix that transforms between coefficients and values in the quadrature points

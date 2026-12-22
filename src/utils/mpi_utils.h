@@ -68,8 +68,8 @@ extern int bank_size;
 /**
  * @brief Parameter for the automatic number of banks
  *
- * @details To be set before @ref initialize, only used if @ref bank_size is negative. A negative value gives the
- * default choice: a third of all processes, at least one.
+ * @details To be set before @ref initialize, only used if @ref bank_size is negative. If this value is negative as
+ * well, a third of all processes are banks, at least one.
  */
 extern int bank_per_node;
 
@@ -213,6 +213,8 @@ template <int D, typename T> void recv_tree(FunctionTree<D, T> &tree, int src, i
  * @param comm Communicator of the ranks that share the memory
  *
  * @details The nodes of @p src replace those of all other ranks, see @ref SharedMemory. Does nothing without MPI.
+ *
+ * @warning The tree must not have generated nodes, see @ref FunctionTree::deleteGenerated.
  *
  * @warning Collective: all ranks of the communicator must call it, each time that the tree has been changed.
  */

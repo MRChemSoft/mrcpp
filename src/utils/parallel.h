@@ -135,6 +135,8 @@ bool my_func(CompFunction<3> *func);
 /**
  * @brief Delete the trees of all functions that do not belong to this worker
  * @param[in,out] Phi Vector of functions. The owner is given by @ref CompFunction::rank, not by the position
+ *
+ * @details Shallow copies of these functions lose their trees as well.
  */
 void free_foreign(CompFunctionVector &Phi);
 
@@ -148,6 +150,8 @@ void free_foreign(CompFunctionVector &Phi);
  * @details The metadata are sent first, with the tag 0, and then the trees one after the other with @ref send_tree,
  * each with the first tag @p tag. The communication is blocking. The other rank must call @ref recv_function. Does
  * nothing without MPI.
+ *
+ * @warning The trees must not have generated nodes, see @ref FunctionTree::deleteGenerated.
  *
  * @warning The function waits for the other rank. Two ranks that exchange functions must not both send first.
  */
@@ -178,6 +182,8 @@ void recv_function(CompFunction<3> &func, int src, int tag, MPI_Comm comm = mpi:
  * @details The nodes of all components are updated with @ref share_tree. The metadata are not sent: the type and the
  * number of components must be the same on all ranks, and the trees must be allocated on all of them.
  *
+ * @warning The trees must not have generated nodes, see @ref FunctionTree::deleteGenerated.
+ *
  * @warning Collective: all ranks of the communicator must call it.
  */
 void share_function(CompFunction<3> &func, int src, int tag, MPI_Comm comm);
@@ -186,11 +192,11 @@ void share_function(CompFunction<3> &func, int src, int tag, MPI_Comm comm);
  * @brief Sum a function over all ranks, with the result on rank 0
  * @param prec Absolute precision for @ref CompFunction::crop, which is called after each addition (negative: no
  * cropping)
- * @param[in,out] func Contribution of this rank, on rank 0 replaced by the sum
+ * @param[in,out] func Function with one component, the contribution of this rank. On rank 0 replaced by the sum
  * @param comm Communicator
  *
- * @details The contributions are added on the union of the grids. They must all have the same type and number of
- * components. If the function of rank 0 is zero, its metadata are replaced as well.
+ * @details The contributions are added on the union of the grids. They must all have the same type. If the function of
+ * rank 0 is zero, its metadata are replaced as well.
  *
  * @warning Collective: all ranks of the communicator must call it. On the other ranks the function can contain a part
  * of the sum afterwards.

@@ -256,7 +256,7 @@ public:
     /**
      * @brief Store a copy of a function in a bank
      * @param id Identifier of the function, not negative
-     * @param[in] func Function
+     * @param[in] func Function with one component, without generated nodes
      *
      * @return Always 1
      */

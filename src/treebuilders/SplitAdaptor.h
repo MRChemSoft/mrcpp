@@ -29,15 +29,34 @@
 
 namespace mrcpp {
 
+/**
+ * @class SplitAdaptor
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ *
+ * @brief Splits either all nodes or none
+ *
+ * @details Used for uniform refinement, and for calculations on a fixed grid.
+ */
 template <int D, typename T = double> class SplitAdaptor final : public TreeAdaptor<D, T> {
 public:
+    /**
+     * @brief Construct the adaptor
+     * @param ms Maximum scale of the tree, see @ref TreeAdaptor
+     * @param sp True: split all nodes, false: split no nodes
+     */
     SplitAdaptor(int ms, bool sp)
             : TreeAdaptor<D, T>(ms)
             , split(sp) {}
 
 private:
-    bool split;
+    bool split; ///< True if all nodes are split
 
+    /**
+     * @brief Give the same answer for all nodes
+     * @param[in] node Not used
+     * @return True if all nodes are split
+     */
     bool splitNode(const MWNode<D, T> &node) const override { (void)node; return this->split; }
 };
 

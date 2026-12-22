@@ -28,21 +28,35 @@
 #include "MRCPP/constants.h"
 #include "TreeAdaptor.h"
 
-/** Builds an OperatorTree with known band width (e.g. derivative and identity).
- * Assumes translational invariant and symmetric (in x - y) operator and keeps
- * only lower row of nodes (lx = 0). */
-
 namespace mrcpp {
 
+/**
+ * @class BandWidthAdaptor
+ *
+ * @brief Splits the nodes of an operator tree that lie within a known band width
+ *
+ * @details Used for the derivative operators, where the largest distance between two coupled boxes is known. Since the operators
+ * are translation invariant, only nodes with the first translation equal to zero are split.
+ */
 class BandWidthAdaptor final : public TreeAdaptor<2> {
 public:
+    /**
+     * @brief Construct the adaptor for a given band width
+     * @param bw Band width, the largest distance to the diagonal
+     * @param ms Maximum scale of the tree, see @ref TreeAdaptor
+     */
     BandWidthAdaptor(int bw, int ms)
             : TreeAdaptor<2>(ms)
             , bandWidth(bw) {}
 
 private:
-    const int bandWidth;
+    const int bandWidth; ///< Largest distance to the diagonal
 
+    /**
+     * @brief Check if the children of a node lie within the band width
+     * @param[in] node Node to be tested
+     * @return True if the first translation is zero, and twice the distance to the diagonal is at most the band width
+     */
     bool splitNode(const MWNode<2> &node) const override {
         const auto &idx = node.getNodeIndex();
         int dl = std::abs(idx[0] - idx[1]);

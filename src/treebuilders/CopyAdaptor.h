@@ -25,18 +25,6 @@
 
 #pragma once
 
-/**
- * @file
- * @brief Adaptor that copies data from one or more source trees into a target tree.
- *
- * @details
- * Declares @ref mrcpp::CopyAdaptor, a lightweight @ref TreeAdaptor that
- * drives adaptive traversal/refinement for copy operations.  The adaptor
- * decides whether to split/visit nodes based on a per-dimension band–width
- * window around the regions populated in the source tree(s) and on a
- * max-scale constraint provided at construction.
- */
-
 #include "TreeAdaptor.h"
 #include "trees/FunctionTreeVector.h"
 
@@ -44,92 +32,47 @@ namespace mrcpp {
 
 /**
  * @class CopyAdaptor
- * @brief Adaptor for reproducing (copying) function-tree structure/coefficients.
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
  *
- * @tparam D Spatial dimensionality (1–3).
- * @tparam T Coefficient scalar type.
+ * @brief Splits nodes such that the grid contains the grids of one or several other trees
  *
- * @details
- * A @ref TreeAdaptor used by generic tree algorithms to:
- *  - restrict refinement to a maximum scale (`ms`), and
- *  - gate splitting to nodes that fall within a per-dimension *band width*
- *    neighborhood around the non-empty region of one or more **source trees**.
- *
- * This enables efficient copying/subsetting of a function tree (or a
- * @ref FunctionTreeVector) into a new tree while avoiding unnecessary
- * refinement outside the area of interest.
+ * @details The criterion uses only the grids of the other trees, not their coefficients. With a band width the grid is extended to
+ * the neighbours of their nodes. This is used for the derivative operators, where the result can be nonzero in the
+ * boxes next to those of the input function.
  */
-template <int D, typename T>
-class CopyAdaptor final : public TreeAdaptor<D, T> {
+template <int D, typename T> class CopyAdaptor final : public TreeAdaptor<D, T> {
 public:
     /**
-     * @brief Construct an adaptor using a single source tree.
-     *
-     * @param t   Source tree to mirror/copy from.
-     * @param ms  Maximum scale (depth) allowed for refinement in the target.
-     * @param bw  Pointer to an array of length @c D with per-dimension band
-     *            half-widths (in node/grid units). Values control how far
-     *            from the source support we keep refining; non-positive
-     *            entries are treated as zero.
-     *
-     * @note The adaptor stores an internal vector view that contains @p t.
+     * @brief Construct the adaptor for the grid of one tree
+     * @param[in] t Tree with the grid, must exist as long as the adaptor
+     * @param ms Maximum scale of the tree, see @ref TreeAdaptor
+     * @param[in] bw Band width in each direction, D values are copied (`nullptr`: zero)
      */
     CopyAdaptor(FunctionTree<D, T> &t, int ms, int *bw);
 
     /**
-     * @brief Construct an adaptor using multiple source trees.
-     *
-     * @param t   Collection of source trees whose union of supports guides
-     *            refinement/visitation.
-     * @param ms  Maximum scale (depth) allowed for refinement in the target.
-     * @param bw  Pointer to an array of length @c D with per-dimension band
-     *            half-widths (in node/grid units). See the single-tree
-     *            constructor for interpretation.
+     * @brief Construct the adaptor for the union of the grids of several trees
+     * @param[in] t Trees with the grids, must exist as long as the adaptor
+     * @param ms Maximum scale of the tree, see @ref TreeAdaptor
+     * @param[in] bw Band width in each direction, D values are copied (`nullptr`: zero)
      */
     CopyAdaptor(FunctionTreeVector<D, T> &t, int ms, int *bw);
 
 private:
-    /**
-     * @brief Per-dimension refinement band half-widths.
-     *
-     * @details
-     * For dimension @c d, only nodes whose index lies within
-     * @c bandWidth[d] boxes of the populated region of the source will be
-     * considered for splitting. A value of zero limits refinement strictly to
-     * the currently populated footprint.
-     */
-    int bandWidth[D];
+    int bandWidth[D];                  ///< Band width in each direction
+    FunctionTreeVector<D, T> tree_vec; ///< Trees with the grids
 
     /**
-     * @brief Source tree collection used to drive the copy operation.
-     *
-     * @details
-     * When constructed from a single tree, this vector contains exactly one
-     * entry referencing that tree; otherwise it aliases the user-provided
-     * vector. No ownership transfer takes place.
-     */
-    FunctionTreeVector<D, T> tree_vec;
-
-    /**
-     * @brief Initialize the @ref bandWidth array from a user buffer.
-     *
-     * @param bw Pointer to an array of length @c D; negative values are clamped
-     *           to zero.
+     * @brief Store the band width
+     * @param[in] bw Band width in each direction (`nullptr`: zero)
      */
     void setBandWidth(int *bw);
 
     /**
-     * @brief Decide whether a node should be split during traversal.
-     *
-     * @param node Node under consideration in the *target* tree.
-     * @return `true` if the node lies within the refinement window and the
-     *         max-scale policy permits further subdivision; `false` otherwise.
-     *
-     * @details
-     * The decision combines:
-     *  - the maximum allowed scale passed at construction, and
-     *  - the per-dimension band width around the union support of the source
-     *    tree(s) stored in @ref tree_vec.
+     * @brief Check if a child of the node exists in one of the other trees
+     * @param[in] node Node to be tested
+     * @return True if one of the trees has a node at the position of one of the children, or within the band width from it
      */
     bool splitNode(const MWNode<D, T> &node) const override;
 };

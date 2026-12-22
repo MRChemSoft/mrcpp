@@ -32,66 +32,37 @@ namespace mrcpp {
 
 /**
  * @class AnalyticAdaptor
- * @brief Refinement policy that consults an analytic (representable) function.
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
  *
- * @tparam D Spatial dimension (1, 2, or 3).
- * @tparam T Coefficient/value type (e.g., `double`, `ComplexDouble`).
+ * @brief Splits nodes that are too coarse for a given analytic function
  *
- * @details
- * This adaptor requests refinement of a node when the provided analytic
- * function is **not yet visible** at the node's current scale and is **not
- * identically zero** on the node's cell. Concretely:
+ * @details The criterion uses only the analytic function, not the coefficients of the tree. A node is split unless one of
+ * these is true:
+ * - the function is visible at this scale, i.e. it is not so narrow that the quadrature could miss it
+ *   (@ref RepresentableFunction::isVisibleAtScale)
+ * - the function is zero in the box of the node (@ref RepresentableFunction::isZeroOnInterval)
  *
- * - If `func->isVisibleAtScale(scale, kp1)` returns **true**, the node is
- *   considered sufficiently resolved at this scale → **do not split**.
- * - Else, if `func->isZeroOnInterval(lb, ub)` returns **true**, the function
- *   vanishes on the cell → **do not split**.
- * - Otherwise, the feature likely requires more resolution → **split**.
- *
- * The visibility test uses the node’s polynomial order `k+1` (via `getKp1()`)
- * as the quadrature/collocation count hint for the analytic oracle.
- *
- * ### Requirements on the analytic function
- * The `RepresentableFunction<D,T>` passed in must implement:
- * - `bool isVisibleAtScale(int scale, int nQuadPts) const;`
- * - `bool isZeroOnInterval(const double* lower, const double* upper) const;`
- *
- * ### Typical usage
- * @code{.cpp}
- * AnalyticFunction<3,double>  f(...);   // implements the required interface
- * AnalyticAdaptor<3,double>   adapt(f, mra.getMaxScale());
- * TreeBuilder<3,double>       builder;
- * DefaultCalculator<3,double> calc;
- * builder.build(tree, calc, adapt, -1); // maxIter: unbounded
- * @endcode
+ * The functions `build_grid` and `refine_grid` use it to construct a starting grid, e.g. for narrow Gaussians.
  */
-template <int D, typename T>
-class AnalyticAdaptor final : public TreeAdaptor<D, T> {
+template <int D, typename T> class AnalyticAdaptor final : public TreeAdaptor<D, T> {
 public:
     /**
-     * @brief Construct an analytic-driven adaptor.
-     * @param f  Analytic (representable) function used as refinement oracle.
-     * @param ms Maximum allowed scale for splitting (forwarded to TreeAdaptor).
+     * @brief Construct the adaptor for a given function
+     * @param[in] f Analytic function, must exist as long as the adaptor
+     * @param ms Maximum scale of the tree, see @ref TreeAdaptor
      */
     AnalyticAdaptor(const RepresentableFunction<D, T> &f, int ms)
             : TreeAdaptor<D, T>(ms)
             , func(&f) {}
 
 private:
-    /// Pointer to the refinement oracle (not owned).
-    const RepresentableFunction<D, T> *func;
+    const RepresentableFunction<D, T> *func; ///< Analytic function
 
     /**
-     * @brief Decide whether a node should be split.
-     *
-     * @param node Candidate node to test.
-     * @return `true` if refinement is requested; `false` otherwise.
-     *
-     * @details
-     * Uses the two-step logic described in the class documentation:
-     *  1) skip split if visible at current scale,
-     *  2) skip split if identically zero on the node's interval,
-     *  3) otherwise split.
+     * @brief Check if the node is too coarse for the function
+     * @param[in] node Node to be tested
+     * @return True if the function is neither visible at this scale nor zero in this box
      */
     bool splitNode(const MWNode<D, T> &node) const override {
         int scale = node.getScale();

@@ -27,123 +27,87 @@
 
 #include "MRCPP/mrcpp_declarations.h"
 
+/**
+ * @namespace mrcpp
+ * @brief All classes and functions of the MRCPP library
+ */
 namespace mrcpp {
 
 /**
  * @class TreeBuilder
- * @brief Orchestrates adaptive construction and refinement of @ref MWTree objects.
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
  *
- * @tparam D Spatial dimension of the tree.
- * @tparam T Coefficient value type (e.g., `double`, `ComplexDouble`).
+ * @brief Algorithms for the construction and refinement of trees
  *
- * @details
- * `TreeBuilder` coordinates three roles during adaptive computations:
- *  - a **calculator** (@ref TreeCalculator) that evaluates node data
- *    (coefficients, norms, metadata) on the current grid,
- *  - an **adaptor** (@ref TreeAdaptor) that decides which nodes should
- *    be refined (split),
- *  - the **tree** (@ref MWTree) that stores topology and coefficients.
+ * @details Almost all functions and operators are constructed with the function @ref build, which works on one scale after
+ * the other:
+ * - A @ref TreeCalculator computes the coefficients of the nodes. It defines what is computed, e.g. the projection of
+ *   an analytic function, a sum or product of trees, or the application of an operator.
+ * - A @ref TreeAdaptor decides which of these nodes are split. It defines how accurate the result is.
+ * - The new nodes are computed in the next iteration, until no node is split.
  *
- * A typical adaptive build loop is:
- *  1. @ref calc to populate coefficients/norms on the current grid,
- *  2. @ref split to refine nodes selected by the adaptor,
- *  3. repeat (1–2) until no more splits occur or `maxIter` is reached.
- *
- * Some calculators maintain internal statistics/timers and may need a final
- * post-processing step; @ref build calls into the calculator appropriately.
+ * The class has no data. The free functions in this directory, e.g. `project`, `add`, `multiply` and `apply`, select the
+ * calculator and the adaptor, and do the necessary transforms afterwards.
  */
-template <int D, typename T>
-class TreeBuilder final {
+template <int D, typename T> class TreeBuilder final {
 public:
-/**
- * @brief Adaptive build: iterate (calc → split) up to @p maxIter times.
- *
- * @param[in,out] tree       Target tree to (re)build/refine.
- * @param[in,out] calculator Calculator used to fill coefficients/norms on the current grid.
- * @param[in,out] adaptor    Refinement policy deciding which nodes to split.
- * @param[in]     maxIter    Upper bound on calc/split passes (use a small integer; non-positive means 0 passes).
- *
- * @details
- * The method performs:
- *  - an initial calc pass,
- *  - up to @p maxIter refinement passes, each performing:
- *      - split(tree, adaptor, passCoefs=true)
- *      - calc(tree, calculator)
- *  - any calculator post-processing hooks.
- *
- * Implementations typically stop early when split returns 0 (no new nodes).
- */
-    void build(MWTree<D, T> &tree,
-               TreeCalculator<D, T> &calculator,
-               TreeAdaptor<D, T> &adaptor,
-               int maxIter) const;
+    /**
+     * @brief Build a tree by computing nodes and splitting them, until the adaptor does not split any more
+     * @param[in,out] tree Tree to be built, the present grid is the starting point
+     * @param[in,out] calculator Computes the coefficients
+     * @param[in] adaptor Decides which nodes are split
+     * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
+     *
+     * @details The first iteration computes the nodes given by the calculator, normally the end nodes of the tree. Each
+     * further iteration computes the children of the nodes that were split.
+     *
+     * An approximate norm of the tree is updated after each iteration, as it is needed for a relative precision: the
+     * scaling norm of the first nodes plus the wavelet norms of all nodes computed so far.
+     *
+     * @note Only the computed nodes have correct coefficients afterwards. In most cases the tree must be transformed with
+     * @ref MWTree::mwTransform, and the norm computed with @ref MWTree::calcSquareNorm.
+     */
+    void build(MWTree<D, T> &tree, TreeCalculator<D, T> &calculator, TreeAdaptor<D, T> &adaptor, int maxIter) const;
 
     /**
-     * @brief Clear node data in @p tree using the provided @p calculator policy.
-     *
-     * @param[in,out] tree       Tree whose nodes should be cleared.
-     * @param[in,out] calculator Calculator that defines how to reset per-node state.
-     *
-     * @details
-     * Resets coefficient flags and cached norms to a consistent "empty" state.
-     * This is useful before reusing a tree structure for another computation.
+     * @brief Apply a calculator to all nodes of the tree, and set the norm of the tree to undefined
+     * @param[in,out] tree Tree to be cleared, the grid is kept
+     * @param[in,out] calculator Clears the nodes, normally a @ref DefaultCalculator
      */
     void clear(MWTree<D, T> &tree, TreeCalculator<D, T> &calculator) const;
 
     /**
-     * @brief Compute/refresh coefficients and norms on the current grid.
+     * @brief Compute the coefficients on the present grid, and the norm of the tree
+     * @param[in,out] tree Tree to be computed
+     * @param[in,out] calculator Computes the coefficients
      *
-     * @param[in,out] tree       Tree to evaluate.
-     * @param[in,out] calculator Calculator that implements per-node computation.
-     *
-     * @details
-     * Traverses the active nodes (calculator-dependent strategy) and ensures
-     * each leaf has consistent coefficients (scaling/wavelet) and derived norms.
+     * @note Currently not used.
      */
     void calc(MWTree<D, T> &tree, TreeCalculator<D, T> &calculator) const;
 
     /**
-     * @brief Refine the tree topology according to @p adaptor policy.
+     * @brief Split the end nodes of a tree once, as decided by the adaptor
+     * @param[in,out] tree Tree to be refined
+     * @param[in] adaptor Decides which nodes are split
+     * @param passCoefs If true, the coefficients of the split nodes are transformed to the children, which leaves the function
+     * unchanged. Otherwise the coefficients of the children are not computed
      *
-     * @param[in,out] tree    Tree subject to refinement.
-     * @param[in,out] adaptor Adaptor deciding which nodes to split.
-     * @param[in]     passCoefs
-     *   If `true`, propagate or initialize child coefficients immediately
-     *   (calculator-dependent behavior); if `false`, only topology changes
-     *   are performed and coefficients are left for a subsequent @ref calc.
-     *
-     * @return Number of **new nodes** created (sum of all children inserted).
-     *
-     * @details
-     * The method collects candidate leaves, applies the adaptor’s
-     * `splitNodeVector`, and updates the tree topology. Implementations may
-     * perform light-weight coefficient seeding when `passCoefs==true` to
-     * improve the next calculation pass.
+     * @return Number of new nodes
      */
     int split(MWTree<D, T> &tree, TreeAdaptor<D, T> &adaptor, bool passCoefs) const;
 
 private:
     /**
-     * @brief Aggregate the total scaling-norm over a set of nodes.
-     *
-     * @param vec Vector of node pointers to be reduced.
-     * @return Sum (or calculator-defined aggregation) of scaling coefficients' norm.
-     *
-     * @details
-     * Utility used by build loops for convergence checks and diagnostics.
-     * The precise definition of “scaling norm” follows the node’s basis.
+     * @brief Sum up the squared scaling norms of the given nodes
+     * @param[in] vec Nodes, those above the root scale are skipped
+     * @return Sum of the squared norms
      */
     double calcScalingNorm(const MWNodeVector<D, T> &vec) const;
-
     /**
-     * @brief Aggregate the total wavelet-norm over a set of nodes.
-     *
-     * @param vec Vector of node pointers to be reduced.
-     * @return Sum (or calculator-defined aggregation) of wavelet coefficients' norm.
-     *
-     * @details
-     * Utility used by build loops for refinement heuristics and stopping criteria.
-     * The precise definition of “wavelet norm” follows the node’s basis.
+     * @brief Sum up the squared wavelet norms of the given nodes
+     * @param[in] vec Nodes, those above the root scale are skipped
+     * @return Sum of the squared norms
      */
     double calcWaveletNorm(const MWNodeVector<D, T> &vec) const;
 };

@@ -155,14 +155,14 @@ public:
     friend class IteratorNode<D, T>;
 
 protected:
-    int root{0};                ///< Index of the current root box.
-    int nRoots{0};              ///< Number of root boxes in the tree.
-    int mode{TopDown};          ///< Traversal mode (@c TopDown or @c BottomUp).
-    int type{Lebesgue};         ///< Iterator type (@c Lebesgue or @c Hilbert).
-    int maxDepth{-1};           ///< Max depth limit; negative means unlimited.
+    int root;                   ///< Index of the current root box.
+    int nRoots;                 ///< Number of root boxes in the tree.
+    int mode;                   ///< Traversal mode (@c TopDown or @c BottomUp).
+    int type;                   ///< Iterator type (@c Lebesgue or @c Hilbert).
+    int maxDepth;               ///< Max depth limit; negative means unlimited.
     bool returnGenNodes{true};  ///< If @c true, also return generated (non-leaf) nodes.
-    IteratorNode<D, T> *state{nullptr};         ///< Current traversal frame.
-    IteratorNode<D, T> *initialState{nullptr};  ///< Initial frame for the current root.
+    IteratorNode<D, T> *state;                  ///< Current traversal frame.
+    IteratorNode<D, T> *initialState;           ///< Initial frame for the current root.
 
     int getChildIndex(int i) const; ///< @brief Map logical child order [0..2^D) to actual child index based on @ref type.
 /**

@@ -76,7 +76,7 @@ public:
      * @details Reserves space for chunk pointers to avoid excessive reallocation,
      * but does not allocate any chunks until needed.
      */
-    NodeAllocator(OperatorTree *tree, SharedMemory<T> *mem, int coefsPerNode, int nodesPerChunk);
+    NodeAllocator(OperatorTree<T> *tree, SharedMemory<T> *mem, int coefsPerNode, int nodesPerChunk);
 
 
     /// Non-copyable.

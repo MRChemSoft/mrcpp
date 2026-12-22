@@ -62,8 +62,7 @@ private:
         node_o.zeroCoefs();
         const NodeIndex<D> &idx = node_o.getNodeIndex();
         T *coefs_o = node_o.getCoefs();
-
-        for (int i = 0; i < this->sum_vec.size(); i++) {
+        for (size_t i = 0; i < this->sum_vec.size(); i++) {
             T c_i = get_coef(this->sum_vec, i);
             FunctionTree<D, T> &func_i = get_func(this->sum_vec, i);
 
@@ -74,12 +73,12 @@ private:
 
             if constexpr (std::is_same<T, ComplexDouble>::value) {
                 if (func_i.conjugate() xor conj) {
-                    for (int j = 0; j < n_coefs; j++) coefs_o[j] += c_i * std::conj(coefs_i[j]);
+                    for (int j = 0; j < n_coefs; j++) { coefs_o[j] += c_i * std::conj(coefs_i[j]); }
                 } else {
-                    for (int j = 0; j < n_coefs; j++) coefs_o[j] += c_i * coefs_i[j];
+                    for (int j = 0; j < n_coefs; j++) { coefs_o[j] += c_i * coefs_i[j]; }
                 }
             } else {
-                for (int j = 0; j < n_coefs; j++) coefs_o[j] += c_i * coefs_i[j];
+                for (int j = 0; j < n_coefs; j++) { coefs_o[j] += c_i * coefs_i[j]; }
             }
         }
         node_o.setHasCoefs();

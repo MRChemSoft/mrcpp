@@ -1,17 +1,13 @@
-find_package( Catch2 3.0.1 CONFIG)
-if( NOT Catch2_FOUND )
-  message( STATUS "Could NOT Find Catch2 (Building v3.8.0 Locally)" )
-  include( FetchContent )
-  FetchContent_Declare(
-    catch2
-    GIT_REPOSITORY https://github.com/catchorg/Catch2.git
-    GIT_TAG        v3.8.0
+cpm_set_find_behaviour(${CATCH2_FIND_BEHAVIOUR})
+CPMAddPackage(
+  NAME Catch2
+  VERSION 3
+  GIT_TAG v3.16.0
+  GITHUB_REPOSITORY catchorg/Catch2
+  FIND_PACKAGE_ARGUMENTS "CONFIG"
+  OPTIONS
+  "BUILD_TESTING OFF"
   )
-  set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
-  FetchContent_MakeAvailable(catch2)
-else()
-  message( STATUS "Found Catch2 VERSION ${Catch2_VERSION} DIR ${Catch2_DIR}" )
-endif()
 
 set(CMAKE_INCLUDE_CURRENT_DIR ON)
 
@@ -22,6 +18,7 @@ add_subdirectory(functions)
 add_subdirectory(operators)
 add_subdirectory(trees)
 add_subdirectory(scalingfactor)
+add_subdirectory(utils)
 
 target_link_libraries(mrcpp-tests
   PUBLIC mrcpp Catch2::Catch2WithMain

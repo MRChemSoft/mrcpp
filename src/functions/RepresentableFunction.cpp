@@ -74,6 +74,7 @@ template <int D, typename T> RepresentableFunction<D, T>::RepresentableFunction(
 
 
 template <int D, typename T> RepresentableFunction<D, T> &RepresentableFunction<D, T>::operator=(const RepresentableFunction<D, T> &func) {
+    (void)func;
     return *this;
 }
 

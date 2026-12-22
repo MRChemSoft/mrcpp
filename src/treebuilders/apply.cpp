@@ -24,6 +24,8 @@
  */
 
 #include "apply.h"
+
+#include <type_traits>
 #include "ConvolutionCalculator.h"
 #include "CopyAdaptor.h"
 #include "DefaultCalculator.h"
@@ -67,6 +69,9 @@ template <int D, typename T> void apply_on_unit_cell(bool inside, double prec, F
  */
 template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, int maxIter, bool absPrec) {
     if (out.getMRA() != inp.getMRA()) MSG_ABORT("Incompatible MRA");
+    if constexpr (std::is_same<T, double>::value) {
+        if (oper.iscomplex()) MSG_ABORT("Complex operator on a real function tree: project the input as ComplexDouble first");
+    }
 
     Timer pre_t;
     oper.calcBandWidths(prec);
@@ -122,10 +127,18 @@ template <int D> void apply(double prec, CompFunction<D> &out, ConvolutionOperat
     for (int icomp = 0; icomp < inp.Ncomp(); icomp++) {
         for (int ocomp = 0; ocomp < 4; ocomp++) {
             if (std::norm(metric[icomp][ocomp]) > MachinePrec) {
-                if (inp.isreal()) {
+                if (inp.isreal() and oper.isreal()) {
                     if (out.CompD[ocomp] == nullptr) out.alloc_comp(ocomp);
                     apply(prec, *out.CompD[ocomp], oper, *inp.CompD[icomp], maxIter, absPrec);
                     if (abs(metric[icomp][ocomp] - 1.0) > MachinePrec) { out.CompD[ocomp]->rescale(metric[icomp][ocomp].real()); }
+                } else if (inp.isreal()) {
+                    // Promote a real input before applying a complex operator,
+                    // as the DerivativeOperator overload below does
+                    out.defcomplex();
+                    if (out.CompC[ocomp] == nullptr) out.alloc_comp(ocomp);
+                    std::unique_ptr<FunctionTree<D, ComplexDouble>> inp_c(inp.CompD[icomp]->CopyTreeToComplex());
+                    apply(prec, *out.CompC[ocomp], oper, *inp_c, maxIter, absPrec);
+                    if (abs(metric[icomp][ocomp] - 1.0) > MachinePrec) { out.CompC[ocomp]->rescale(metric[icomp][ocomp]); }
                 } else {
                     if (out.CompC[ocomp] == nullptr) out.alloc_comp(ocomp);
                     apply(prec, *out.CompC[ocomp], oper, *inp.CompC[icomp], maxIter, absPrec);
@@ -218,10 +231,10 @@ template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, Co
 
     // The local precision will be scaled by the maxNorm of the
     // corresponding node(s) in the precTrees vector.
-    for (int i = 0; i < precTrees.size(); i++) get_func(precTrees, i).makeMaxSquareNorms();
+    for (size_t i = 0; i < precTrees.size(); i++) get_func(precTrees, i).makeMaxSquareNorms();
     auto precFunc = [&precTrees](const NodeIndex<D> &idx) -> double {
         auto maxNorm = (precTrees.size()) ? 0.0 : 1.0;
-        for (int i = 0; i < precTrees.size(); i++) {
+        for (size_t i = 0; i < precTrees.size(); i++) {
             auto &pNode = get_func(precTrees, i).getNode(idx);
             maxNorm = std::max(maxNorm, std::sqrt(pNode.getMaxSquareNorm()));
         }
@@ -418,10 +431,10 @@ template <int D> void apply(CompFunction<D> &out, DerivativeOperator<D> &oper, C
     for (int icomp = 0; icomp < inp.Ncomp(); icomp++) {
         for (int ocomp = 0; ocomp < 4; ocomp++) {
             if (std::norm(metric[icomp][ocomp]) > MachinePrec) {
-                if (inp.isreal() and (std::imag(metric[icomp][ocomp]) < MachinePrec or inp.Ncomp() == 1)) {
+                if (inp.isreal() and (std::abs(std::imag(metric[icomp][ocomp])) < MachinePrec or inp.Ncomp() == 1)) {
                     apply(*out.CompD[ocomp], oper, *inp.CompD[icomp], dir);
                     if (std::norm(metric[icomp][ocomp] - 1.0) > MachinePrec) {
-                        if (std::imag(metric[icomp][ocomp]) < MachinePrec)
+                        if (std::abs(std::imag(metric[icomp][ocomp])) < MachinePrec)
                             out.CompD[ocomp]->rescale(std::real(metric[icomp][ocomp]));
                         else
                             out.func_ptr->data.c1[ocomp] *= metric[icomp][ocomp]; // To consider: multiply c1 in rescale?
@@ -430,7 +443,7 @@ template <int D> void apply(CompFunction<D> &out, DerivativeOperator<D> &oper, C
                 } else {
                     if (inp.isreal()) {
                         apply(*out.CompD[ocomp], oper, *inp.CompD[icomp], dir);
-                        out.CompD[icomp]->CopyTreeToComplex(out.CompC[ocomp]);
+                        out.CompC[ocomp] = out.CompD[ocomp]->CopyTreeToComplex();
                         out.func_ptr->isreal = 0;
                         out.func_ptr->iscomplex = 1;
                     } else {
@@ -513,7 +526,7 @@ std::vector<CompFunction<3> *> gradient(DerivativeOperator<3> &oper, CompFunctio
  */
 template <int D, typename T> void divergence(FunctionTree<D, T> &out, DerivativeOperator<D> &oper, FunctionTreeVector<D, T> &inp) {
     if (inp.size() != D) MSG_ABORT("Dimension mismatch");
-    for (auto i = 0; i < inp.size(); i++)
+    for (size_t i = 0; i < inp.size(); i++)
         if (out.getMRA() != get_func(inp, i).getMRA()) MSG_ABORT("Incompatible MRA");
 
     FunctionTreeVector<D, T> tmp_vec;
@@ -530,6 +543,10 @@ template <int D, typename T> void divergence(FunctionTree<D, T> &out, Derivative
 }
 
 template <int D, typename T> void divergence(CompFunction<D> &out, DerivativeOperator<D> &oper, FunctionTreeVector<D, T> *inp, const ComplexDouble (*metric)[4]) {
+    (void)out;
+    (void)oper;
+    (void)inp;
+    (void)metric;
     MSG_ABORT("not implemented");
 }
 
@@ -539,6 +556,10 @@ template <int D, typename T> void divergence(FunctionTree<D, T> &out, Derivative
     divergence(out, oper, inp_vec);
 }
 template <int D, typename T> void divergence(CompFunction<D> &out, DerivativeOperator<D> &oper, std::vector<FunctionTree<D, T> *> *inp, const ComplexDouble (*metric)[4]) {
+    (void)out;
+    (void)oper;
+    (void)inp;
+    (void)metric;
     MSG_ABORT("not implemented");
 }
 

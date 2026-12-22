@@ -31,6 +31,7 @@
 #include "NodeAllocator.h"
 
 #include "treebuilders/grid.h"
+#include "treebuilders/add.h"
 #include "utils/Bank.h"
 #include "utils/Printer.h"
 #include "utils/Timer.h"
@@ -46,7 +47,8 @@ namespace mrcpp {
 template <int D, typename T>
 FunctionTree<D, T>::FunctionTree(const MultiResolutionAnalysis<D> &mra, SharedMemory<T> *sh_mem, const std::string &name)
         : MWTree<D, T>(mra, name)
-        , RepresentableFunction<D, T>(mra.getWorldBox().getLowerBounds().data(), mra.getWorldBox().getUpperBounds().data()) {
+        , RepresentableFunction<D, T>(mra.getWorldBox().getLowerBounds().data(),
+                                      mra.getWorldBox().getUpperBounds().data()) {
     int nodesPerChunk = 2048; // Large chunks are required for not leading to memory fragmentation (32 MB on "Betzy" 2023)
     // nodesPerChunk is same for real and complex trees: the size (in MB) of the complex chunks are twice as large
     int coefsGenNodes = this->getKp1_d();
@@ -55,6 +57,22 @@ FunctionTree<D, T>::FunctionTree(const MultiResolutionAnalysis<D> &mra, SharedMe
     this->genNodeAllocator_p = std::make_unique<NodeAllocator<D, T>>(this, nullptr, coefsGenNodes, nodesPerChunk);
     this->allocRootNodes();
     this->resetEndNodeTable();
+}
+
+template <int D, typename T>
+template <typename U, typename>
+FunctionTree<D, T>::FunctionTree(FunctionTree<D, double> &realTree,
+                                 FunctionTree<D, double> &imagTree,
+                                 SharedMemory<T> *sh_mem,
+                                 const std::string &name)
+    : FunctionTree(realTree.getMRA(), sh_mem, name)
+{
+    this->setZero();
+    static_assert(std::is_same_v<T, ComplexDouble>, "This constructor requires T = ComplexDouble");
+    std::unique_ptr<FunctionTree<D, ComplexDouble>> real_p(realTree.CopyTreeToComplex());
+    std::unique_ptr<FunctionTree<D, ComplexDouble>> imag_p(imagTree.CopyTreeToComplex());
+    this->add_inplace(ComplexDouble(1.0, 0.0), *real_p);
+    this->add_inplace(ComplexDouble(0.0, 1.0), *imag_p);
 }
 
 template <int D, typename T> void FunctionTree<D, T>::allocRootNodes() {
@@ -209,7 +227,7 @@ template <int D, typename T> void FunctionTree<D, T>::loadTreeTXT(const std::str
     in.close();
     // transform all nodes from quadrature point values to scaling coefficients
     for (int n = nmax; n > -1; n--) {
-        for (int i = 0; i < NodeTable[n].size(); i++) {
+        for (size_t i = 0; i < NodeTable[n].size(); i++) {
             MWNode<D, T> *node = NodeTable[n][i];
             node->cvTransform(Backward);
             node->calcNorms();
@@ -219,7 +237,7 @@ template <int D, typename T> void FunctionTree<D, T>::loadTreeTXT(const std::str
 
     // Transform into scaling and wavelets, starting by leaf nodes and copying scaling into parents
     for (int n = nmax; n > -1; n--) {
-        for (int i = 0; i < NodeTable[n].size(); i++) {
+        for (size_t i = 0; i < NodeTable[n].size(); i++) {
             MWNode<D, T> *node = NodeTable[n][i];
             if (mp[node->getSerialIx()] == nChildren) {
                 // node complete: transform into scaling and wavelets
@@ -401,7 +419,7 @@ template <int D, typename T> void FunctionTree<D, T>::loadTree(const std::string
 template <int D, typename T> T FunctionTree<D, T>::integrate() const {
 
     T result = 0.0;
-    for (int i = 0; i < this->rootBox.size(); i++) {
+    for (size_t i = 0; i < this->rootBox.size(); i++) {
         const FunctionNode<D, T> &fNode = getRootFuncNode(i);
         result += fNode.integrate();
     }
@@ -418,14 +436,14 @@ template <int D, typename T> T FunctionTree<D, T>::integrate() const {
 
 template <int D, typename T> T FunctionTree<D, T>::integrateSide(int dim, bool positiveSide) const {
     T result = 0.0;
-    for (int i = 0; i < this->rootBox.size(); i++) {
+    for (size_t i = 0; i < this->rootBox.size(); i++) {
         const FunctionNode<D, T> &fNode = getRootFuncNode(i);
         if (fNode.getLowerBounds()[dim] == this->rootBox.getLowerBound(dim) && not positiveSide)
             result += fNode.integrate();
         if (fNode.getUpperBounds()[dim] == this->rootBox.getUpperBound(dim) && positiveSide)
             result += fNode.integrate();
     }
-  
+
     // Handle potential scaling
     auto scaling_factor = this->getMRA().getWorldBox().getScalingFactors();
     auto jacobian = 1.0;
@@ -440,7 +458,7 @@ template <int D, typename T> T FunctionTree<D, T>::integrateSide(int dim, bool p
 template <> double FunctionTree<3, double>::integrateEndNodes(RepresentableFunction_M &f) {
     // traverse tree, and treat end nodes only
     std::vector<FunctionNode<3> *> stack; // node from this
-    for (int i = 0; i < this->getRootBox().size(); i++) stack.push_back(&(this->getRootFuncNode(i)));
+    for (size_t i = 0; i < this->getRootBox().size(); i++) stack.push_back(&(this->getRootFuncNode(i)));
     double result = 0.0;
     while (stack.size() > 0) {
         FunctionNode<3> *Node = stack.back();
@@ -758,7 +776,7 @@ template <int D, typename T> std::ostream &FunctionTree<D, T>::print(std::ostrea
 
 
 template <int D, typename T> int FunctionTree<D, T>::crop(double prec, double splitFac, bool absPrec) {
-    for (int i = 0; i < this->rootBox.size(); i++) {
+    for (size_t i = 0; i < this->rootBox.size(); i++) {
         MWNode<D, T> &root = this->getRootMWNode(i);
         root.crop(prec, splitFac, absPrec);
     }
@@ -783,11 +801,11 @@ void FunctionTree<D, T>::makeCoeffVector(std::vector<T *> &coefs,
     max_index = 0;
     std::vector<MWNode<D, double> *> refstack; // nodes from refTree
     std::vector<MWNode<D, T> *> thisstack;     // nodes from this Tree
-    for (int rIdx = 0; rIdx < this->getRootBox().size(); rIdx++) {
+    for (size_t rIdx = 0; rIdx < this->getRootBox().size(); rIdx++) {
         refstack.push_back(refTree.getRootBox().getNodes()[rIdx]);
         thisstack.push_back(this->getRootBox().getNodes()[rIdx]);
     }
-    int stack_p = 0;
+    size_t stack_p = 0;
     while (thisstack.size() > stack_p) {
         // refNode and thisNode are the same node in space, but on different trees
         MWNode<D, T> *thisNode = thisstack[stack_p];
@@ -825,7 +843,7 @@ template <int D, typename T> void FunctionTree<D, T>::makeTreefromCoeff(MWTree<D
     int sizecoefW = ((1 << this->getDim()) - 1) * this->getKp1_d();
     this->squareNorm = 0.0;
     this->clearEndNodeTable();
-    for (int rIdx = 0; rIdx < refTree.getRootBox().size(); rIdx++) {
+    for (size_t rIdx = 0; rIdx < refTree.getRootBox().size(); rIdx++) {
         MWNode<D, double> *refNode = refTree.getRootBox().getNodes()[rIdx];
         stack.push_back(refNode);
         int ix = ix2coef[refNode->getSerialIx()];
@@ -850,7 +868,7 @@ template <int D, typename T> void FunctionTree<D, T>::makeTreefromCoeff(MWTree<D
             }
         } else {
             // only wavelets are defined in coefVec. Scaling part set below, when creating children
-            if (ix < coefpVec.size() and ix >= 0) {
+            if (ix < static_cast<int>(coefpVec.size()) and ix >= 0) {
                 for (int k = 0; k < size; k++) node->getCoefs()[k + this->getKp1_d()] = coefpVec[ix][k];
             } else {
                 // we do not have W coefficients. Set them to zero
@@ -869,23 +887,43 @@ template <int D, typename T> void FunctionTree<D, T>::makeTreefromCoeff(MWTree<D
                 this->endNodeTable.push_back(node);
                 this->squareNorm += node->getSquareNorm();
             } else {
-                node->createChildren(true);
-                for (int i = 0; i < refNode->getNChildren(); i++) {
-                    int ixc = ix2coef[refNode->children[i]->getSerialIx()];
-                    ix2node[ixc] = node->children[i];      // corresponding child node in this tree
-                    stack.push_back(refNode->children[i]); // means we continue to traverse the reference tree
+                if (node->isBranchNode()) {
+                    std::cout<<"Warning: attempting to create children on branch node (copy mode)"<<std::endl;
+                    std::cout<<"branch "<<node->isBranchNode()<<" NChildren "<<node->getNChildren()<<" index "<<ix<<std::endl;
+                    std::cout<<"NodeIndex "<<node->getNodeIndex()<<std::endl;
+                    for (auto it=ix2coef.begin();it!=ix2coef.end();it++){
+                        if(it->second == ix) std::cout<<"Node with serial ix "<<it->first<<" has ix "<< ix <<std::endl;
+                    }
+                } else {
+                    node->createChildren(true);
+                    for (int i = 0; i < refNode->getNChildren(); i++) {
+                        int ixc = ix2coef[refNode->children[i]->getSerialIx()];
+                        ix2node[ixc] = node->children[i];      // corresponding child node in this tree
+                        stack.push_back(refNode->children[i]); // means we continue to traverse the reference tree
+                    }
                 }
             }
-        } else if ((absPrec < 0 or tree_utils::split_check(*node, absPrec, 1.0, true)) and refNode->getNChildren() > 0) {
-            // include children in tree
-            node->createChildren(true);
-            T *inp = node->getCoefs();
-            T *out = node->getMWChild(0).getCoefs();
-            tree_utils::mw_transform(*this, inp, out, false, sizecoef, true); // make the scaling part
-            for (int i = 0; i < refNode->getNChildren(); i++) {
-                stack.push_back(refNode->children[i]); // means we continue to traverse the reference tree
-                int ixc = ix2coef[refNode->children[i]->getSerialIx()];
-                ix2node[ixc] = node->children[i]; // corresponding child node in this tree
+        } else if ((absPrec < 0 or tree_utils::split_check(*node, absPrec, 1.0, true)) and
+                   refNode->getNChildren() > 0 and ix2coef.count(refNode->children[0]->getSerialIx())>0) {
+            if (node->isBranchNode()) {
+                std::cout<<"Warning: attempting to create children on branch node"<<std::endl;
+                std::cout<<"branch "<<node->isBranchNode()<<" NChildren "<<node->getNChildren()<<" index "<<ix<<std::endl;
+                std::cout<<"NodeIndex "<<node->getNodeIndex()<<std::endl;
+                for (auto it=ix2coef.begin();it!=ix2coef.end();it++){
+                    if(it->second == ix) std::cout<<"Node with serial ix "<<it->first<<" has ix "<< ix <<std::endl;
+                }
+
+            } else {
+                // include children in tree
+                node->createChildren(true);
+                T *inp = node->getCoefs();
+                T *out = node->getMWChild(0).getCoefs();
+                tree_utils::mw_transform(*this, inp, out, false, sizecoef, true); // make the scaling part
+                for (int i = 0; i < refNode->getNChildren(); i++) {
+                    stack.push_back(refNode->children[i]); // means we continue to traverse the reference tree
+                    int ixc = ix2coef[refNode->children[i]->getSerialIx()];
+                    ix2node[ixc] = node->children[i]; // corresponding child node in this tree
+                }
             }
         } else {
             this->endNodeTable.push_back(node);
@@ -899,7 +937,7 @@ template <int D, typename T> void FunctionTree<D, T>::appendTreeNoCoeff(MWTree<D
     std::vector<MWNode<D, double> *> instack; // node from inTree
     std::vector<MWNode<D, T> *> thisstack;    // node from this Tree
     this->clearEndNodeTable();
-    for (int rIdx = 0; rIdx < inTree.getRootBox().size(); rIdx++) {
+    for (size_t rIdx = 0; rIdx < inTree.getRootBox().size(); rIdx++) {
         instack.push_back(inTree.getRootBox().getNodes()[rIdx]);
         thisstack.push_back(this->getRootBox().getNodes()[rIdx]);
     }
@@ -938,7 +976,7 @@ template <int D, typename T> void FunctionTree<D, T>::appendTreeNoCoeff(MWTree<D
     std::vector<MWNode<D, ComplexDouble> *> instack; // node from inTree
     std::vector<MWNode<D, T> *> thisstack;           // node from this Tree
     this->clearEndNodeTable();
-    for (int rIdx = 0; rIdx < inTree.getRootBox().size(); rIdx++) {
+    for (size_t rIdx = 0; rIdx < inTree.getRootBox().size(); rIdx++) {
         instack.push_back(inTree.getRootBox().getNodes()[rIdx]);
         thisstack.push_back(this->getRootBox().getNodes()[rIdx]);
     }
@@ -977,17 +1015,17 @@ template <int D, typename T> void FunctionTree<D, T>::deleteGenerated() {
 }
 
 template <int D, typename T> void FunctionTree<D, T>::deleteGeneratedParents() {
-    for (int n = 0; n < this->getRootBox().size(); n++) this->getRootMWNode(n).deleteParent();
+    for (size_t n = 0; n < this->getRootBox().size(); n++) this->getRootMWNode(n).deleteParent();
 }
 
 template <> int FunctionTree<3, double>::saveNodesAndRmCoeff() {
     if (this->isLocal) MSG_INFO("Tree is already in local representation");
     NodesCoeff = new BankAccount; // NB: must be a collective call!
-    int stack_p = 0;
+    size_t stack_p = 0;
     if (mpi::wrk_rank == 0) {
         int sizecoeff = (1 << 3) * this->getKp1_d();
         std::vector<MWNode<3, double> *> stack; // nodes from this Tree
-        for (int rIdx = 0; rIdx < this->getRootBox().size(); rIdx++) { stack.push_back(this->getRootBox().getNodes()[rIdx]); }
+        for (size_t rIdx = 0; rIdx < this->getRootBox().size(); rIdx++) { stack.push_back(this->getRootBox().getNodes()[rIdx]); }
         while (stack.size() > stack_p) {
             MWNode<3, double> *Node = stack[stack_p++];
             NodesCoeff->put_data(Node->getNodeIndex(), sizecoeff, Node->getCoefs());
@@ -1004,12 +1042,12 @@ template <> int FunctionTree<3, double>::saveNodesAndRmCoeff() {
 template <> int FunctionTree<3, ComplexDouble>::saveNodesAndRmCoeff() {
     if (this->isLocal) MSG_INFO("Tree is already in local representation");
     NodesCoeff = new BankAccount; // NB: must be a collective call!
-    int stack_p = 0;
+    size_t stack_p = 0;
     if (mpi::wrk_rank == 0) {
         int sizecoeff = (1 << 3) * this->getKp1_d();
         sizecoeff *= 2;                                // double->ComplexDouble. Saved as twice as many doubles
         std::vector<MWNode<3, ComplexDouble> *> stack; // nodes from this Tree
-        for (int rIdx = 0; rIdx < this->getRootBox().size(); rIdx++) { stack.push_back(this->getRootBox().getNodes()[rIdx]); }
+        for (size_t rIdx = 0; rIdx < this->getRootBox().size(); rIdx++) { stack.push_back(this->getRootBox().getNodes()[rIdx]); }
         while (stack.size() > stack_p) {
             MWNode<3, ComplexDouble> *Node = stack[stack_p++];
             NodesCoeff->put_data(Node->getNodeIndex(), sizecoeff, Node->getCoefs());
@@ -1070,28 +1108,30 @@ template <int D, typename T> FunctionTree<D, double> *FunctionTree<D, T>::Imag()
             out_node.calcNorms();
         }
     }
+    out->resetEndNodeTable();
     out->mwTransform(BottomUp);
     out->calcSquareNorm();
     return out;
 }
 
 
-template <> void FunctionTree<3, double>::CopyTreeToComplex(FunctionTree<3, ComplexDouble> *&outTree) {
-    delete outTree;
-    outTree = new FunctionTree<3, ComplexDouble>(this->getMRA());
-    std::vector<MWNode<3, double> *> instack;         // node from this
-    std::vector<MWNode<3, ComplexDouble> *> outstack; // node from outTree
+template <int D, typename T>
+template <typename U, typename>
+FunctionTree<D, ComplexDouble>* FunctionTree<D, T>::CopyTreeToComplex() {
+    auto* outTree = new FunctionTree<D, ComplexDouble>(this->getMRA());
+    std::vector<MWNode<D, double> *> instack;         // node from this
+    std::vector<MWNode<D, ComplexDouble> *> outstack; // node from outTree
     outTree->clearEndNodeTable();
-    for (int rIdx = 0; rIdx < this->getRootBox().size(); rIdx++) {
+    for (size_t rIdx = 0; rIdx < this->getRootBox().size(); rIdx++) {
         instack.push_back(this->getRootBox().getNodes()[rIdx]);
         outstack.push_back(outTree->getRootBox().getNodes()[rIdx]);
     }
     int ncoefs = this->getNodeAllocator().getNCoefs();
     while (instack.size() > 0) {
         // inNode and outNode are the same node in space, but on different trees
-        MWNode<3, ComplexDouble> *outNode = outstack.back();
+        MWNode<D, ComplexDouble> *outNode = outstack.back();
         outstack.pop_back();
-        MWNode<3, double> *inNode = instack.back();
+        MWNode<D, double> *inNode = instack.back();
         instack.pop_back();
         // copy coefficients:
         double *incoefs = inNode->getCoefs();
@@ -1110,104 +1150,31 @@ template <> void FunctionTree<3, double>::CopyTreeToComplex(FunctionTree<3, Comp
             outTree->endNodeTable.push_back(outNode);
         }
     }
+
     outTree->calcSquareNorm();
     outTree->calcSquareNorm(true);
-}
-
-template <> void FunctionTree<2, double>::CopyTreeToComplex(FunctionTree<2, ComplexDouble> *&outTree) {
-    delete outTree;
-    outTree = new FunctionTree<2, ComplexDouble>(this->getMRA());
-    std::vector<MWNode<2, double> *> instack;         // node from this
-    std::vector<MWNode<2, ComplexDouble> *> outstack; // node from outTree
-    outTree->clearEndNodeTable();
-    for (int rIdx = 0; rIdx < this->getRootBox().size(); rIdx++) {
-        instack.push_back(this->getRootBox().getNodes()[rIdx]);
-        outstack.push_back(outTree->getRootBox().getNodes()[rIdx]);
-    }
-    int ncoefs = this->getNodeAllocator().getNCoefs();
-    while (instack.size() > 0) {
-        // inNode and outNode are the same node in space, but on different trees
-        MWNode<2, ComplexDouble> *outNode = outstack.back();
-        outstack.pop_back();
-        MWNode<2, double> *inNode = instack.back();
-        instack.pop_back();
-        // copy coefficients:
-        double *incoefs = inNode->getCoefs();
-        ComplexDouble *outcoefs = outNode->getCoefs();
-        for (int i = 0; i < ncoefs; i++) outcoefs[i] = incoefs[i];
-        outNode->setHasCoefs();
-        outNode->calcNorms();
-
-        if (inNode->getNChildren() > 0) {
-            if (outNode->getNChildren() < inNode->getNChildren()) outNode->createChildren(true);
-            for (int i = 0; i < inNode->getNChildren(); i++) {
-                instack.push_back(inNode->children[i]);
-                outstack.push_back(outNode->children[i]);
-            }
-        } else {
-            outTree->endNodeTable.push_back(outNode);
-        }
-    }
-    outTree->calcSquareNorm();
-    outTree->calcSquareNorm(true);
-}
-
-template <> void FunctionTree<1, double>::CopyTreeToComplex(FunctionTree<1, ComplexDouble> *&outTree) {
-    delete outTree;
-    outTree = new FunctionTree<1, ComplexDouble>(this->getMRA());
-    std::vector<MWNode<1, double> *> instack;         // node from this
-    std::vector<MWNode<1, ComplexDouble> *> outstack; // node from outTree
-    outTree->clearEndNodeTable();
-    for (int rIdx = 0; rIdx < this->getRootBox().size(); rIdx++) {
-        instack.push_back(this->getRootBox().getNodes()[rIdx]);
-        outstack.push_back(outTree->getRootBox().getNodes()[rIdx]);
-    }
-    int ncoefs = this->getNodeAllocator().getNCoefs();
-    while (instack.size() > 0) {
-        // inNode and outNode are the same node in space, but on different trees
-        MWNode<1, ComplexDouble> *outNode = outstack.back();
-        outstack.pop_back();
-        MWNode<1, double> *inNode = instack.back();
-        instack.pop_back();
-        // copy coefficients:
-        double *incoefs = inNode->getCoefs();
-        ComplexDouble *outcoefs = outNode->getCoefs();
-        for (int i = 0; i < ncoefs; i++) outcoefs[i] = incoefs[i];
-        outNode->setHasCoefs();
-        outNode->calcNorms();
-
-        if (inNode->getNChildren() > 0) {
-            if (outNode->getNChildren() < inNode->getNChildren()) outNode->createChildren(true);
-            for (int i = 0; i < inNode->getNChildren(); i++) {
-                instack.push_back(inNode->children[i]);
-                outstack.push_back(outNode->children[i]);
-            }
-        } else {
-            outTree->endNodeTable.push_back(outNode);
-        }
-    }
-    outTree->calcSquareNorm();
-    outTree->calcSquareNorm(true);
+    return outTree;
 }
 
 // for testing
-template <> void FunctionTree<3, double>::CopyTreeToReal(FunctionTree<3, double> *&outTree) {
-    delete outTree;
-    // FunctionTree<3, double>* inTree = this;
-    outTree = new FunctionTree<3, double>(this->getMRA());
-    std::vector<MWNode<3, double> *> instack;  // node from this
-    std::vector<MWNode<3, double> *> outstack; // node from outTree
+template <int D, typename T>
+template <typename U, typename>
+FunctionTree<D, double>* FunctionTree<D, T>::CopyTreeToReal() {
+    // FunctionTree<D, double>* inTree = this;
+    auto* outTree = new FunctionTree<D, double>(this->getMRA());
+    std::vector<MWNode<D, double> *> instack;  // node from this
+    std::vector<MWNode<D, double> *> outstack; // node from outTree
     outTree->clearEndNodeTable();
-    for (int rIdx = 0; rIdx < this->getRootBox().size(); rIdx++) {
+    for (size_t rIdx = 0; rIdx < this->getRootBox().size(); rIdx++) {
         instack.push_back(this->getRootBox().getNodes()[rIdx]);
         outstack.push_back(outTree->getRootBox().getNodes()[rIdx]);
     }
     int ncoefs = this->getNodeAllocator().getNCoefs();
     while (instack.size() > 0) {
         // inNode and outNode are the same node in space, but on different trees
-        MWNode<3, double> *outNode = outstack.back();
+        MWNode<D, double> *outNode = outstack.back();
         outstack.pop_back();
-        MWNode<3, double> *inNode = instack.back();
+        MWNode<D, double> *inNode = instack.back();
         instack.pop_back();
         // copy coefficients:
         double *incoefs = inNode->getCoefs();
@@ -1227,6 +1194,7 @@ template <> void FunctionTree<3, double>::CopyTreeToReal(FunctionTree<3, double>
             outTree->endNodeTable.push_back(outNode);
         }
     }
+    return outTree;
 }
 
 template class FunctionTree<1, double>;
@@ -1236,5 +1204,32 @@ template class FunctionTree<3, double>;
 template class FunctionTree<1, ComplexDouble>;
 template class FunctionTree<2, ComplexDouble>;
 template class FunctionTree<3, ComplexDouble>;
+
+template FunctionTree<1, ComplexDouble>* FunctionTree<1, double>::CopyTreeToComplex<double, void>();
+template FunctionTree<2, ComplexDouble>* FunctionTree<2, double>::CopyTreeToComplex<double, void>();
+template FunctionTree<3, ComplexDouble>* FunctionTree<3, double>::CopyTreeToComplex<double, void>();
+template FunctionTree<1, double>* FunctionTree<1, double>::CopyTreeToReal<double, void>();
+template FunctionTree<2, double>* FunctionTree<2, double>::CopyTreeToReal<double, void>();
+template FunctionTree<3, double>* FunctionTree<3, double>::CopyTreeToReal<double, void>();
+template FunctionTree<3, ComplexDouble>::FunctionTree(
+    FunctionTree<3, double>&,
+    FunctionTree<3, double>&,
+    SharedMemory<ComplexDouble>*,
+    const std::string&
+);
+
+template FunctionTree<2, ComplexDouble>::FunctionTree(
+    FunctionTree<2, double>&,
+    FunctionTree<2, double>&,
+    SharedMemory<ComplexDouble>*,
+    const std::string&
+);
+
+template FunctionTree<1, ComplexDouble>::FunctionTree(
+    FunctionTree<1, double>&,
+    FunctionTree<1, double>&,
+    SharedMemory<ComplexDouble>*,
+    const std::string&
+);
 
 } // namespace mrcpp

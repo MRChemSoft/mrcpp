@@ -25,16 +25,10 @@
 
 #pragma once
 
-#include <Eigen/Core>  // for Eigen::VectorXi
-
 #include "MWTree.h"
 #include "NodeAllocator.h"
 
 namespace mrcpp {
-
-// Forward declarations to avoid including the full headers here.
-class BandWidth;
-class OperatorNode;
 
 /**
  * @class OperatorTree
@@ -46,7 +40,7 @@ class OperatorNode;
  * diagonal in translation space) can be estimated to prune negligible corner
  * blocks during application.
  */
-class OperatorTree : public MWTree<2> {
+template <typename T = double> class OperatorTree : public MWTree<2, T> {
 public:
     /**
      * @brief Construct an operator tree
@@ -56,11 +50,11 @@ public:
      */
     OperatorTree(const MultiResolutionAnalysis<2> &mra, double np, const std::string &name = "nn");
 
-    OperatorTree(const OperatorTree &tree) = delete;
-    OperatorTree &operator=(const OperatorTree &tree) = delete;
+    OperatorTree(const OperatorTree<T> &tree) = delete;
+    OperatorTree<T> &operator=(const OperatorTree<T> &tree) = delete;
 
     /// Virtual destructor
-    virtual ~OperatorTree() override;
+    ~OperatorTree() override;
 
     /// @return The precision value used for norm-based screening 
     double getNormPrecision() const { return this->normPrec; }
@@ -133,11 +127,11 @@ public:
      * @return Reference to the requested @ref OperatorNode.
      * @warning Valid only after calling @ref setupOperNodeCache()
      */
-    OperatorNode &getNode(int n, int l) {
+    OperatorNode<T> &getNode(int n, int l) {
         return *nodePtrAccess[n][l];
     }
     /// @overload
-    const OperatorNode &getNode(int n, int l) const { return *nodePtrAccess[n][l]; }
+    const OperatorNode<T> &getNode(int n, int l) const { return *nodePtrAccess[n][l]; }
 
 
 
@@ -177,9 +171,9 @@ public:
 
     
     /// @overload
-    using MWTree<2>::getNode;
+    using MWTree<2, T>::getNode;
     /// @overload
-    using MWTree<2>::findNode;
+    using MWTree<2, T>::findNode;
 
 protected:
     const double normPrec;     ///< Default precision used in norm-based heuristics.
@@ -187,8 +181,8 @@ protected:
 
     /// @name Operator-node cache (built by @ref setupOperNodeCache()).
     ///@{
-    OperatorNode ***nodePtrStore;   ///< Storage for contiguous (n,l) -> node pointers.
-    OperatorNode ***nodePtrAccess;  ///< Centered view so that index l=0 addresses the diagonal.
+    OperatorNode<T> ***nodePtrStore;   ///< Storage for contiguous (n,l) -> node pointers.
+    OperatorNode<T> ***nodePtrAccess;  ///< Centered view so that index l=0 addresses the diagonal.
     ///@}
 
     /// @brief Allocate all root nodes required by the current world box.

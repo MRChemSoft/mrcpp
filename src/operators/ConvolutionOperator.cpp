@@ -80,9 +80,9 @@ template <int D> void ConvolutionOperator<D>::initialize(GaussExp<1> &kernel, do
     auto o_mra = this->getOperatorMRA();
 
     TreeBuilder<2> builder;
-    OperatorAdaptor adaptor(o_prec, o_mra.getMaxScale());
+    OperatorAdaptor<double> adaptor(o_prec, o_mra.getMaxScale());
 
-    for (int i = 0; i < kernel.size(); i++) {
+    for (size_t i = 0; i < kernel.size(); i++) {
         // Rescale Gaussian for D-dim application
         auto *k_func = kernel.getFunc(i).copy();
         k_func->setCoef(std::copysign(std::pow(std::abs(k_func->getCoef()), 1.0 / D), k_func->getCoef()));
@@ -93,7 +93,7 @@ template <int D> void ConvolutionOperator<D>::initialize(GaussExp<1> &kernel, do
         delete k_func;
 
         CrossCorrelationCalculator calculator(k_tree);
-        auto o_tree = std::make_unique<OperatorTree>(o_mra, o_prec);
+        auto o_tree = std::make_unique<OperatorTree<double>>(o_mra, o_prec);
         builder.build(*o_tree, calculator, adaptor, -1); // Expand 1D kernel into 2D operator
 
         Timer trans_t;

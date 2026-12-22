@@ -140,7 +140,7 @@ public:
     void dilate(double n)         { this->N *= n; }             ///< @brief Dilate by factor n
     void translate(double l)      { this->L += this->N * l; }   ///< @brief Translate by l
 
-    int size() const { return this->coefs.size(); }             ///< @return The size of the coefficient vector
+    size_t size() const { return this->coefs.size(); }           ///< @return The size of the coefficient vector
     int getOrder() const;                                       ///< @return The order of the highest non-zero coefficient
     
     void clearCoefs() { this->coefs = Eigen::VectorXd::Zero(1); }               ///< @brief Clear all coefficients

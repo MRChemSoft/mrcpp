@@ -56,7 +56,7 @@ NodeAllocator<D, T>::NodeAllocator(FunctionTree<D, T> *tree, SharedMemory<T> *me
 }
 
 template <>
-NodeAllocator<2>::NodeAllocator(OperatorTree *tree, SharedMemory<double> *mem, int coefsPerNode, int nodesPerChunk)
+NodeAllocator<2, double>::NodeAllocator(OperatorTree<double> *tree, SharedMemory<double> *mem, int coefsPerNode, int nodesPerChunk)
         : coefsPerNode(coefsPerNode)
         , maxNodesPerChunk(nodesPerChunk)
         , tree_p(tree)
@@ -65,21 +65,41 @@ NodeAllocator<2>::NodeAllocator(OperatorTree *tree, SharedMemory<double> *mem, i
     this->nodeChunks.reserve(100);
     this->coefChunks.reserve(100);
 
-    OperatorNode tmp;
+    OperatorNode<double> tmp;
     this->cvptr = *(char **)(&tmp);
-    this->sizeOfNode = sizeof(OperatorNode);
+    this->sizeOfNode = sizeof(OperatorNode<double>);
 
     MRCPP_INIT_OMP_LOCK();
 }
 
-template <int D, typename T> NodeAllocator<D, T>::NodeAllocator(OperatorTree *tree, SharedMemory<T> *mem, int coefsPerNode, int nodesPerChunk) {
+template <int D, typename T> NodeAllocator<D, T>::NodeAllocator(OperatorTree<T> *tree, SharedMemory<T> *mem, int coefsPerNode, int nodesPerChunk) {
+    (void)tree;
+    (void)mem;
+    (void)coefsPerNode;
+    (void)nodesPerChunk;
     NOT_REACHED_ABORT;
+}
+
+template <>
+NodeAllocator<2, ComplexDouble>::NodeAllocator(OperatorTree<ComplexDouble> *tree, SharedMemory<ComplexDouble> *mem, int coefsPerNode, int nodesPerChunk)
+        : coefsPerNode(coefsPerNode)
+        , maxNodesPerChunk(nodesPerChunk)
+        , tree_p(tree)
+        , shmem_p(mem) {
+    this->nodeChunks.reserve(100);
+    this->coefChunks.reserve(100);
+
+    OperatorNode<ComplexDouble> tmp;
+    this->cvptr = *(char **)(&tmp);
+    this->sizeOfNode = sizeof(OperatorNode<ComplexDouble>);
+
+    MRCPP_INIT_OMP_LOCK();
 }
 
 template <int D, typename T> NodeAllocator<D, T>::~NodeAllocator() {
     for (auto &chunk : this->nodeChunks) delete[](char *) chunk;
     if (not isShared()) // if the data is shared, it must be freed by MPI_Win_free
-        for (auto &chunk : this->coefChunks) delete[] chunk;
+        for (auto &chunk : this->coefChunks) delete[](char *) chunk;
     this->stackStatus.clear();
     MRCPP_DESTROY_OMP_LOCK();
 }
@@ -99,14 +119,14 @@ template <int D, typename T> T *NodeAllocator<D, T>::getCoef_p(int sIdx) {
 }
 
 template <int D, typename T> MWNode<D, T> *NodeAllocator<D, T>::getNodeNoLock(int sIdx) {
-    if (sIdx < 0 or sIdx >= this->stackStatus.size()) return nullptr;
+    if (sIdx < 0 or static_cast<size_t>(sIdx) >= this->stackStatus.size()) return nullptr;
     int chunk = sIdx / this->maxNodesPerChunk; // which chunk
     int cIdx = sIdx % this->maxNodesPerChunk;  // position in chunk
     return this->nodeChunks[chunk] + cIdx;
 }
 
 template <int D, typename T> T *NodeAllocator<D, T>::getCoefNoLock(int sIdx) {
-    if (sIdx < 0 or sIdx >= this->stackStatus.size()) return nullptr;
+    if (sIdx < 0 or static_cast<size_t>(sIdx) >= this->stackStatus.size()) return nullptr;
     int chunk = sIdx / this->maxNodesPerChunk; // which chunk
     int idx = sIdx % this->maxNodesPerChunk;   // position in chunk
     return this->coefChunks[chunk] + idx * this->coefsPerNode;
@@ -121,7 +141,7 @@ template <int D, typename T> int NodeAllocator<D, T>::alloc(int nNodes, bool coe
     if (chunkOverflow) this->topStack = this->maxNodesPerChunk * ((this->topStack + nNodes - 1) / this->maxNodesPerChunk);
 
     // append chunk if necessary
-    int chunk = this->topStack / this->maxNodesPerChunk;
+    size_t chunk = this->topStack / this->maxNodesPerChunk;
     bool needNewChunk = (chunk >= this->nodeChunks.size());
     if (needNewChunk) appendChunk(coefs);
 
@@ -146,7 +166,7 @@ template <int D, typename T> int NodeAllocator<D, T>::alloc(int nNodes, bool coe
 
 template <int D, typename T> void NodeAllocator<D, T>::dealloc(int sIdx) {
     MRCPP_SET_OMP_LOCK();
-    if (sIdx < 0 or sIdx >= this->stackStatus.size()) MSG_ABORT("Invalid serial index: " << sIdx);
+    if (sIdx < 0 or static_cast<size_t>(sIdx) >= this->stackStatus.size()) MSG_ABORT("Invalid serial index: " << sIdx);
     auto *node_p = getNodeNoLock(sIdx);
     node_p->~MWNode();
     this->stackStatus[sIdx] = 0;      // mark as available
@@ -164,7 +184,7 @@ template <int D, typename T> void NodeAllocator<D, T>::dealloc(int sIdx) {
 
 template <int D, typename T> void NodeAllocator<D, T>::deallocAllCoeff() {
     if (not this->isShared())
-        for (auto &chunk : this->coefChunks) delete[] chunk;
+        for (auto &chunk : this->coefChunks) delete[](char *) chunk;
     else
         delete this->shmem_p;
     this->shmem_p = nullptr;
@@ -194,7 +214,7 @@ template <int D, typename T> void NodeAllocator<D, T>::appendChunk(bool coefs) {
             // may increase size dynamically in the future
             if (this->shmem_p->sh_max_ptr < this->shmem_p->sh_end_ptr) MSG_ABORT("Shared block too small");
         } else {
-            c_chunk = new T[getCoefChunkSize() / sizeof(T)];
+            c_chunk = (T *)new char[getCoefChunkSize()];
         }
         this->coefChunks.push_back(c_chunk);
     }
@@ -218,7 +238,7 @@ template <int D, typename T> void NodeAllocator<D, T>::appendChunk(bool coefs) {
 template <int D, typename T> int NodeAllocator<D, T>::compress() {
     MRCPP_SET_OMP_LOCK();
     int nNodes = (1 << D);
-    if (this->maxNodesPerChunk * this->nodeChunks.size() <= getTree().getNNodes() + this->maxNodesPerChunk + nNodes - 1) {
+    if (this->maxNodesPerChunk * this->nodeChunks.size() <= static_cast<size_t>(getTree().getNNodes() + this->maxNodesPerChunk + nNodes - 1)) {
         MRCPP_UNSET_OMP_LOCK();
         return 0; // nothing to compress
     }
@@ -260,7 +280,7 @@ template <int D, typename T> int NodeAllocator<D, T>::deleteUnusedChunks() {
         // shared coefficients cannot be fully deallocated, only pointer is moved.
         getMemory().sh_end_ptr -= (nChunksTotal - nChunksUsed) * this->coefsPerNode * this->maxNodesPerChunk;
     } else {
-        for (int i = nChunksUsed; i < nChunksTotal; i++) delete[] this->coefChunks[i];
+        for (int i = nChunksUsed; i < nChunksTotal; i++) delete[](char *) this->coefChunks[i];
     }
 
     // shrink the stacks
@@ -369,7 +389,7 @@ template <int D, typename T> void NodeAllocator<D, T>::reassemble() {
     MWNode<D, T> **roots = rootbox.getNodes();
 
     std::stack<MWNode<D, T> *> stack;
-    for (int rIdx = 0; rIdx < rootbox.size(); rIdx++) {
+    for (size_t rIdx = 0; rIdx < rootbox.size(); rIdx++) {
         auto *root_p = getNodeNoLock(rIdx);
         assert(root_p != nullptr);
         stack.push(root_p);

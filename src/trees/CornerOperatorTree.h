@@ -31,18 +31,18 @@ namespace mrcpp {
 
 /** @class CornerOperatorTree
  *
- * @brief Special case of OperatorTree class
+ * @brief Special case of the OperatorTree class
  *
  * @details Tree structure of operators having corner matrices
  * \f$ A, B, C \f$ in the non-standard form.
  */
-class CornerOperatorTree final : public OperatorTree {
+template <typename T = double> class CornerOperatorTree final : public OperatorTree<T> {
 public:
     /// Inherit the valid constructorfrom OperatorTree.
-    using OperatorTree::OperatorTree;
+    using OperatorTree<T>::OperatorTree;
 
-    CornerOperatorTree(const CornerOperatorTree &tree) = delete;
-    CornerOperatorTree &operator=(const CornerOperatorTree &tree) = delete;
+    CornerOperatorTree(const CornerOperatorTree<T> &tree) = delete;
+    CornerOperatorTree<T> &operator=(const CornerOperatorTree<T> &tree) = delete;
     ~CornerOperatorTree() override = default;
 
     /** 
@@ -64,6 +64,10 @@ public:
      * @returns True if @p oTransl is outside of the corner band (close to diagonal) and False otherwise.
      */
     bool isOutsideBand(int oTransl, int o_depth, int idx) override;
+
+private:
+    /// Smallest distance to the diagonal with a considerable value, per depth and component
+    Eigen::MatrixXi innerWidth;
 };
 
 } // namespace mrcpp

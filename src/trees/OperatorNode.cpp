@@ -29,11 +29,13 @@
 #include "utils/Printer.h"
 #include "utils/math_utils.h"
 
+#include <type_traits>
+
 using namespace Eigen;
 
 namespace mrcpp {
 
-void OperatorNode::dealloc() {
+template <typename T> void OperatorNode<T>::dealloc() {
     int sIdx = this->serialIx;
     this->serialIx = -1;
     this->parentSerialIx = -1;
@@ -42,18 +44,26 @@ void OperatorNode::dealloc() {
     this->tree->getNodeAllocator().dealloc(sIdx);
 }
 
-double OperatorNode::calcComponentNorm(int i) const {
-    int depth = getDepth();
+template <typename T> double OperatorNode<T>::calcComponentNorm(int i) const {
+    int depth = this->getDepth();
     double prec = getOperTree().getNormPrecision();
     double thrs = std::max(MachinePrec, prec / (8.0 * (1 << depth)));
 
-    VectorXd coef_vec;
+    Eigen::Matrix<T, Eigen::Dynamic, 1> coef_vec;
     this->getCoefs(coef_vec);
 
     int kp1 = this->getKp1();
     int kp1_d = this->getKp1_d();
-    const VectorXd &comp_vec = coef_vec.segment(i * kp1_d, kp1_d);
-    const MatrixXd comp_mat = MatrixXd::Map(comp_vec.data(), kp1, kp1); // one can use MatrixXd OperatorNode::getComponent(int i)
+    const Eigen::Matrix<T, Eigen::Dynamic, 1> comp_vec = coef_vec.segment(i * kp1_d, kp1_d);
+
+    // The bounds below use absolute row/column sums and the Frobenius norm,
+    // so they can be evaluated on the entrywise modulus.
+    MatrixXd comp_mat;
+    if constexpr (std::is_same<T, ComplexDouble>::value) {
+        comp_mat = Eigen::Map<const MatrixXcd>(comp_vec.data(), kp1, kp1).cwiseAbs();
+    } else {
+        comp_mat = Eigen::Map<const MatrixXd>(comp_vec.data(), kp1, kp1);
+    }
 
     double norm = 0.0;
     double vecNorm = comp_vec.norm();
@@ -68,17 +78,17 @@ double OperatorNode::calcComponentNorm(int i) const {
     return norm;
 }
 
-MatrixXd OperatorNode::getComponent(int i) {
-    VectorXd coef_vec;
+template <typename T> Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> OperatorNode<T>::getComponent(int i) const {
+    Eigen::Matrix<T, Eigen::Dynamic, 1> coef_vec;
     this->getCoefs(coef_vec);
 
     int kp1 = this->getKp1();
     int kp1_d = this->getKp1_d();
-    const VectorXd &comp_vec = coef_vec.segment(i * kp1_d, kp1_d);
-    return MatrixXd::Map(comp_vec.data(), kp1, kp1);
+    const Eigen::Matrix<T, Eigen::Dynamic, 1> comp_vec = coef_vec.segment(i * kp1_d, kp1_d);
+    return Eigen::Map<const Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic>>(comp_vec.data(), kp1, kp1);
 }
 
-void OperatorNode::createChildren(bool coefs) {
+template <typename T> void OperatorNode<T>::createChildren(bool coefs) {
     if (this->isBranchNode()) MSG_ABORT("Node already has children");
     auto &allocator = this->getOperTree().getNodeAllocator();
 
@@ -116,14 +126,17 @@ void OperatorNode::createChildren(bool coefs) {
     this->clearIsEndNode();
 }
 
-void OperatorNode::genChildren() {
+template <typename T> void OperatorNode<T>::genChildren() {
     this->createChildren(true);
     this->giveChildrenCoefs();
 }
 
-void OperatorNode::deleteChildren() {
-    MWNode<2>::deleteChildren();
+template <typename T> void OperatorNode<T>::deleteChildren() {
+    MWNode<2, T>::deleteChildren();
     this->setIsEndNode();
 }
+
+template class OperatorNode<double>;
+template class OperatorNode<ComplexDouble>;
 
 } // namespace mrcpp

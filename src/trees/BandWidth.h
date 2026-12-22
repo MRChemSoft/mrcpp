@@ -27,7 +27,6 @@
 
 #include <Eigen/Core>
 #include <iomanip>
-#include <ostream>
 
 namespace mrcpp {
 

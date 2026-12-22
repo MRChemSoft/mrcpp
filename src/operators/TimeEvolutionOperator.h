@@ -23,26 +23,9 @@
  * <https://mrcpp.readthedocs.io/>
  */
 
-/**
- * @file TimeEvolutionOperator.h
- * @brief Interface for a separable multiwavelet representation of the
- *        free-particle Schrödinger time-evolution semigroup.
- *
- * The operator approximates (real or imaginary parts of)
- * \f[
- *   U(t) \;=\; e^{\, i\,t\,\Delta}
- * \f]
- * by building an operator tree via cross-correlations between scaling functions
- * and a kernel whose coefficients are expressed through power integrals
- * \f$ \widetilde J_m \f$. Two construction modes are exposed:
- *  - **Uniform** to a user-specified finest scale.
- *  - **Adaptive** down to a fixed scale (bounded work in power integrals).
- *
- * See the .cpp for build details and post-processing steps (MW transform,
- * rough-scale filtering, caching, etc.).
- */
-
 #pragma once
+
+#include <limits>
 
 #include "ConvolutionOperator.h"
 #include "MWOperator.h"
@@ -50,118 +33,66 @@
 
 namespace mrcpp {
 
-/**
- * @class TimeEvolutionOperator
- * @ingroup operators
+/** @class TimeEvolutionOperator
  *
- * @brief Multiwavelet operator for the free-particle Schrödinger semigroup.
+ * @brief Semigroup of the free-particle Schrodinger equation
  *
- * @tparam D Spatial dimensionality (1, 2, or 3).
+ * @details Represents the semigroup
+ * \f$
+ *      \exp \left( i t \partial_x^2 \right)
+ *      .
+ * \f$
+ * Matrix elements (actual operator tree) of the operator can be obtained by calling getComponentCplx(0, 0).
+ * In \f$ D \f$ dimensions the same tree acts in every direction, giving
+ * \f$ \exp \left( i t \Delta \right) = \bigotimes_{d=1}^D \exp \left( i t \partial_{x_d}^2 \right) \f$.
  *
- * @details
- * Provides a separable @ref ConvolutionOperator-like interface that assembles
- * the matrix elements of
- * \f$ U(t) = e^{\, i\,t\,\Delta} \f$
- * (or its real/imaginary part) in a multi-resolution setting. The actual
- * operator blocks can be accessed via
- * @code
- *   getComponent(0, 0)
- * @endcode
- * after construction (rank-1 expansion in current implementation).
+ * The world can be any non-periodic BoundingBox with the same scaling factor in every
+ * direction, for example \f$ [-L, L]^D \f$. The time has units of length squared in the box
+ * coordinates: for \f$ H = -\frac 12 \Delta \f$ a step \f$ \Delta t \f$ is time \f$ \Delta t / 2 \f$.
  *
- * Internally, coefficients are generated from per-scale power integrals
- * \f$ \widetilde J_m \f$ and a dedicated cross-correlation calculator suited
- * for the Schrödinger kernel.
+ * @note Implemented for Legendre scaling functions only.
  *
- * @note Current implementation targets Legendre scaling functions; practical
- *       use has primarily focused on 1D, but the interface is templated in @p D.
- *
- * @todo Extend to general dimension on arbitrary intervals \f$[a,b]\f$.
  */
 template <int D>
 class TimeEvolutionOperator : public ConvolutionOperator<D> // One can use ConvolutionOperator instead as well
 {
 public:
-    /**
-     * @brief Construct a **uniform** time-evolution operator.
-     *
-     * @param mra           Target @ref MultiResolutionAnalysis (domain/basis).
-     * @param prec          Build precision controlling pruning and tolerances.
-     * @param time          Time parameter \f$ t \f$.
-     * @param finest_scale  Finest (uniform) scale to which the operator is built.
-     * @param imaginary     If `true` build the imaginary part; otherwise real part.
-     * @param max_Jpower    Maximum number of power-integral terms (default: 30).
-     */
-    TimeEvolutionOperator(const MultiResolutionAnalysis<D> &mra,
-                          double prec,
-                          double time,
-                          int finest_scale,
-                          bool imaginary,
-                          int max_Jpower = 30);
+    /// @brief Pass as `finest_scale` to refine adaptively instead of uniformly.
+    /// It lies below every scale, since scales are negative on large worlds.
+    static constexpr int Adaptive = std::numeric_limits<int>::min();
 
-    /**
-     * @brief Construct an **adaptive** time-evolution operator.
+    /** @brief Semigroup \f$ \exp(i t \partial_x^2) \f$.
      *
-     * @param mra         Target @ref MultiResolutionAnalysis (domain/basis).
-     * @param prec        Build precision controlling pruning and tolerances.
-     * @param time        Time parameter \f$ t \f$.
-     * @param imaginary   If `true` build the imaginary part; otherwise real part.
-     * @param max_Jpower  Maximum number of power-integral terms (default: 30).
+     * @param[in] finest_scale: uniform refinement down to this scale;
+     * `Adaptive` (the default) refines adaptively.
+     * @param[in] max_Jpower: number of power integrals used in the series expansion.
+     * The series is only used for blocks where the kernel's phase turns by at most
+     * one radian per box; faster blocks are integrated directly, so the default
+     * leaves big margin.
      *
-     * @details
-     * The adaptive build proceeds down to a fixed scale to bound the number of
-     * required power integrals; see the source for the current depth choice.
+     * @note Applying this to a real `FunctionTree` aborts; project the input as
+     * `ComplexDouble` first, or let the `CompFunction` overload promote it.
      */
-    TimeEvolutionOperator(const MultiResolutionAnalysis<D> &mra,
-                          double prec,
-                          double time,
-                          bool imaginary,
-                          int max_Jpower = 30);
+    TimeEvolutionOperator(const MultiResolutionAnalysis<D> &mra, double prec, double time, int finest_scale = Adaptive, int max_Jpower = 30);
 
-    TimeEvolutionOperator(const TimeEvolutionOperator &oper) = delete;            ///< Non-copyable
-    TimeEvolutionOperator &operator=(const TimeEvolutionOperator &oper) = delete; ///< Non-assignable
+    /// @brief Rejects the legacy signatures carrying the removed `imaginary` argument.
+    TimeEvolutionOperator(const MultiResolutionAnalysis<D> &mra, double prec, double time, bool imaginary, int max_Jpower = 30) = delete;
+    TimeEvolutionOperator(const MultiResolutionAnalysis<D> &mra, double prec, double time, int finest_scale, bool imaginary, int max_Jpower = 30) = delete;
+    TimeEvolutionOperator(const TimeEvolutionOperator &oper) = delete;
+    TimeEvolutionOperator &operator=(const TimeEvolutionOperator &oper) = delete;
     virtual ~TimeEvolutionOperator() = default;
 
-    /// @return The build precision used to assemble the operator.
     double getBuildPrec() const { return this->build_prec; }
 
 protected:
-    /** @name Builder entry points (implementation detail)
-     *  Internal construction routines used by the public constructors.
-     */
-    ///@{
-    /**
-     * @brief Uniform build to @p finest_scale.
-     * @param time         Time parameter \f$ t \f$.
-     * @param finest_scale Finest scale to which the tree is constructed.
-     * @param imaginary    Build imaginary (true) or real (false) part.
-     * @param max_Jpower   Maximum number of power-integral terms.
-     */
-    void initialize(double time, int finest_scale, bool imaginary, int max_Jpower);
+    void initialize(double time, int finest_scale, int max_Jpower);
+    void initialize(double time, int max_Jpower);
+    void initializeSemiUniformly(double time, int max_Jpower);
 
-    /**
-     * @brief Adaptive build (fixed maximum depth).
-     * @param time        Time parameter \f$ t \f$.
-     * @param imaginary   Build imaginary (true) or real (false) part.
-     * @param max_Jpower  Maximum number of power-integral terms.
-     */
-    void initialize(double time, bool imaginary, int max_Jpower);
-
-    /**
-     * @brief Semi-uniform prototype (not implemented).
-     * @param time        Time parameter \f$ t \f$.
-     * @param imaginary   Build imaginary (true) or real (false) part.
-     * @param max_Jpower  Maximum number of power-integral terms.
-     * @warning This method is a placeholder and aborts if called.
-     */
-    void initializeSemiUniformly(double time, bool imaginary, int max_Jpower);
-    ///@}
-
-    /// Set the build precision recorded by this operator.
     void setBuildPrec(double prec) { this->build_prec = prec; }
 
-    double build_prec{-1.0};                                   ///< Build precision (assembly/pruning).
-    SchrodingerEvolution_CrossCorrelation *cross_correlation{nullptr}; ///< Per-dimension cross-correlation engine.
+    double build_prec{-1.0};
+    SchrodingerEvolution_CrossCorrelation *cross_correlation{nullptr};
 };
 
 } // namespace mrcpp

@@ -75,7 +75,22 @@ public:
                  SharedMemory<T> *sh_mem = nullptr,
                  const std::string &name = "nn");
 
-    
+    /**
+     * @brief Construct a complex tree from two real trees
+     * @param[in] realTree Real part of the function
+     * @param[in] imagTree Imaginary part of the function
+     * @param[in] sh_mem Pointer to MPI shared memory block
+     * @param[in] name Optional textual name of the function
+     *
+     * @details Only available for complex coefficients.
+     * If a shared memory pointer is provided the tree will be allocated in this
+     * shared memory window, otherwise it will be local to each MPI process.
+     */
+    template <typename U = T,
+              typename = std::enable_if_t<std::is_same_v<U, ComplexDouble>>>
+    FunctionTree(FunctionTree<D, double> &realTree,
+                 FunctionTree<D, double> &imagTree,
+                 SharedMemory<T> *sh_mem = nullptr, const std::string &name = "nn");
     FunctionTree(const FunctionTree<D, T> &tree) = delete;
     FunctionTree<D, T> &operator=(const FunctionTree<D, T> &tree) = delete;
 
@@ -438,38 +453,23 @@ public:
      */
     FunctionTree<D, double> *Imag();
 
-    /** @name Real/complex conversion helpers */
-    ///@{
     /**
      * @brief Deep-copy this tree into a complex-valued tree.
-     * 
-     * @param[out] out Destination tree pointer (must be non-null).
+     *
      * @details Exact copy into a complex tree, with imaginary parts set to zero
+     * @return Pointer to a new tree, to be deleted by the caller
      */
-    void CopyTreeToComplex(FunctionTree<3, ComplexDouble> *&out);
+    template <typename U = T,
+              typename = std::enable_if_t<std::is_same_v<U, double>>>
+        FunctionTree<D, ComplexDouble>* CopyTreeToComplex();
     /**
-     * @brief Deep-copy this tree into a complex-valued tree.
-     * 
-     * @param[out] out Destination tree pointer (must be non-null).
-     * @details Exact copy into a complex tree, with imaginary parts set to zero
+     * @brief Deep-copy this tree into a new real-valued tree.
+     *
+     * @return Pointer to a new tree, to be deleted by the caller
      */
-    void CopyTreeToComplex(FunctionTree<2, ComplexDouble> *&out);
-    /**
-     * @brief Deep-copy this tree into a complex-valued tree.
-     * 
-     * @param[out] out Destination tree pointer (must be non-null).
-     * @details Exact copy into a complex tree, with imaginary parts set to zero
-     */
-    void CopyTreeToComplex(FunctionTree<1, ComplexDouble> *&out);
-
-    /**
-     * @brief Deep-copy this tree into a real-valued tree.
-     * 
-     * @param[out] out Destination tree pointer (must be non-null).
-     * @details Exact copy into a real tree, taking only the real parts
-     */
-    void CopyTreeToReal(FunctionTree<3, double> *&out); // for testing
-    ///@}
+     template <typename U = T,
+              typename = std::enable_if_t<std::is_same_v<U, double>>>
+       FunctionTree<D, double>* CopyTreeToReal(); // for testing
 
 protected:
     /// Allocator for generated nodes.

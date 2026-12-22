@@ -25,8 +25,6 @@
 
 #pragma once
 
-#include <Eigen/Core>  // for Eigen::MatrixXd
-
 #include "MWNode.h"
 #include "OperatorTree.h"
 
@@ -50,14 +48,14 @@ namespace mrcpp {
  *
  * @note The spatial dimension is fixed to @c D=2 for operator trees.
  */
-class OperatorNode final : public MWNode<2> {
+template <typename T = double> class OperatorNode final : public MWNode<2, T> {
 public:
-    OperatorTree &getOperTree() { return static_cast<OperatorTree &>(*this->tree); }                                ///< @return Owning operator tree    
-    OperatorNode &getOperParent() { return static_cast<OperatorNode &>(*this->parent); }                            ///< @return Parent node
-    OperatorNode &getOperChild(int i) { return static_cast<OperatorNode &>(*this->children[i]); }                   ///< @return Child @p i as @ref OperatorNode (non-const).
-    const OperatorTree &getOperTree() const { return static_cast<const OperatorTree &>(*this->tree); }              ///< @return Owning operator tree
-    const OperatorNode &getOperParent() const { return static_cast<const OperatorNode &>(*this->parent); }          ///< @return Parent node as @ref OperatorNode (const)
-    const OperatorNode &getOperChild(int i) const { return static_cast<const OperatorNode &>(*this->children[i]); } ///< @return Child @p i as @ref OperatorNode (const).
+    OperatorTree<T> &getOperTree() { return static_cast<OperatorTree<T> &>(*this->tree); }                                ///< @return Owning operator tree    
+    OperatorNode<T> &getOperParent() { return static_cast<OperatorNode<T> &>(*this->parent); }                            ///< @return Parent node
+    OperatorNode<T> &getOperChild(int i) { return static_cast<OperatorNode<T> &>(*this->children[i]); }                   ///< @return Child @p i as @ref OperatorNode (non-const).
+    const OperatorTree<T> &getOperTree() const { return static_cast<const OperatorTree<T> &>(*this->tree); }              ///< @return Owning operator tree
+    const OperatorNode<T> &getOperParent() const { return static_cast<const OperatorNode<T> &>(*this->parent); }          ///< @return Parent node as @ref OperatorNode (const)
+    const OperatorNode<T> &getOperChild(int i) const { return static_cast<const OperatorNode<T> &>(*this->children[i]); } ///< @return Child @p i as @ref OperatorNode (const).
 
     /**
      * @brief Create child nodes
@@ -83,33 +81,48 @@ public:
      */
     void deleteChildren() override;
 
-    friend class OperatorTree;
-    friend class NodeAllocator<2>;
+    /** @brief Gets a given component of the non-standard form.
+     *
+     * @param[in] i: Index enumerating the non-standard form component (A, B, C, T).
+     * @returns The requested \f$ (k + 1) \times (k + 1) \f$-size matrix of the non-standard form.
+     *
+     * @details OperatorNode is uniquely associted with a scale \f$ n \f$ and translation
+     * \f$ l = -2^n + 1, \ldots, 2^n = 1 \f$.
+     * The non-standard form \f$ T_n, B_n, C_n, A_n \f$ defines matrices
+     * \f$ \sigma_l^n, \beta_l^n, \gamma_l^n, \alpha_l^n \f$ for a given pair \f$ (n, l) \f$.
+     * One of these matrices is returned by the method according to the choice of the index parameter
+     * \f$ i = 0, 1, 2, 3 \f$, respectively.
+     * For example, \f$ \alpha_l^n = \text{getComponent}(3) \f$.
+     */
+    Eigen::Matrix<T, Eigen::Dynamic, Eigen::Dynamic> getComponent(int i) const;
+
+    friend class OperatorTree<T>;
+    friend class NodeAllocator<2, T>;
 
 protected:
     /** 
      * @brief Default constructor (used by allocators).
      */
     OperatorNode()
-            : MWNode<2>(){};
+            : MWNode<2, T>(){};
     /** 
      * @brief Root node constructor (used by allocators).
      */
-    OperatorNode(MWTree<2> *tree, int rIdx)
-            : MWNode<2>(tree, rIdx){};
+    OperatorNode(MWTree<2, T> *tree, int rIdx)
+            : MWNode<2, T>(tree, rIdx){};
     /** 
      * @brief Child node constructor (used by allocators).
      */
-    OperatorNode(MWNode<2> *parent, int cIdx)
-            : MWNode<2>(parent, cIdx){};
+    OperatorNode(MWNode<2, T> *parent, int cIdx)
+            : MWNode<2, T>(parent, cIdx){};
     /** 
      * @brief Operator nodes cannot be copied.
      */
-    OperatorNode(const OperatorNode &node) = delete;
+    OperatorNode(const OperatorNode<T> &node) = delete;
     /** 
      * @brief Operator nodes cannot be assigned.
      */
-    OperatorNode &operator=(const OperatorNode &node) = delete;
+    OperatorNode<T> &operator=(const OperatorNode<T> &node) = delete;
     /** 
      * @brief Default destructor.
      */
@@ -130,21 +143,6 @@ protected:
      * First a simple vector norm, then a product of the 1- and infinity-norm.
      */
     double calcComponentNorm(int i) const override;
-
-    /** @brief Gets a given component of the non-standard form.
-     *
-     * @param[in] i: Index enumerating the non-standard form component (A, B, C, T).
-     * @returns The requested \f$ (k + 1) \times (k + 1) \f$-size matrix of the non-standard form.
-     *
-     * @details OperatorNode is uniquely associted with a scale \f$ n \f$ and translation
-     * \f$ l = -2^n + 1, \ldots, 2^n = 1 \f$.
-     * The non-standard form \f$ T_n, B_n, C_n, A_n \f$ defines matrices
-     * \f$ \sigma_l^n, \beta_l^n, \gamma_l^n, \alpha_l^n \f$ for a given pair \f$ (n, l) \f$.
-     * One of these matrices is returned by the method according to the choice of the index parameter
-     * \f$ i = 0, 1, 2, 3 \f$, respectively.
-     * For example, \f$ \alpha_l^n = \text{getComponent}(3) \f$.
-     */
-    Eigen::MatrixXd getComponent(int i);
 };
 
 } // namespace mrcpp

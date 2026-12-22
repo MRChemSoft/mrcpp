@@ -88,7 +88,7 @@ public:
      * @return The function value at point @p r
      */
     T evalf(const Coord<D> &r) const override {
-        T val = T(0);
+        T val = 0.0;
         if (not this->outOfBounds(r)) val = this->func(r);
         return val;
     }

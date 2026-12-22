@@ -231,7 +231,7 @@ public:
     const std::array<double, D> &getPos(int i) const { return this->funcs[i]->getPos(); }
 
     /// @brief Get number of GTFs in the expansion
-    int size() const { return this->funcs.size(); }
+    size_t size() const { return this->funcs.size(); }
 
     /// @brief Get mutable access to the i-th GTF
     Gaussian<D> &getFunc(int i) { return *this->funcs[i]; }

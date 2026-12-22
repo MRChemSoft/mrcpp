@@ -170,7 +170,7 @@ protected:
      * @details Constructor for root nodes. It actually calls @ref MWNode
      * contructor MWNode<D, T>(tree, rIdx).
      */
-    explicit FunctionNode(MWTree<D, T> *tree, int rIdx)
+    FunctionNode(MWTree<D, T> *tree, int rIdx)
             : MWNode<D, T>(tree, rIdx) {}
 
     /**

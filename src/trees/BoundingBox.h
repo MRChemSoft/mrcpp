@@ -27,7 +27,6 @@
 
 #include <array>
 #include <iomanip>
-#include <ostream>
 
 #include "NodeIndex.h"
 #include "utils/details.h"
@@ -191,7 +190,7 @@ public:
      */
     int getBoxIndex(NodeIndex<D> nIdx) const;
 
-    int size() const { return this->totBoxes; }                     ///< @return Total number of boxes
+    size_t size() const { return this->totBoxes; }                  ///< @return Total number of boxes
     /**
      * @param d Dimension index
      * @return Number of boxes along dimension @p d

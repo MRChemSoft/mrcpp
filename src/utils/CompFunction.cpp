@@ -1,3 +1,28 @@
+/*
+ * MRCPP, a numerical library based on multiresolution analysis and
+ * the multiwavelet basis which provide low-scaling algorithms as well as
+ * rigorous error control in numerical computations.
+ * Copyright (C) 2021 Stig Rune Jensen, Jonas Juselius, Luca Frediani and contributors.
+ *
+ * This file is part of MRCPP.
+ *
+ * MRCPP is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * MRCPP is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with MRCPP.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * For information on the complete list of contributors to MRCPP, see:
+ * <https://mrcpp.readthedocs.io/>
+ */
+
 #include "CompFunction.h"
 #include "Bank.h"
 #include "Printer.h"
@@ -13,7 +38,7 @@
  * NComp is the number of components. If Ncomp>0, the corresponding trees must exist (can be only empty roots).
  * The other trees should be set to nullptr.
  * The trees and data can be shared among several CompFunction; this is managed automatically by "std::make_shared"
- * Normally the CompFunction must be eiher real or complex (or none if noe is defined anyway).
+ * Normally the CompFunction must be eiher real or complex (or none if none is defined anyway).
  * Though it is allowed in some cases to have both and the code should preferably allow this. (It is used temporary
  * when we need a Complex type, but the trees are real: the tree is then copied as a complex tree in the same CompFunction).
  * TreePtr (aka func_ptr) is the part potentially shared with others with "std::make_shared". It contains the pointers to the trees.
@@ -422,7 +447,7 @@ template <int D> void CompFunction<D>::add(ComplexDouble c, CompFunction<D> inp)
         } else if( this->isreal()) {
             // we set as complex
             for (int i = 0; i < Ncomp(); i++) {
-                CompD[i]->CopyTreeToComplex(CompC[i]);
+                CompC[i] = CompD[i]->CopyTreeToComplex();
                 delete CompD[i];
                 CompD[i] = nullptr;
             }
@@ -445,7 +470,17 @@ template <int D> void CompFunction<D>::add(ComplexDouble c, CompFunction<D> inp)
         }
     }
 }
-
+    
+template <int D> void CompFunction<D>::upgradeToComplex(){
+    for (int i = 0; i < Ncomp(); i++) {
+        CompC[i] = CompD[i]->CopyTreeToComplex();
+        delete CompD[i];
+        CompD[i] = nullptr;
+    }
+    func_ptr->iscomplex = 1;
+    func_ptr->isreal = 0;
+}
+    
 template <int D> int CompFunction<D>::crop(double prec, bool absPrec) {
     if (prec < 0.0) return 0;
     int nChunksremoved = 0;
@@ -462,13 +497,15 @@ template <int D> int CompFunction<D>::crop(double prec, bool absPrec) {
 /** @brief In place multiply with scalar. Fully in-place.*/
 template <int D> void CompFunction<D>::rescale(ComplexDouble c) {
     bool need_to_rescale = not(isShared()) or mpi::share_master();
+    bool need_complex_functions = ((abs(c.imag()) > MachineZero) and isreal());
+    if(need_complex_functions) upgradeToComplex();
     if (need_to_rescale) {
         for (int i = 0; i < Ncomp(); i++) {
             if (iscomplex()) {
                 CompC[i]->rescale(c);
             } else {
                 if (abs(c.imag()) > MachineZero) { // works only only for NComp==1)
-                    CompD[i]->CopyTreeToComplex(CompC[i]);
+                    CompC[i] = CompD[i]->CopyTreeToComplex();
                     delete CompD[i];
                     CompD[i] = nullptr;
                     func_ptr->iscomplex = true;
@@ -502,13 +539,13 @@ template <int D> void CopyToComplex(CompFunction<D> &out, const CompFunction<D> 
     if (inp.getNNodes() == 0) return;
     for (int i = 0; i < inp.Ncomp(); i++) {
         if (inp.isreal()) {
-            inp.CompD[i]->CopyTreeToComplex(out.CompC[i]);
+            delete out.CompC[i];
+            out.CompC[i] = inp.CompD[i]->CopyTreeToComplex();
         } else {
             inp.CompC[i]->deep_copy(out.CompC[i]);
         }
     }
 }
-
 
 /** @brief Deep copy
  *
@@ -572,7 +609,7 @@ template <int D> void linear_combination(CompFunction<D> &out, const std::vector
     out.func_ptr->data = inp[0].func_ptr->data;
     out.func_ptr->data.shared = share; // we don' inherit the shareness
     bool iscomplex = false;
-    for (int i = 0; i < inp.size(); i++)
+    for (size_t i = 0; i < inp.size(); i++)
         if (inp[i].iscomplex() or abs(c[i].imag()) > MachineZero) iscomplex = true;
     if (iscomplex) {
         out.func_ptr->data.iscomplex = 1;
@@ -582,7 +619,7 @@ template <int D> void linear_combination(CompFunction<D> &out, const std::vector
     for (int comp = 0; comp < inp[0].Ncomp(); comp++) {
         if (not iscomplex) {
             FunctionTreeVector<D, double> fvec; // one component vector
-            for (int i = 0; i < inp.size(); i++) {
+            for (size_t i = 0; i < inp.size(); i++) {
                 if (std::norm(c[i]) < thrs) continue;
                 if (inp[i].getNNodes() == 0 or inp[i].CompD[comp]->getSquareNorm() < thrs) continue;
                 fvec.push_back(std::make_tuple(c[i].real(), inp[i].CompD[comp]));
@@ -601,9 +638,9 @@ template <int D> void linear_combination(CompFunction<D> &out, const std::vector
             }
         } else {
             FunctionTreeVector<D, ComplexDouble> fvec; // one component vector
-            for (int i = 0; i < inp.size(); i++) {
+            for (size_t i = 0; i < inp.size(); i++) {
                 if (inp[i].isreal()) {
-                    inp[i].CompD[comp]->CopyTreeToComplex(inp[i].CompC[comp]);
+                    inp[i].CompC[comp] = inp[i].CompD[comp]->CopyTreeToComplex();
                     delete inp[i].CompD[comp];
                     inp[i].CompD[comp] = nullptr;
                     inp[i].func_ptr->iscomplex = true;
@@ -694,13 +731,14 @@ template <int D> void multiply(double prec, CompFunction<D> &out, double coef, C
             // if one of the input is real, we simply make a new complex copy of it
             bool inp_aisReal = inp_a.isreal();
             bool inp_bisReal = inp_b.isreal();
+            // Here, we keep the real trees of the inputs, as well as creating the complex ones, to avoid copying the trees back after multiplication. We restore the original state of the inputs after multiplication.
             if (inp_aisReal) {
-                inp_a.CompD[comp]->CopyTreeToComplex(inp_a.CompC[comp]);
+                inp_a.CompC[comp] = inp_a.CompD[comp]->CopyTreeToComplex();
                 inp_a.func_ptr->iscomplex = true;
                 inp_a.func_ptr->isreal = false;
             }
             if (inp_bisReal) {
-                inp_b.CompD[comp]->CopyTreeToComplex(inp_b.CompC[comp]);
+                inp_b.CompC[comp] = inp_b.CompD[comp]->CopyTreeToComplex();
                 inp_b.func_ptr->iscomplex = true;
                 inp_b.func_ptr->isreal = false;
             }
@@ -722,7 +760,7 @@ template <int D> void multiply(double prec, CompFunction<D> &out, double coef, C
                     // Adaptive grid
                     if (out.CompD[comp] != nullptr) { // NB: func_ptr has alreadybeen overwritten!
                         if (out.CompD[comp]->getNNodes() > 0) {
-                            out.CompD[comp]->CopyTreeToComplex(out.CompC[comp]);
+                            out.CompC[comp] = out.CompD[comp]->CopyTreeToComplex();
                             out.func_ptr->iscomplex = 1;
                             out.func_ptr->isreal = 0;
                             delete out.CompD[comp];
@@ -740,7 +778,7 @@ template <int D> void multiply(double prec, CompFunction<D> &out, double coef, C
                     mrcpp::multiply(prec, *out.CompC[comp], coef, *inp_a.CompC[comp], *inp_b.CompC[comp], maxIter, absPrec, useMaxNorms, conjugate);
                 }
             }
-            // restore original tree
+            // restore original tree by deleting the temporary complex tree. The real tree still exists, but is not used in the multiplication.
             if (inp_aisReal) {
                 delete inp_a.CompC[comp];
                 inp_a.CompC[comp] = nullptr;
@@ -780,6 +818,9 @@ template <int D> void multiply(CompFunction<D> &out, CompFunction<D> &inp_a, Rep
  */
 template <int D> void multiply(CompFunction<D> &out, CompFunction<D> &inp_a, RepresentableFunction<D, ComplexDouble> &f, double prec, int nrefine, bool conjugate) {
     MSG_ABORT("Not implemented");
+    (void)f;
+    (void)prec;
+    (void)nrefine;
     if (inp_a.Ncomp() > 1) MSG_ABORT("Not implemented");
     if (inp_a.iscomplex() != 1) MSG_ABORT("Not implemented");
     if (conjugate) MSG_ABORT("Not implemented");
@@ -924,7 +965,7 @@ CompFunctionVector::CompFunctionVector(int N)
     vecMRA = defaultCompMRA<3>;
 }
 void CompFunctionVector::distribute() {
-    for (int i = 0; i < this->size(); i++) (*this)[i].func_ptr->rank = i;
+    for (size_t i = 0; i < this->size(); i++) (*this)[i].func_ptr->rank = i;
 }
 
 /** @brief Make a linear combination of functions
@@ -1069,8 +1110,8 @@ void rotate_cplx(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVe
 
             // 4c) rotate this node
             ComplexMatrix Un(orbjVec.size(), orbiVec.size()); // chunk of U, with reorganized indices
-            for (int i = 0; i < orbiVec.size(); i++) {        // loop over rotated orbitals
-                for (int j = 0; j < orbjVec.size(); j++) { Un(j, i) = U(orbjVec[j], orbiVec[i]); }
+            for (size_t i = 0; i < orbiVec.size(); i++) {        // loop over rotated orbitals
+                for (size_t j = 0; j < orbjVec.size(); j++) { Un(j, i) = U(orbjVec[j], orbiVec[i]); }
             }
             ComplexMatrix rotatedCoeff(csize, orbiVec.size());
             // HERE IT HAPPENS!
@@ -1081,7 +1122,7 @@ void rotate_cplx(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVe
             // for now we allocate in buffer, in future could be directly allocated in the final trees
             double thres = prec * prec * scalefac_ref[n] * scalefac_ref[n];
             // make all norms:
-            for (int i = 0; i < orbiVec.size(); i++) {
+            for (size_t i = 0; i < orbiVec.size(); i++) {
                 // check if parent must be split
                 if (parindexVec_ref[n] == -1 or split_serial(orbiVec[i], ix2coef_ref[parindexVec_ref[n]])) {
                     // mark this node for this orbital for later split
@@ -1153,8 +1194,8 @@ void rotate_cplx(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVe
             ComplexMatrix Un(orbjVec.size(), orbiVec.size());
             ComplexMatrix rotatedCoeff(csize, orbiVec.size());
 
-            for (int i = 0; i < orbiVec.size(); i++) {     // loop over included rotated real and imag part of orbitals
-                for (int j = 0; j < orbjVec.size(); j++) { // loop over input orbital, possibly imaginary parts
+            for (size_t i = 0; i < orbiVec.size(); i++) {     // loop over included rotated real and imag part of orbitals
+                for (size_t j = 0; j < orbjVec.size(); j++) { // loop over input orbital, possibly imaginary parts
                     Un(j, i) = U(orbjVec[j], orbiVec[i]);
                 }
             }
@@ -1165,7 +1206,7 @@ void rotate_cplx(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVe
 
             // 3c) find which orbitals need to further refine this node, and store rotated node (after each other while
             // in cache).
-            for (int i = 0; i < orbiVec.size(); i++) { // loop over rotated orbitals
+            for (size_t i = 0; i < orbiVec.size(); i++) { // loop over rotated orbitals
                 needsplit[orbiVec[i]] = -1.0;          // default, do not split
                 // check if this node/orbital needs further refinement
                 double wnorm = 0.0;
@@ -1206,7 +1247,7 @@ void rotate_cplx(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVe
                 nodesRotated.get_orbblock(j, dataVec, nodeidVec, ibank);
                 if (nodeidVec.size() > 0) pointerstodelete.push_back(dataVec);
                 int shift = 0;
-                for (int n = 0; n < nodeidVec.size(); n++) {
+                for (size_t n = 0; n < nodeidVec.size(); n++) {
                     assert(nodeidVec[n] - max_ix >= 0);                // unrotated nodes have been deleted
                     assert(ix2coef.count(nodeidVec[n] - max_ix) == 0); // each nodeid treated once
                     ix2coef[nodeidVec[n] - max_ix] = ix++;
@@ -1238,6 +1279,18 @@ void rotate(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVector 
 
     if (Phi[0].iscomplex()) {
         rotate_cplx(Phi, U, Psi, prec);
+        return;
+    }
+    if (not U.imag().isZero(MachineZero)) {
+        // Should define inp as complex if rotation is complex
+        if (mrcpp::mpi::wrk_rank == 0) MSG_WARN("Rotating a real CompFunctionVector using a complex U! ");
+        // real functions and a complex U: rotate complex copies
+        CompFunctionVector Phi_c(Phi.size());
+        Phi_c.vecMRA = Phi.vecMRA;
+        for (int i = 0; i < Phi.size(); i++) {
+            if (mpi::my_func(i)) CopyToComplex(Phi_c[i], Phi[i]);
+        }
+        rotate_cplx(Phi_c, U, Psi, prec);
         return;
     }
 
@@ -1358,8 +1411,8 @@ void rotate(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVector 
 
             // 4c) rotate this node
             DoubleMatrix Un(orbjVec.size(), orbiVec.size()); // chunk of U, with reorganized indices
-            for (int i = 0; i < orbiVec.size(); i++) {       // loop over rotated orbitals
-                for (int j = 0; j < orbjVec.size(); j++) { Un(j, i) = std::real(U(orbjVec[j], orbiVec[i])); }
+            for (size_t i = 0; i < orbiVec.size(); i++) {       // loop over rotated orbitals
+                for (size_t j = 0; j < orbjVec.size(); j++) { Un(j, i) = std::real(U(orbjVec[j], orbiVec[i])); }
             }
             DoubleMatrix rotatedCoeff(csize, orbiVec.size());
             // HERE IT HAPPENS!
@@ -1369,7 +1422,7 @@ void rotate(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVector 
             // for now we allocate in buffer, in future could be directly allocated in the final trees
             double thres = prec * prec * scalefac_ref[n] * scalefac_ref[n];
             // make all norms:
-            for (int i = 0; i < orbiVec.size(); i++) {
+            for (size_t i = 0; i < orbiVec.size(); i++) {
                 // check if parent must be split
                 if (parindexVec_ref[n] == -1 or split_serial(orbiVec[i], ix2coef_ref[parindexVec_ref[n]])) {
                     // mark this node for this orbital for later split
@@ -1441,8 +1494,8 @@ void rotate(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVector 
             DoubleMatrix Un(orbjVec.size(), orbiVec.size());
             DoubleMatrix rotatedCoeff(csize, orbiVec.size());
 
-            for (int i = 0; i < orbiVec.size(); i++) {     // loop over included rotated real and imag part of orbitals
-                for (int j = 0; j < orbjVec.size(); j++) { // loop over input orbital, possibly imaginary parts
+            for (size_t i = 0; i < orbiVec.size(); i++) {     // loop over included rotated real and imag part of orbitals
+                for (size_t j = 0; j < orbjVec.size(); j++) { // loop over input orbital, possibly imaginary parts
                     Un(j, i) = std::real(U(orbjVec[j], orbiVec[i]));
                 }
             }
@@ -1452,7 +1505,7 @@ void rotate(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVector 
 
             // 3c) find which orbitals need to further refine this node, and store rotated node (after each other while
             // in cache).
-            for (int i = 0; i < orbiVec.size(); i++) { // loop over rotated orbitals
+            for (size_t i = 0; i < orbiVec.size(); i++) { // loop over rotated orbitals
                 needsplit[orbiVec[i]] = -1.0;          // default, do not split
                 // check if this node/orbital needs further refinement
                 double wnorm = 0.0;
@@ -1496,7 +1549,7 @@ void rotate(CompFunctionVector &Phi, const ComplexMatrix &U, CompFunctionVector 
                 nodesRotated.get_orbblock(j, dataVec, nodeidVec, ibank);
                 if (nodeidVec.size() > 0) pointerstodelete.push_back(dataVec);
                 int shift = 0;
-                for (int n = 0; n < nodeidVec.size(); n++) {
+                for (size_t n = 0; n < nodeidVec.size(); n++) {
                     assert(nodeidVec[n] - max_ix >= 0);                // unrotated nodes have been deleted
                     assert(ix2coef.count(nodeidVec[n] - max_ix) == 0); // each nodeid treated once
                     ix2coef[nodeidVec[n] - max_ix] = ix++;
@@ -1746,7 +1799,7 @@ CompFunctionVector multiply(CompFunctionVector &Phi, RepresentableFunction<3> &f
             }
 
             // 3f) save multiplied nodes
-            for (int i = 0; i < orbjVec.size(); i++) {
+            for (size_t i = 0; i < orbjVec.size(); i++) {
 #pragma omp critical
                 {
                     ix2coef[orbjVec[i]][node_ix] = coeffpVec[orbjVec[i]].size();
@@ -1802,7 +1855,7 @@ CompFunctionVector multiply(CompFunctionVector &Phi, RepresentableFunction<3> &f
             coeffBlock.conservativeResize(Eigen::NoChange, orbjVec.size()); // keep only used part
             DoubleMatrix MultipliedCoeff(nCoefs, orbjVec.size());
             // 3c) transform to grid
-            for (int j = 0; j < orbjVec.size(); j++) { // TODO: transform all j at once ?
+            for (size_t j = 0; j < orbjVec.size(); j++) { // TODO: transform all j at once ?
                 // TODO: select only nodes that are end nodes?
                 node.attachCoefs(coeffBlock.col(j).data());
                 node.mwTransform(Reconstruction);
@@ -1865,7 +1918,7 @@ CompFunctionVector multiply(CompFunctionVector &Phi, RepresentableFunction<3> &f
                 nodesMultiplied.get_orbblock(j, dataVec, nodeidVec, ibank);
                 if (nodeidVec.size() > 0) pointerstodelete.push_back(dataVec);
                 int shift = 0;
-                for (int n = 0; n < nodeidVec.size(); n++) {
+                for (size_t n = 0; n < nodeidVec.size(); n++) {
                     assert(nodeidVec[n] - max_ix >= 0);                // unmultiplied nodes have been deleted
                     assert(ix2coef.count(nodeidVec[n] - max_ix) == 0); // each nodeid treated once
                     ix2coef[nodeidVec[n] - max_ix] = ix++;
@@ -2027,8 +2080,8 @@ ComplexMatrix calc_overlap_matrix_cplx(CompFunctionVector &BraKet) {
                 if (orbVec.size() > 0) {
                     ComplexMatrix S_temp(orbVec.size(), orbVec.size());
                     S_temp.noalias() = coeffBlock.transpose().conjugate() * coeffBlock;
-                    for (int i = 0; i < orbVec.size(); i++) {
-                        for (int j = 0; j < orbVec.size(); j++) {
+                    for (size_t i = 0; i < orbVec.size(); i++) {
+                        for (size_t j = 0; j < orbVec.size(); j++) {
                             if (BraKet[orbVec[i]].func_ptr->data.n1[0] != BraKet[orbVec[j]].func_ptr->data.n1[0] and BraKet[orbVec[i]].func_ptr->data.n1[0] != 0 and
                                 BraKet[orbVec[j]].func_ptr->data.n1[0] != 0)
                                 continue;
@@ -2044,8 +2097,8 @@ ComplexMatrix calc_overlap_matrix_cplx(CompFunctionVector &BraKet) {
                     ComplexMatrix S_temp(orbVec.size(), orbVec.size());
                     coeffBlock.conservativeResize(Eigen::NoChange, orbVec.size());
                     S_temp.noalias() = coeffBlock.transpose().conjugate() * coeffBlock;
-                    for (int i = 0; i < orbVec.size(); i++) {
-                        for (int j = 0; j < orbVec.size(); j++) {
+                    for (size_t i = 0; i < orbVec.size(); i++) {
+                        for (size_t j = 0; j < orbVec.size(); j++) {
                             if (BraKet[orbVec[i]].func_ptr->data.n1[0] != BraKet[orbVec[j]].func_ptr->data.n1[0] and BraKet[orbVec[i]].func_ptr->data.n1[0] != 0 and
                                 BraKet[orbVec[j]].func_ptr->data.n1[0] != 0)
                                 continue;
@@ -2175,8 +2228,8 @@ ComplexMatrix calc_overlap_matrix(CompFunctionVector &BraKet) {
                 if (orbVec.size() > 0) {
                     ComplexMatrix S_temp(orbVec.size(), orbVec.size());
                     S_temp.noalias() = coeffBlock.transpose() * coeffBlock;
-                    for (int i = 0; i < orbVec.size(); i++) {
-                        for (int j = 0; j < orbVec.size(); j++) {
+                    for (size_t i = 0; i < orbVec.size(); i++) {
+                        for (size_t j = 0; j < orbVec.size(); j++) {
                             if (BraKet[orbVec[i]].func_ptr->data.n1[0] != BraKet[orbVec[j]].func_ptr->data.n1[0] and BraKet[orbVec[i]].func_ptr->data.n1[0] != 0 and
                                 BraKet[orbVec[j]].func_ptr->data.n1[0] != 0)
                                 continue;
@@ -2192,8 +2245,8 @@ ComplexMatrix calc_overlap_matrix(CompFunctionVector &BraKet) {
                     DoubleMatrix S_temp(orbVec.size(), orbVec.size());
                     coeffBlock.conservativeResize(Eigen::NoChange, orbVec.size());
                     S_temp.noalias() = coeffBlock.transpose() * coeffBlock;
-                    for (int i = 0; i < orbVec.size(); i++) {
-                        for (int j = 0; j < orbVec.size(); j++) {
+                    for (size_t i = 0; i < orbVec.size(); i++) {
+                        for (size_t j = 0; j < orbVec.size(); j++) {
                             if (BraKet[orbVec[i]].func_ptr->data.n1[0] != BraKet[orbVec[j]].func_ptr->data.n1[0] and BraKet[orbVec[i]].func_ptr->data.n1[0] != 0 and
                                 BraKet[orbVec[j]].func_ptr->data.n1[0] != 0)
                                 continue;
@@ -2244,16 +2297,20 @@ ComplexMatrix calc_overlap_matrix_cplx(CompFunctionVector &Bra, CompFunctionVect
     bool ketisreal = !Ket[0].iscomplex();
     if (braisreal or ketisreal) {
         // temporary solution: copy as complex trees
+        // Here, we keep the real trees of the inputs, as well as creating the complex ones, to avoid copying the trees back after computing the overlap matrix.
+        // We restore the original state of the inputs after multiplication.
         if (braisreal) {
-            for (int i = 0; i < Bra.size(); i++) {
-                Bra[i].CompD[0]->CopyTreeToComplex(Bra[i].CompC[0]);
+            for (size_t i = 0; i < Bra.size(); i++) {
+                Bra[i].CompC[0] = Bra[i].CompD[0]->CopyTreeToComplex();
                 Bra[i].func_ptr->iscomplex = 1;
+                Bra[i].func_ptr->isreal = 0;
             }
         }
         if (ketisreal) {
-            for (int i = 0; i < Ket.size(); i++) {
-                Ket[i].CompD[0]->CopyTreeToComplex(Ket[i].CompC[0]);
+            for (size_t i = 0; i < Ket.size(); i++) {
+                Ket[i].CompC[0] = Ket[i].CompD[0]->CopyTreeToComplex();
                 Ket[i].func_ptr->iscomplex = 1;
+                Ket[i].func_ptr->isreal = 0;
             }
         }
     }
@@ -2397,8 +2454,8 @@ ComplexMatrix calc_overlap_matrix_cplx(CompFunctionVector &Bra, CompFunctionVect
                         S_temp.noalias() = coeffBlockBra * coeffBlockKet.transpose();
                     } else
                         MSG_ABORT("Unexpected case");
-                    for (int i = 0; i < orbVecBra.size(); i++) {
-                        for (int j = 0; j < orbVecKet.size(); j++) {
+                    for (size_t i = 0; i < orbVecBra.size(); i++) {
+                        for (size_t j = 0; j < orbVecKet.size(); j++) {
                             if (Bra[orbVecBra[i]].func_ptr->data.n1[0] != Ket[orbVecKet[j]].func_ptr->data.n1[0] and Bra[orbVecBra[i]].func_ptr->data.n1[0] != 0 and
                                 Ket[orbVecKet[j]].func_ptr->data.n1[0] != 0)
                                 continue;
@@ -2430,8 +2487,8 @@ ComplexMatrix calc_overlap_matrix_cplx(CompFunctionVector &Bra, CompFunctionVect
                     } else
                         MSG_ABORT("Unexpected case");
 
-                    for (int i = 0; i < orbVecBra.size(); i++) {
-                        for (int j = 0; j < orbVecKet.size(); j++) {
+                    for (size_t i = 0; i < orbVecBra.size(); i++) {
+                        for (size_t j = 0; j < orbVecKet.size(); j++) {
                             if (Bra[orbVecBra[i]].func_ptr->data.n1[0] != Ket[orbVecKet[j]].func_ptr->data.n1[0] and Bra[orbVecBra[i]].func_ptr->data.n1[0] != 0 and
                                 Ket[orbVecKet[j]].func_ptr->data.n1[0] != 0)
                                 continue;
@@ -2470,9 +2527,9 @@ ComplexMatrix calc_overlap_matrix_cplx(CompFunctionVector &Bra, CompFunctionVect
         for (int j = 0; j < M; j++) { S(i, j) *= std::conj(FacBra[i]) * FacKet[j]; }
     }
 
-    // restore input
+    // restore original tree by deleting the temporary complex tree. The real tree still exists, but is not used in the computation.
     if (braisreal) {
-        for (int i = 0; i < Bra.size(); i++) {
+        for (size_t i = 0; i < Bra.size(); i++) {
             delete Bra[i].CompC[0];
             Bra[i].CompC[0] = nullptr;
             Bra[i].func_ptr->iscomplex = 0;
@@ -2480,7 +2537,7 @@ ComplexMatrix calc_overlap_matrix_cplx(CompFunctionVector &Bra, CompFunctionVect
         }
     }
     if (ketisreal) {
-        for (int i = 0; i < Ket.size(); i++) {
+        for (size_t i = 0; i < Ket.size(); i++) {
             delete Ket[i].CompC[0];
             Ket[i].CompC[0] = nullptr;
             Ket[i].func_ptr->iscomplex = 0;
@@ -2616,8 +2673,8 @@ ComplexMatrix calc_overlap_matrix(CompFunctionVector &Bra, CompFunctionVector &K
                     DoubleMatrix S_temp(orbVecBra.size(), orbVecKet.size());
                     S_temp.noalias() = coeffBlockBra.transpose() * coeffBlockKet;
 
-                    for (int i = 0; i < orbVecBra.size(); i++) {
-                        for (int j = 0; j < orbVecKet.size(); j++) {
+                    for (size_t i = 0; i < orbVecBra.size(); i++) {
+                        for (size_t j = 0; j < orbVecKet.size(); j++) {
                             if (Bra[orbVecBra[i]].func_ptr->data.n1[0] != Ket[orbVecKet[j]].func_ptr->data.n1[0] and Bra[orbVecBra[i]].func_ptr->data.n1[0] != 0 and
                                 Ket[orbVecKet[j]].func_ptr->data.n1[0] != 0)
                                 continue;
@@ -2639,8 +2696,8 @@ ComplexMatrix calc_overlap_matrix(CompFunctionVector &Bra, CompFunctionVector &K
                     coeffBlockBra.conservativeResize(Eigen::NoChange, orbVecBra.size());
                     coeffBlockKet.conservativeResize(Eigen::NoChange, orbVecKet.size());
                     S_temp.noalias() = coeffBlockBra.transpose() * coeffBlockKet;
-                    for (int i = 0; i < orbVecBra.size(); i++) {
-                        for (int j = 0; j < orbVecKet.size(); j++) {
+                    for (size_t i = 0; i < orbVecBra.size(); i++) {
+                        for (size_t j = 0; j < orbVecKet.size(); j++) {
                             if (Bra[orbVecBra[i]].func_ptr->data.n1[0] != Ket[orbVecKet[j]].func_ptr->data.n1[0] and Bra[orbVecBra[i]].func_ptr->data.n1[0] != 0 and
                                 Ket[orbVecKet[j]].func_ptr->data.n1[0] != 0)
                                 continue;
@@ -2710,6 +2767,7 @@ void orthogonalize(double prec, CompFunctionVector &Bra, CompFunctionVector &Ket
  *
  */
 template <int D> void orthogonalize(double prec, CompFunction<D> &Bra, CompFunction<D> &Ket) {
+    (void) prec;
     ComplexDouble overlap = dot(Bra, Ket);
     double sq_norm = Ket.getSquareNorm();
     for (int i = 0; i < Bra.Ncomp(); i++) {

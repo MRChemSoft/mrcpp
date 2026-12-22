@@ -32,38 +32,41 @@ using namespace Eigen;
 
 namespace mrcpp {
 
-void CornerOperatorTree::calcBandWidth(double prec) {
-    if (this->bandWidth == nullptr) clearBandWidth();
-    this->bandWidth = new BandWidth(getDepth());
+template <typename T> void CornerOperatorTree<T>::calcBandWidth(double prec) {
+    this->clearBandWidth();
+    this->bandWidth = new BandWidth(this->getDepth());
+    this->innerWidth = MatrixXi::Constant(this->getDepth(), 4, -1);
 
     VectorXi max_transl;
-    getMaxTranslations(max_transl);
+    this->getMaxTranslations(max_transl);
 
     if (prec < 0.0) prec = this->normPrec;
     double thrs = std::max(MachinePrec, prec / 10.0); // should be enough due to oscillating behaviour of corner matrix elements (it's affected by polynomial order)
 
     for (int depth = 0; depth < this->getDepth(); depth++) {
-        int l = (1 << depth) - 1;
-        this->bandWidth->setWidth(depth, 0, l);
-        bool done = false;
-
-        while (not done) {
-            done = true;
-            MWNode<2> *node = findNode(NodeIndex<2>(depth, {l, 0}));
-            for (int k = 1; k < 4; k++) {
-                if ((node != nullptr) && (node->getComponentNorm(k) > thrs)) {
+        for (int l = 0; l <= max_transl[depth]; l++) {
+            const MWNode<2, T> &node = this->getNode(depth, l);
+            for (int k = 0; k < 4; k++) {
+                if (node.getComponentNorm(k) > thrs) {
+                    if (this->innerWidth(depth, k) < 0) this->innerWidth(depth, k) = l;
                     this->bandWidth->setWidth(depth, k, l);
-                    done = false;
                 }
             }
-            if (--l < 0) break;
         }
     }
     println(100, "\nOperator BandWidth" << *this->bandWidth);
 }
 
-bool CornerOperatorTree::isOutsideBand(int oTransl, int o_depth, int idx) {
-    return abs(oTransl) < this->bandWidth->getWidth(o_depth, idx);
+template <typename T> bool CornerOperatorTree<T>::isOutsideBand(int oTransl, int o_depth, int idx) {
+    int l = abs(oTransl);
+    if (l > this->bandWidth->getWidth(o_depth, idx)) return true;
+    // T is not screened near the diagonal: for D > 1 it is part of the mixed terms,
+    // and the pure T term is already restricted to the root in ConvolutionCalculator::calcNode.
+    if (idx == 0) return false;
+    return l < this->innerWidth(o_depth, idx);
 }
+
+template class CornerOperatorTree<double>;
+template class CornerOperatorTree<ComplexDouble>;
 
 } // namespace mrcpp

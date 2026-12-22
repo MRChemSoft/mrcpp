@@ -186,13 +186,21 @@ protected:
      * @brief Optional visibility hint used by some projection routines.
      * @returns `true` when the function is expected to contribute at a given scale.
      */
-    virtual bool isVisibleAtScale(int scale, int nQuadPts) const { return true; }
+    virtual bool isVisibleAtScale(int scale, int nQuadPts) const {
+        (void)scale;
+        (void)nQuadPts;
+        return true;
+    }
 
     /**
      * @brief Optional fast zero-test on an interval (per dimension).
      * @returns `true` if the function is provably zero on `[a,b]` (component-wise).
      */
-    virtual bool isZeroOnInterval(const double *a, const double *b) const { return false; }
+    virtual bool isZeroOnInterval(const double *a, const double *b) const {
+        (void)a;
+        (void)b;
+        return false;
+    }
 };
 
 /**

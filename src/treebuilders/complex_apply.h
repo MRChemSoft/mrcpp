@@ -63,15 +63,15 @@ template <typename MWClass> struct ComplexObject {
  * @param[in,out] out Real and imaginary part of the output function
  * @param[in,out] oper Real and imaginary part of the operator, their band widths are computed and deleted again
  * @param[in,out] inp Real and imaginary part of the input function
- * @param maxIter Maximum number of refinements, starting from the root nodes (negative: no limit)
+ * @param maxIter Maximum number of refinements in each application of the operator (negative: no limit)
  * @param absPrec True: absolute precision for the refinement, false: relative to the norm of the output function
  *
  * @details Computes the four combinations of real and imaginary parts, and adds them:
  * - real part: (real operator) (real input) - (imaginary operator) (imaginary input)
  * - imaginary part: (imaginary operator) (real input) + (real operator) (imaginary input)
  *
- * The operator is applied on new grids, with the limits given by @p maxIter and @p absPrec. The two additions start
- * from the grids of the output functions, without these limits.
+ * The grids of the output functions are not used for the application of the operator. Only the two additions start from
+ * them, without the limits given by @p maxIter and @p absPrec.
  *
  * @note Only available for D = 1. Operators with complex trees, e.g. @ref TimeEvolutionOperator, are applied with the
  * function for a single operator and a complex @ref FunctionTree instead.

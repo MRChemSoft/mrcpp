@@ -51,7 +51,7 @@ template <int D, typename T> class FunctionTree;
 template <int D, typename T = double, typename U = T, typename V = decltype(std::declval<T>() * std::declval<U>())> V dot(FunctionTree<D, T> &bra, FunctionTree<D, U> &ket);
 
 /**
- * @brief Compute the dot product of two vector functions, out(r) = sum_d A_d(r) B_d(r)
+ * @brief Compute the dot product of two vector functions, out(r) = sum_d a_d b_d A_d(r) B_d(r)
  * @tparam D Spatial dimension (1, 2, or 3)
  * @tparam T Coefficient type (e.g. double, ComplexDouble)
  * @param prec Precision of the products, absolute
@@ -91,7 +91,7 @@ template <int D, typename T> void dot(double prec, FunctionTree<D, T> &out, Func
  * (@ref FunctionNode::getAbsCoefs), and the squared products of these coefficients are added. This gives a different
  * measure, which cannot be compared with the default.
  *
- * @return A number that is not negative by default
+ * @return A number that is not negative
  *
  * @warning With @p exact the second function must contain all end nodes of the first one, otherwise it aborts. The
  * nodes of both functions are changed temporarily, so no other thread may use them at the same time.
@@ -115,10 +115,10 @@ template <int D, typename T> double node_norm_dot(FunctionTree<D, T> &bra, Funct
  * @param conjugate Only for complex functions: take the complex conjugate of the first factor, not of its coefficient
  *
  * @details The functions are multiplied at the quadrature points with the @ref MultiplicationCalculator. The
- * coefficients are computed on the present grid of the output tree. Nodes with a wavelet norm above the threshold are
- * split and their children computed, until no node is split or @p maxIter is reached (@ref TreeBuilder,
- * @ref WaveletAdaptor). Functions that are marked as conjugated (@ref MWTree::conjugate) enter with their complex
- * conjugate.
+ * coefficients are computed on the present grid of the output tree. Nodes with a wavelet norm above the threshold
+ * (@ref WaveletAdaptor), or those selected with @p useMaxNorms, are split and their children computed, until no node is
+ * split or @p maxIter is reached (@ref TreeBuilder). Functions that are marked as conjugated (@ref MWTree::conjugate)
+ * enter with their complex conjugate.
  *
  * @note The output tree should not contain coefficients, and must not be one of the input functions.
  *
@@ -151,10 +151,10 @@ void multiply(double prec,
  * @param conjugate Only for complex functions: take the complex conjugate of the first factor, not of its coefficient
  *
  * @details The functions are multiplied at the quadrature points with the @ref MultiplicationCalculator. The
- * coefficients are computed on the present grid of the output tree. Nodes with a wavelet norm above the threshold are
- * split and their children computed, until no node is split or @p maxIter is reached (@ref TreeBuilder,
- * @ref WaveletAdaptor). Functions that are marked as conjugated (@ref MWTree::conjugate) enter with their complex
- * conjugate.
+ * coefficients are computed on the present grid of the output tree. Nodes with a wavelet norm above the threshold
+ * (@ref WaveletAdaptor), or those selected with @p useMaxNorms, are split and their children computed, until no node is
+ * split or @p maxIter is reached (@ref TreeBuilder). Functions that are marked as conjugated (@ref MWTree::conjugate)
+ * enter with their complex conjugate.
  *
  * @note The output tree should not contain coefficients, and must not be one of the input functions.
  *
@@ -179,10 +179,10 @@ void multiply(double prec, FunctionTree<D, T> &out, std::vector<FunctionTree<D, 
  * @param conjugate Only for complex functions: take the complex conjugate of the first factor, not of its coefficient
  *
  * @details The functions are multiplied at the quadrature points with the @ref MultiplicationCalculator. The
- * coefficients are computed on the present grid of the output tree. Nodes with a wavelet norm above the threshold are
- * split and their children computed, until no node is split or @p maxIter is reached (@ref TreeBuilder,
- * @ref WaveletAdaptor). Functions that are marked as conjugated (@ref MWTree::conjugate) enter with their complex
- * conjugate.
+ * coefficients are computed on the present grid of the output tree. Nodes with a wavelet norm above the threshold
+ * (@ref WaveletAdaptor), or those selected with @p useMaxNorms, are split and their children computed, until no node is
+ * split or @p maxIter is reached (@ref TreeBuilder). Functions that are marked as conjugated (@ref MWTree::conjugate)
+ * enter with their complex conjugate.
  *
  * @note The output tree should not contain coefficients, and must not be one of the input functions.
  *

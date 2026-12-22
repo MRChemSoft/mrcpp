@@ -51,8 +51,8 @@ template <int D, typename T> void build_grid(FunctionTree<D, T> &out, int scales
  * @param maxIter Maximum number of refinements for each Gaussian (negative: no limit)
  *
  * @details The grid is extended for one Gaussian after the other, depending on its position and exponent
- * (@ref AnalyticAdaptor). Narrow Gaussians lead to a finer grid. The coefficients of the present end
- * nodes are discarded, and the new nodes have no coefficients.
+ * (@ref AnalyticAdaptor). Narrow Gaussians lead to a finer grid. The coefficients of the present end nodes are
+ * discarded, and the new nodes have no coefficients.
  */
 template <int D> void build_grid(FunctionTree<D> &out, const GaussExp<D> &inp, int maxIter = -1);
 
@@ -65,8 +65,8 @@ template <int D> void build_grid(FunctionTree<D> &out, const GaussExp<D> &inp, i
  * @param maxIter Maximum number of refinements (negative: no limit)
  *
  * @details A node is split if the function is too narrow for its scale, unless it is zero in this node
- * (@ref AnalyticAdaptor). The coefficients of the present end
- * nodes are discarded, and the new nodes have no coefficients.
+ * (@ref AnalyticAdaptor). The coefficients of the present end nodes are discarded, and the new nodes have no
+ * coefficients.
  *
  * @note The grid is only extended for functions that implement `isVisibleAtScale`, e.g. Gaussians.
  */
@@ -95,8 +95,8 @@ template <int D, typename T> void build_grid(FunctionTree<D, T> &out, FunctionTr
  * @param maxIter Maximum number of refinements (negative: no limit)
  *
  * @details The result contains the union of all grids, unless @p maxIter is reached (@ref CopyAdaptor). Nodes that are
- * already present are kept. The coefficients of the present end
- * nodes are discarded, and the new nodes have no coefficients.
+ * already present are kept. The coefficients of the present end nodes are discarded, and the new nodes have no
+ * coefficients.
  */
 template <int D, typename T> void build_grid(FunctionTree<D, T> &out, FunctionTreeVector<D, T> &inp, int maxIter = -1);
 
@@ -109,8 +109,8 @@ template <int D, typename T> void build_grid(FunctionTree<D, T> &out, FunctionTr
  * @param maxIter Maximum number of refinements (negative: no limit)
  *
  * @details The result contains the union of all grids, unless @p maxIter is reached (@ref CopyAdaptor). Nodes that are
- * already present are kept. The coefficients of the present end
- * nodes are discarded, and the new nodes have no coefficients.
+ * already present are kept. The coefficients of the present end nodes are discarded, and the new nodes have no
+ * coefficients.
  */
 template <int D, typename T> void build_grid(FunctionTree<D, T> &out, std::vector<FunctionTree<D, T> *> &inp, int maxIter = -1);
 
@@ -148,7 +148,7 @@ template <int D, typename T> void copy_grid(FunctionTree<D, T> &out, FunctionTre
  * @param[in] inp Function with the grids to be copied
  *
  * @details The present trees are deleted, also for shallow copies of the output function. The metadata, i.e. the type,
- * the number of components etc., are also copied.
+ * the number of components etc., are also copied. The two functions must be different objects.
  */
 template <int D> void copy_grid(CompFunction<D> &out, CompFunction<D> &inp);
 
@@ -170,8 +170,8 @@ template <int D, typename T> void clear_grid(FunctionTree<D, T> &out);
  * @param[in,out] out Function to be refined
  * @param scales Number of times that all end nodes are split, up to the maximum scale
  *
- * @details The function is not changed, since the coefficients are transformed to the new nodes.
- * Aborts if a node to be split has no coefficients, use `build_grid` in this case.
+ * @details The function is not changed, since the coefficients are transformed to the new nodes. Aborts if a node to be
+ * split has no coefficients, use `build_grid` in this case.
  *
  * @return Number of new nodes, i.e. all children of the nodes that were split
  *
@@ -205,8 +205,8 @@ template <int D, typename T> int refine_grid(FunctionTree<D, T> &out, double pre
  *
  * @details End nodes are split if the other function has nodes below them (@ref CopyAdaptor). This is done for one
  * scale only, so several calls can be necessary to include the whole grid. The function is not changed, since the
- * coefficients are transformed to the new nodes.
- * Aborts if a node to be split has no coefficients, use `build_grid` in this case.
+ * coefficients are transformed to the new nodes. Aborts if a node to be split has no coefficients, use `build_grid` in
+ * this case.
  *
  * @return Number of new nodes, i.e. all children of the nodes that were split
  *
@@ -222,9 +222,8 @@ template <int D, typename T> int refine_grid(FunctionTree<D, T> &out, FunctionTr
  * @param[in] inp Analytic function
  *
  * @details End nodes are split if the analytic function is too narrow for their scale, unless it is zero there
- * (@ref AnalyticAdaptor). This is
- * done for one scale only. The function is not changed, since the coefficients are transformed to the new nodes.
- * Aborts if a node to be split has no coefficients, use `build_grid` in this case.
+ * (@ref AnalyticAdaptor). This is done for one scale only. The function is not changed, since the coefficients are
+ * transformed to the new nodes. Aborts if a node to be split has no coefficients, use `build_grid` in this case.
  *
  * @return Number of new nodes, i.e. all children of the nodes that were split
  *

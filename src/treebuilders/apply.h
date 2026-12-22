@@ -112,7 +112,8 @@ template <int D> void apply(double prec, CompFunction<D> &out, ConvolutionOperat
  *
  * For each node the precision is divided by the largest maximum norm (square root of @ref MWNode::getMaxSquareNorm) of
  * the functions in @p precTrees. This is useful if the result is multiplied by these functions afterwards: less
- * accuracy is needed where they are small. Without any function the precision is not changed.
+ * accuracy is needed where they are small. Without any function the precision is not changed. The conjugation mark of
+ * the input function (@ref MWTree::conjugate) is not taken into account.
  *
  * @note The output tree should not contain coefficients, and must not be one of the input functions.
  *
@@ -229,7 +230,8 @@ template <int D> void apply_near_field(double prec, CompFunction<D> &out, Convol
  * @details The grid of the result is not adaptive, it follows from that of the input function. For strictly local
  * operators, e.g. @ref ABGVOperator with a = b = 0, it is a copy of it. For operators that couple neighbouring nodes it
  * is extended by one node on each side in the direction of the derivative. The operator is applied with the
- * @ref DerivativeCalculator.
+ * @ref DerivativeCalculator. The conjugation mark of the input function (@ref MWTree::conjugate) is not taken into
+ * account.
  *
  * @warning The band widths are stored in the operator, and nodes are generated in the input function. Do not use the
  * same operator or input function in two calls at the same time.

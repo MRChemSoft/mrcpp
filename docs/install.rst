@@ -151,7 +151,7 @@ given prefix::
     └── share/
         └── cmake/
 
-Please refer to the :ref:`User's Manual` for instructions for how to run the program.
+Please refer to the :doc:`mrcpp_api/introduction` for how to use the library.
 
 .. hint::
     We have collected scripts for configure and build of the hybrid OpenMP + MPI

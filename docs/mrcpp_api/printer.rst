@@ -12,10 +12,9 @@ The main purpose of this class is to provide (or suppress) any internal printing
 in MRCPP routines that might be useful for debugging. Also, it provides a sane
 printing environment for parallel computations that can also be used by the
 host program. By using the printing routines of this class, as opposed to the
-standard ``std::cout``, only the master thread in a OpenMP region will provide
-any output while all other threads remain silent. Similarly, when running a
-host program in MPI parallel, the ``mrcpp::Printer`` provides three different
-options for handling printed output (see examples below):
+standard ``std::cout``, the amount of output is controlled by a common print
+level. When running a host program in MPI parallel, the ``mrcpp::Printer``
+provides three different options for handling printed output (see examples below):
 
 * Only master rank prints to screen (stdout)
 * All ranks prints to screen (stdout)
@@ -40,7 +39,7 @@ Some convenience functions for printing output is provided within the
 .. doxygenfunction:: mrcpp::print::separator
 .. doxygenfunction:: mrcpp::print::header
 .. doxygenfunction:: mrcpp::print::footer
-.. doxygenfunction:: mrcpp::print::tree(int level, const std::string &txt, const MWTree<D> &tree, const Timer &timer)
+.. doxygenfunction:: mrcpp::print::tree(int level, const std::string &txt, const MWTree<D, T> &tree, const Timer &timer)
 .. doxygenfunction:: mrcpp::print::tree(int level, const std::string &txt, int n, int m, double t)
 .. doxygenfunction:: mrcpp::print::time
 .. doxygenfunction:: mrcpp::print::memory

@@ -1,6 +1,6 @@
-------------------
+-----------------------
 MultiResolutionAnalysis
-------------------
+-----------------------
 
 The MultiResolutionAnalysis (MRA) class contains the methods to project objects onto the spatial grid.
 That is, to combine different functions and operators in mathematical operations, they need to be compatible; 

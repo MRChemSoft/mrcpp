@@ -13,6 +13,9 @@ Gaussian features are available by including:
     #include "MRCPP/Gaussians"
 
 
+.. doxygenclass:: mrcpp::Gaussian
+    :members:
+
 .. doxygenclass:: mrcpp::GaussFunc
     :members:
 
@@ -73,9 +76,9 @@ For instance, the following function can be constructed
     pol_z.getCoefs() << a_z, b_z, c_z;
 
     // Add polynomials to gauss_poly
-    guass_poly.setPoly(0, pol_x);
-    guass_poly.setPoly(1, pol_y);
-    guass_poly.setPoly(2, pol_z);
+    gauss_poly.setPoly(0, pol_x);
+    gauss_poly.setPoly(1, pol_y);
+    gauss_poly.setPoly(2, pol_z);
 
 
 A ``GaussExp`` is a collection of Gaussians in the form

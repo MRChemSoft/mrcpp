@@ -62,8 +62,8 @@ the shared ``FunctionTree``.
 Blocking communication
 ----------------------
 
-.. doxygenfunction:: mrcpp::send_tree(FunctionTree<D> &tree, int dst, int tag, MPI_Comm comm, int nChunks)
-.. doxygenfunction:: mrcpp::recv_tree(FunctionTree<D> &tree, int src, int tag, MPI_Comm comm, int nChunks)
+.. doxygenfunction:: mrcpp::send_tree(FunctionTree<D, T> &tree, int dst, int tag, mrcpp::mpi_comm comm, int nChunks, bool coeff)
+.. doxygenfunction:: mrcpp::recv_tree(FunctionTree<D, T> &tree, int src, int tag, mrcpp::mpi_comm comm, int nChunks, bool coeff)
 
 Example
 +++++++
@@ -81,7 +81,7 @@ significant overhead if the communicating MPI processes are not synchronized.
 
 
     // Only rank 0 projects the function
-    if (rank == 0) mrcpp::project(prec, tree, func);
+    if (rank == 0) mrcpp::project<3, double>(prec, tree, func);
 
 
     // At this point tree is projected on rank 0 but still uninitialized on rank 1
@@ -91,14 +91,14 @@ significant overhead if the communicating MPI processes are not synchronized.
     int tag = 111111; // Unique tag for each communication
     int src=0, dst=1; // Source and destination ranks
     if (rank == src) mrcpp::send_tree(tree, dst, tag, MPI_COMM_WORLD);
-    if (rank == dst) mrcpp::revc_tree(tree, src, tag, MPI_COMM_WORLD);
+    if (rank == dst) mrcpp::recv_tree(tree, src, tag, MPI_COMM_WORLD);
 
 
     // At this point tree is projected on both rank 0 and 1
 
 
     // Rank 0 clear the tree
-    if (rank == 0) mrcpp::clear(tree);
+    if (rank == 0) tree.clear();
 
 
     // At this point tree is uninitialized on rank 0 but still projected on rank 1
@@ -113,7 +113,7 @@ Shared memory
     :members:
         SharedMemory
 
-.. doxygenfunction:: mrcpp::share_tree(FunctionTree<D> &tree, int src, int tag, MPI_Comm comm)
+.. doxygenfunction:: mrcpp::share_tree(FunctionTree<D, T> &tree, int src, int tag, mrcpp::mpi_comm comm)
 
 Example
 +++++++
@@ -138,11 +138,11 @@ process whenever the shared memory window has been updated.
 
     // The tree will be shared within the given communicator
     int mem_size = 1000; //MB
-    mrcpp::SharedMemory shared_mem(MPI_COMM_SHARE, mem_size);
-    mrcpp::FunctionTree<3> tree(MRA, shared_mem);
+    mrcpp::SharedMemory<double> shared_mem(MPI_COMM_SHARE, mem_size);
+    mrcpp::FunctionTree<3> tree(MRA, &shared_mem);
 
     // Master rank projects the tree
-    if (rank == master) mrcpp::project(prec, tree, func);
+    if (rank == master) mrcpp::project<3, double>(prec, tree, func);
 
     // When a shared function is updated, it must be re-shared
     int tag = 333333; // Unique tag for each communication

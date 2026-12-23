@@ -29,32 +29,58 @@
 
 namespace mrcpp {
 
-using timeT = std::chrono::time_point<std::chrono::high_resolution_clock>;
+using timeT = std::chrono::time_point<std::chrono::high_resolution_clock>; ///< Time point of the clock used by @ref Timer
 
-/** @class Timer
+/**
+ * @class Timer
  *
  * @brief Records wall time between the execution of two lines of source code
  *
+ * @details The timer measures the time between @ref start and @ref stop. With @ref resume further intervals can be
+ * added. The time is obtained with @ref elapsed. The functions @ref print::footer, @ref print::time and
+ * @ref print::tree accept a timer directly.
+ *
+ * @warning A timer has no lock: it must not be changed by several threads at the same time.
  */
-
 class Timer final {
 public:
+    /**
+     * @brief Construct a timer
+     * @param start_timer If true, the timer is started immediately
+     */
     Timer(bool start_timer = true);
+
+    /**
+     * @brief Copy a timer with its present state
+     * @param[in] timer Timer to be copied. If it is running, the copy is running, too
+     */
     Timer(const Timer &timer);
+
+    /**
+     * @brief Copy the present state of a timer
+     * @param[in] timer Timer to be copied. If it is running, this timer is running afterwards, too
+     * @return Reference to this timer
+     */
     Timer &operator=(const Timer &timer);
 
-    void start();
-    void resume();
-    void stop();
+    void start();           ///< @brief Set the time to zero, and start the timer
+    void resume();          ///< @brief Continue a stopped timer. Prints a warning if it is running
+    void stop();            ///< @brief Stop the timer, and add the last interval to the time. Prints a warning if it is not running
 
-    double elapsed() const;
+    double elapsed() const; ///< @return Time in seconds
 
 private:
-    bool running{false};
-    double time_used{0.0};
-    timeT clock_start;
+    bool running{false};    ///< True while the timer is running
+    double time_used{0.0};  ///< Sum of all finished intervals in seconds
+    timeT clock_start;      ///< Start of the last interval
 
-    timeT now() const;
+    timeT now() const; ///< @return Present time
+    /**
+     * @brief Compute the time between two time points
+     * @param t2 Second time point
+     * @param t1 First time point
+     * @return Time from t1 to t2 in seconds
+     */
     double diffTime(timeT t2, timeT t1) const;
 };
 

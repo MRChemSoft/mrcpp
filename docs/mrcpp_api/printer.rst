@@ -12,10 +12,9 @@ The main purpose of this class is to provide (or suppress) any internal printing
 in MRCPP routines that might be useful for debugging. Also, it provides a sane
 printing environment for parallel computations that can also be used by the
 host program. By using the printing routines of this class, as opposed to the
-standard ``std::cout``, only the master thread in a OpenMP region will provide
-any output while all other threads remain silent. Similarly, when running a
-host program in MPI parallel, the ``mrcpp::Printer`` provides three different
-options for handling printed output (see examples below):
+standard ``std::cout``, the amount of output is controlled by one print
+level. When running a host program in MPI parallel, the ``mrcpp::Printer``
+provides three different options for handling printed output (see examples below):
 
 * Only master rank prints to screen (stdout)
 * All ranks prints to screen (stdout)
@@ -24,6 +23,9 @@ options for handling printed output (see examples below):
 If you want only the master rank to print to an output file, this can be
 achieved by redirecting the output from the first option to a file
 (``./program >file.out``).
+
+The messages of the ``MSG_`` and ``_ABORT`` macros below do not depend on the
+print level. They come from every rank that calls the macro.
 
 
 .. doxygenclass:: mrcpp::Printer
@@ -40,8 +42,10 @@ Some convenience functions for printing output is provided within the
 .. doxygenfunction:: mrcpp::print::separator
 .. doxygenfunction:: mrcpp::print::header
 .. doxygenfunction:: mrcpp::print::footer
-.. doxygenfunction:: mrcpp::print::tree(int level, const std::string &txt, const MWTree<D> &tree, const Timer &timer)
+.. doxygenfunction:: mrcpp::print::tree(int level, const std::string &txt, const MWTree<D, T> &tree, const Timer &timer)
 .. doxygenfunction:: mrcpp::print::tree(int level, const std::string &txt, int n, int m, double t)
+.. doxygenfunction:: mrcpp::print::value
+.. doxygenfunction:: mrcpp::print::complex_value
 .. doxygenfunction:: mrcpp::print::time
 .. doxygenfunction:: mrcpp::print::memory
 
@@ -54,7 +58,7 @@ The following macros should replace the regular calls to ``std::cout``:
 .. doxygendefine:: printout
 
 The following macros will print a message along with information on where you
-are in the code (file name, line number and function name). Only macros that
+are in the code (line number and function name, some also the file name). Only macros that
 end with ``_ABORT`` will kill the program, all other will continue to run after
 the message is printed:
 
@@ -90,7 +94,7 @@ Using headers and footers to get pretty output:
     using namespace mrcpp;
 
     Timer timer;                            // Start timer
-    project(prec, tree, func);              // Project function
+    project<3, double>(prec, tree, func);   // Project function
     double integral = tree.integrate();     // Integrate function
     timer.stop();                           // Stop timer
     
@@ -105,7 +109,7 @@ This will produce the following output::
     ============================================================
                     Projecting analytic function
     ------------------------------------------------------------
-     Projected function         520 nds       16 MB    0.09 sec
+     Projected function         520 nds    16.25 MB    0.09 sec
      Integrated function               (au)  9.999999999992e-01
     ------------------------------------------------------------
                       Wall time: 9.32703e-02 sec
@@ -133,6 +137,6 @@ different ranks:
     // Only master rank will print to screen
     mrcpp::Printer::init(level, wrank, wsize);
 
-    // All ranks will print to separate files called filename-<rank>.out
+    // All ranks will print to separate files called filename-<rank>.out (filename.out if there is only one)
     mrcpp::Printer::init(level, wrank, wsize, "filename");
 

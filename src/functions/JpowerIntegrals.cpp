@@ -36,9 +36,6 @@ JpowerIntegrals::JpowerIntegrals(double a, int scaling, int M, double threshold)
     for (int l = 1 - N; l < 0; l++) integrals.push_back(calculate_J_power_integrals(l, a, M));
 }
 
-/// @brief in progress
-/// @param index - interger lying in the interval \f$ [ -2^n + 1, \ldots, 2^n - 1 ] \f$.
-/// @return in progress
 std::vector<std::complex<double>> &JpowerIntegrals::operator[](int index) {
     if (index < 0) index += integrals.size();
     return integrals[index];
@@ -66,7 +63,6 @@ std::vector<std::complex<double>> JpowerIntegrals::calculate_J_power_integrals(i
     return J;
 }
 
-/// @details Removes negligible elements in \b J until it reaches a considerable value.
 void JpowerIntegrals::crop(std::vector<std::complex<double>> &J, double threshold) {
     // Lambda function to check if an element is negligible
     auto isNegligible = [threshold](const std::complex<double> &c) { return std::abs(c.real()) < threshold && std::abs(c.imag()) < threshold; };

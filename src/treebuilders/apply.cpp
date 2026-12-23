@@ -46,27 +46,6 @@ namespace mrcpp {
 
 template <int D, typename T> void apply_on_unit_cell(bool inside, double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, int maxIter, bool absPrec);
 
-/** @brief Application of MW integral convolution operator
- *
- * @param[in] prec: Build precision of output function
- * @param[out] out: Output function to be built
- * @param[in] oper: Convolution operator to apply
- * @param[in] inp: Input function
- * @param[in] maxIter: Maximum number of refinement iterations in output tree, default -1
- * @param[in] absPrec: Build output tree based on absolute precision, default false
- *
- * @details The output function will be computed using the general algorithm:
- * - Compute MW coefs on current grid
- * - Refine grid where necessary based on `prec`
- * - Repeat until convergence or `maxIter` is reached
- * - `prec < 0` or `maxIter = 0` means NO refinement
- * - `maxIter < 0` means no bound
- *
- * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
- * no coefs).
- *
- */
 template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, int maxIter, bool absPrec) {
     if (out.getMRA() != inp.getMRA()) MSG_ABORT("Incompatible MRA");
     if constexpr (std::is_same<T, double>::value) {
@@ -97,30 +76,6 @@ template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, Co
     print::separator(10, ' ');
 }
 
-/** @brief Application of MW integral convolution operator on Four component
- *
- * @param[in] prec: Build precision of output function
- * @param[out] out: Output function to be built
- * @param[in] oper: Convolution operator to apply
- * @param[in] inp: Input function
- * @param[in] metric: 4x4 array with coefficients that relates the in and out components
- * @param[in] maxIter: Maximum number of refinement iterations in output tree, default -1
- * @param[in] absPrec: Build output tree based on absolute precision, default false
- *
- * @details The output function will be computed using the general algorithm:
- * - For each input component apply the operator
- * - Compute MW coefs on current grid
- * - Refine grid where necessary based on `prec`
- * - Repeat until convergence or `maxIter` is reached
- * - `prec < 0` or `maxIter = 0` means NO refinement
- * - `maxIter < 0` means no bound
- * - After application multiply by metric coefficient, and put in relevant output component
- *
- * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
- * no coefs).
- *
- */
 template <int D> void apply(double prec, CompFunction<D> &out, ConvolutionOperator<D> &oper, const CompFunction<D> &inp, const ComplexDouble (*metric)[4], int maxIter, bool absPrec) {
 
     out = inp.paramCopy(true);
@@ -149,27 +104,15 @@ template <int D> void apply(double prec, CompFunction<D> &out, ConvolutionOperat
     }
 }
 
-/** @brief Application of MW integral convolution operator
- *
- * @param[in] inside: Use points inside (true) or outside (false) the unitcell
- * @param[in] prec: Build precision of output function
- * @param[out] out: Output function to be built
- * @param[in] oper: Convolution operator to apply
- * @param[in] inp: Input function
- * @param[in] maxIter: Maximum number of refinement iterations in output tree, default -1
- * @param[in] absPrec: Build output tree based on absolute precision, default false
- *
- * @details The output function will be computed using the general algorithm:
- * - Compute MW coefs on current grid
- * - Refine grid where necessary based on `prec`
- * - Repeat until convergence or `maxIter` is reached
- * - `prec < 0` or `maxIter = 0` means NO refinement
- * - `maxIter < 0` means no bound
- *
- * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
- * no coefs).
- *
+/**
+ * @brief Apply a convolution operator with the input nodes restricted to the inside or the outside of the unit cell
+ * @param inside True: only input nodes inside of the unit cell, false: only nodes outside
+ * @param prec Precision of the output function
+ * @param[in,out] out Output function
+ * @param[in,out] oper Convolution operator
+ * @param[in,out] inp Input function
+ * @param maxIter Maximum number of refinements
+ * @param absPrec True: absolute precision, false: relative to the norm of the output function
  */
 template <int D, typename T> void apply_on_unit_cell(bool inside, double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, int maxIter, bool absPrec) {
     if (out.getMRA() != inp.getMRA()) MSG_ABORT("Incompatible MRA");
@@ -200,30 +143,6 @@ template <int D, typename T> void apply_on_unit_cell(bool inside, double prec, F
     print::separator(10, ' ');
 }
 
-/** @brief Application of MW integral convolution operator
- *
- * @param[in] prec: Build precision of output function
- * @param[out] out: Output function to be built
- * @param[in] oper: Convolution operator to apply
- * @param[in] inp: Input function
- * @param[in] precTrees: Precision trees
- * @param[in] maxIter: Maximum number of refinement iterations in output tree, default -1
- * @param[in] absPrec: Build output tree based on absolute precision, default false
- *
- * @details The output function will be computed using the general algorithm:
- * - Compute MW coefs on current grid
- * - Refine grid where necessary based on _scaled_ `prec`
- * - Repeat until convergence or `maxIter` is reached
- * - `prec < 0` or `maxIter = 0` means NO refinement
- * - `maxIter < 0` means no bound
- *
- * The precision will be scaled locally by the maxNorms of the precTrees input vector.
- *
- * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
- * no coefs).
- *
- */
 template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, FunctionTreeVector<D, T> &precTrees, int maxIter, bool absPrec) {
     Timer pre_t;
     oper.calcBandWidths(prec);
@@ -263,6 +182,17 @@ template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, Co
     print::separator(10, ' ');
 }
 
+/**
+ * @brief Apply a convolution operator to all components of a function, with a precision that depends on the position
+ * @param prec Precision of the output function
+ * @param[out] out Output function
+ * @param[in,out] oper Convolution operator
+ * @param[in] inp Input function
+ * @param[in,out] precTrees Array with one vector of functions for each input component
+ * @param[in] metric Array with 4 x 4 factors between the components of input and output
+ * @param maxIter Maximum number of refinements
+ * @param absPrec True: absolute precision, false: relative to the norm of the output function
+ */
 template <int D, typename T>
 void apply(double prec, CompFunction<D> &out, ConvolutionOperator<D> &oper, CompFunction<D> &inp, FunctionTreeVector<D, T> *precTrees, const ComplexDouble (*metric)[4], int maxIter, bool absPrec) {
 
@@ -282,28 +212,6 @@ void apply(double prec, CompFunction<D> &out, ConvolutionOperator<D> &oper, Comp
     }
 }
 
-/** @brief Application of MW integral convolution operator on a periodic cell,
-           excluding contributions inside the unit cell.
- *
- * @param[in] prec: Build precision of output function
- * @param[out] out: Output function to be built
- * @param[in] oper: Convolution operator to apply
- * @param[in] inp: Input function
- * @param[in] maxIter: Maximum number of refinement iterations in output tree, default -1
- * @param[in] absPrec: Build output tree based on absolute precision, default false
- *
- * @details The output function will be computed using the general algorithm:
- * - Compute MW coefs on current grid
- * - Refine grid where necessary based on `prec`
- * - Repeat until convergence or `maxIter` is reached
- * - `prec < 0` or `maxIter = 0` means NO refinement
- * - `maxIter < 0` means no bound
- *
- * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
- * no coefs).
- *
- */
 template <int D, typename T> void apply_far_field(double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, int maxIter, bool absPrec) {
     apply_on_unit_cell<D>(false, prec, out, oper, inp, maxIter, absPrec);
 }
@@ -328,28 +236,6 @@ template <int D> void apply_far_field(double prec, CompFunction<D> &out, Convolu
     }
 }
 
-/** @brief Application of MW integral convolution operator on a periodic cell,
-           excluding contributions outside the unit cell.
- *
- * @param[in] prec: Build precision of output function
- * @param[out] out: Output function to be built
- * @param[in] oper: Convolution operator to apply
- * @param[in] inp: Input function
- * @param[in] maxIter: Maximum number of refinement iterations in output tree, default -1
- * @param[in] absPrec: Build output tree based on absolute precision, default false
- *
- * @details The output function will be computed using the general algorithm:
- * - Compute MW coefs on current grid
- * - Refine grid where necessary based on `prec`
- * - Repeat until convergence or `maxIter` is reached
- * - `prec < 0` or `maxIter = 0` means NO refinement
- * - `maxIter < 0` means no bound
- *
- * @note This algorithm will start at whatever grid is present in the `out`
- * tree when the function is called (this grid should however be EMPTY, e.i.
- * no coefs).
- *
- */
 template <int D, typename T> void apply_near_field(double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, int maxIter, bool absPrec) {
     apply_on_unit_cell<D>(true, prec, out, oper, inp, maxIter, absPrec);
 }
@@ -373,22 +259,6 @@ template <int D> void apply_near_field(double prec, CompFunction<D> &out, Convol
     }
 }
 
-/** @brief Application of MW derivative operator
- *
- * @param[out] out: Output function to be built
- * @param[in] oper: Derivative operator to apply
- * @param[in] inp: Input function
- * @param[in] dir: Direction of derivative
- *
- * @details The output function will be computed on a FIXED grid that is
- * predetermined by the type of derivative operator. For a strictly local
- * operator (ABGV_00), the grid is an exact copy of the input function. For
- * operators that involve also neighboring nodes (ABGV_55, PH, BS) the base grid
- * will be WIDENED by one node in the direction of application (on each side).
- *
- * @note The output function should contain only empty root nodes at entry.
- *
- */
 template <int D, typename T> void apply(FunctionTree<D, T> &out, DerivativeOperator<D> &oper, FunctionTree<D, T> &inp, int dir) {
     if (out.getMRA() != inp.getMRA()) MSG_ABORT("Incompatible MRA");
     TreeBuilder<D, T> builder;
@@ -456,18 +326,6 @@ template <int D> void apply(CompFunction<D> &out, DerivativeOperator<D> &oper, C
     }
 }
 
-/** @brief Calculation of gradient vector of a function
- *
- * @param[in] oper: Derivative operator to apply
- * @param[in] inp: Input function
- * @returns FunctionTreeVector containing the gradient
- *
- * @details The derivative operator is applied in each Cartesian direction to
- * the input function and appended to the output vector.
- *
- * @note The length of the output vector will be the template dimension D.
- *
- */
 template <int D, typename T> FunctionTreeVector<D, T> gradient(DerivativeOperator<D> &oper, FunctionTree<D, T> &inp) {
     FunctionTreeVector<D, T> out;
     for (int d = 0; d < D; d++) {
@@ -508,22 +366,6 @@ std::vector<CompFunction<3> *> gradient(DerivativeOperator<3> &oper, CompFunctio
     return out;
 }
 
-/** @brief Calculation of divergence of a function vector
- *
- * @param[out] out: Output function
- * @param[in] oper: Derivative operator to apply
- * @param[in] inp: Input function vector
- *
- * @details The derivative operator is applied in each Cartesian direction to
- * the corresponding components of the input vector and added up to the final
- * output. The grid of the output is fixed as the union of the component
- * grids (including any derivative widening, see derivative apply).
- *
- * @note
- * - The length of the input vector must be the same as the template dimension D.
- * - The output function should contain only empty root nodes at entry.
- *
- */
 template <int D, typename T> void divergence(FunctionTree<D, T> &out, DerivativeOperator<D> &oper, FunctionTreeVector<D, T> &inp) {
     if (inp.size() != D) MSG_ABORT("Dimension mismatch");
     for (size_t i = 0; i < inp.size(); i++)

@@ -31,8 +31,33 @@
 
 namespace mrcpp {
 
+/**
+ * @class WaveletAdaptor
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ *
+ * @brief Adaptor that splits nodes with a wavelet norm above a threshold
+ *
+ * @details This is the standard criterion for adaptive refinement. A node at scale n is split if the norm of its
+ * wavelet coefficients fulfills
+ * \f[
+ *   \| w \| > \epsilon \, N \, 2^{-f(n+1)/2}
+ * \f]
+ * where \f$ \epsilon \f$ is the precision and N the norm of the function, or 1 for absolute precision. While a tree is
+ * built, N is the approximate norm of the @ref TreeBuilder. With the split factor f larger than zero the threshold
+ * becomes tighter at finer scales.
+ *
+ * The precision can depend on the position, see @ref setPrecFunction.
+ */
 template <int D, typename T> class WaveletAdaptor : public TreeAdaptor<D, T> {
 public:
+    /**
+     * @brief Construct the adaptor for a given precision
+     * @param pr Precision (zero or negative: no node is split)
+     * @param ms Maximum scale of the tree, see @ref TreeAdaptor
+     * @param ap True: absolute precision, false: precision relative to the norm of the function
+     * @param sf Split factor f, the threshold does not depend on the scale if it is zero
+     */
     WaveletAdaptor(double pr, int ms, bool ap = false, double sf = 1.0)
             : TreeAdaptor<D, T>(ms)
             , absPrec(ap)
@@ -40,14 +65,25 @@ public:
             , splitFac(sf) {}
     ~WaveletAdaptor() override = default;
 
+    /**
+     * @brief Set a function that scales the precision for each node
+     * @param[in] prec_func Function that returns the factor for a given node index. It is copied, data that it refers
+     * to must exist as long as the adaptor
+     */
     void setPrecFunction(const std::function<double(const NodeIndex<D> &idx)> &prec_func) { this->precFunc = prec_func; }
 
 protected:
-    bool absPrec;
-    double prec;
-    double splitFac;
+    bool absPrec;    ///< True if the precision is absolute
+    double prec;     ///< Precision
+    double splitFac; ///< Split factor f
+    /// Factor for the precision as a function of the node index, 1 by default
     std::function<double(const NodeIndex<D> &idx)> precFunc = [](const NodeIndex<D> &idx) { (void)idx; return 1.0; };
 
+    /**
+     * @brief Check if the wavelet norm of a node is above the threshold
+     * @param[in] node Node to be tested
+     * @return True if the node must be split
+     */
     bool splitNode(const MWNode<D, T> &node) const override {
         auto precFac = this->precFunc(node.getNodeIndex()); // returns 1.0 by default
         return tree_utils::split_check(node, this->prec * precFac, this->splitFac, this->absPrec);

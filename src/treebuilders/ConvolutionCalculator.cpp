@@ -102,8 +102,6 @@ template <int D, typename T> void ConvolutionCalculator<D, T>::printTimers() con
     Printer::setPrecision(oldprec);
 }
 
-/** Initialize the number of nodes formally within the bandwidth of an
- operator. The band size is used for thresholding. */
 template <int D, typename T> void ConvolutionCalculator<D, T>::initBandSizes() {
     for (size_t i = 0; i < this->oper->size(); i++) {
         // IMPORTANT: only 0-th dimension!
@@ -115,10 +113,6 @@ template <int D, typename T> void ConvolutionCalculator<D, T>::initBandSizes() {
     }
 }
 
-/** Calculate the number of nodes within the bandwidth
- * of an operator. Currently this routine ignores the fact that
- * there are edges on the world box, and thus over estimates
- * the number of nodes. This is different from the previous version. */
 template <int D, typename T> void ConvolutionCalculator<D, T>::calcBandSizeFactor(MatrixXi &bs, int depth, const BandWidth &bw) {
     for (int gt = 0; gt < this->nComp; gt++) {
         for (int ft = 0; ft < this->nComp; ft++) {
@@ -139,7 +133,6 @@ template <int D, typename T> void ConvolutionCalculator<D, T>::calcBandSizeFacto
     bs(depth, this->nComp2) = bs.row(depth).maxCoeff();
 }
 
-/** Return a vector of nodes in F affected by O, given a node in G */
 template <int D, typename T> MWNodeVector<D, T> *ConvolutionCalculator<D, T>::makeOperBand(const MWNode<D, T> &gNode, std::vector<NodeIndex<D>> &idx_band) {
     auto *band = new MWNodeVector<D, T>;
 
@@ -179,7 +172,6 @@ template <int D, typename T> MWNodeVector<D, T> *ConvolutionCalculator<D, T>::ma
     return band;
 }
 
-/** Recursively retrieve all reachable f-nodes within the bandwidth. */
 template <int D, typename T> void ConvolutionCalculator<D, T>::fillOperBand(MWNodeVector<D, T> *band, std::vector<NodeIndex<D>> &idx_band, NodeIndex<D> &idx, const int *nbox, int dim) {
     int l_start = idx[dim];
     for (int j = 0; j < nbox[dim]; j++) {
@@ -274,7 +266,6 @@ template <int D, typename T> void ConvolutionCalculator<D, T>::calcNode(MWNode<D
     delete fBand;
 }
 
-/** Apply each component (term) of the operator expansion to a node in f */
 template <int D, typename T> void ConvolutionCalculator<D, T>::applyOperComp(OperatorState<D, T> &os) {
     double fNorm = os.fNode->getComponentNorm(os.ft);
     int o_depth = os.fNode->getScale() - this->oper->getOperatorRoot();
@@ -287,13 +278,6 @@ template <int D, typename T> void ConvolutionCalculator<D, T>::applyOperComp(Ope
     }
 }
 
-/** @brief Apply a single operator component (term) to a single f-node.
- *
- * @details Apply a single operator component (term) to a single f-node.
- * Whether the operator actualy is applied is determined by a screening threshold.
- * Here we make use of the sparcity of matrices \f$ A, B, C \f$.
- *
- */
 template <int D, typename T> void ConvolutionCalculator<D, T>::applyOperator(int i, OperatorState<D, T> &os) {
     MWNode<D, T> &gNode = *os.gNode;
     MWNode<D, T> &fNode = *os.fNode;
@@ -342,8 +326,6 @@ template <int D, typename T> void ConvolutionCalculator<D, T>::applyOperator(int
     }
 }
 
-/** Perorm the required linear algebra operations in order to apply an
-operator component to a f-node in a n-dimensional tesor space. */
 template <int D, typename T> void ConvolutionCalculator<D, T>::tensorApplyOperComp(OperatorState<D, T> &os) {
     T **aux = os.getAuxData();
     double **oData = os.getOperData();

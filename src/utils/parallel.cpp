@@ -1,3 +1,28 @@
+/*
+ * MRCPP, a numerical library based on multiresolution analysis and
+ * the multiwavelet basis which provide low-scaling algorithms as well as
+ * rigorous error control in numerical computations.
+ * Copyright (C) 2021 Stig Rune Jensen, Jonas Juselius, Luca Frediani and contributors.
+ *
+ * This file is part of MRCPP.
+ *
+ * MRCPP is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * MRCPP is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with MRCPP.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * For information on the complete list of contributors to MRCPP, see:
+ * <https://mrcpp.readthedocs.io/>
+ */
+
 #include <Eigen/Core>
 #include <MRCPP/Printer>
 #include <MRCPP/Timer>
@@ -10,14 +35,22 @@
 #include "trees/FunctionTree.h"
 
 #ifdef MRCPP_HAS_OMP
+/** @brief Maximum number of threads, 1 without OpenMP */
 #define mrcpp_get_max_threads() omp_get_max_threads()
+/** @brief Number of processors that can be used, 1 without OpenMP */
 #define mrcpp_get_num_procs() omp_get_num_procs()
+/** @brief Allow (1) or forbid (0) that OpenMP changes the number of threads by itself, empty without OpenMP */
 #define mrcpp_set_dynamic(n) omp_set_dynamic(n)
 #else
+/** @brief Maximum number of threads, 1 without OpenMP */
 #define mrcpp_get_max_threads() 1
+/** @brief Number of processors that can be used, 1 without OpenMP */
 #define mrcpp_get_num_procs() 1
+/** @brief Number of threads in the parallel region, 1 without OpenMP */
 #define mrcpp_get_num_threads() 1
+/** @brief Number of this thread, 0 without OpenMP */
 #define mrcpp_get_thread_num() 0
+/** @brief Allow (1) or forbid (0) that OpenMP changes the number of threads by itself, empty without OpenMP */
 #define mrcpp_set_dynamic(n)
 #endif
 
@@ -50,9 +83,9 @@ int share_size = 1;
 int share_rank = 0;
 int sh_group_rank = 0;
 int is_bank = 0;
-int is_centralbank = 0;
+int is_centralbank = 0; ///< 1 for a bank, 0 for a worker
 int is_bankclient = 1;
-int is_bankmaster = 0; // only one bankmaster is_bankmaster
+int is_bankmaster = 0; ///< 1 for the bank with the lowest rank
 int bank_size = 0;
 int bank_per_node = 0;
 int omp_threads = -1;         // can be set to force number of threads
@@ -67,10 +100,10 @@ MPI_Comm comm_share;
 MPI_Comm comm_sh_group;
 MPI_Comm comm_bank;
 
-int id_shift; // to ensure that nodes, orbitals and functions do not collide
+int id_shift; ///< Half of @ref max_tag, to ensure that nodes, orbitals and functions do not collide
 
-extern int metadata_block[3]; // can add more metadata in future
-extern int const size_metadata = 3;
+extern int metadata_block[3]; ///< Metadata of a block, not used
+extern int const size_metadata = 3; ///< Number of integers in the metadata
 
 void initialize() {
     Eigen::setNbThreads(1);
@@ -281,29 +314,24 @@ bool share_master() {
     return (share_rank == 0) ? true : false;
 }
 
-/** @brief Test if function belongs to this MPI rank */
 bool my_func(int j) {
     return ((j) % wrk_size == wrk_rank) ? true : false;
 }
 
-/** @brief Test if function belongs to this MPI rank */
 bool my_func(const CompFunction<3> &func) {
     return my_func(func.rank());
 }
 
-/** @brief Test if function belongs to this MPI rank */
 bool my_func(CompFunction<3> *func) {
     return my_func(func->rank());
 }
 
-/** @brief Free all function pointers not belonging to this MPI rank */
 void free_foreign(CompFunctionVector &Phi) {
     for (CompFunction<3> &i : Phi) {
         if (not my_func(i)) i.free();
     }
 }
 
-/** @brief Add up each entry of the vector with contributions from all MPI ranks */
 void allreduce_vector(IntVector &vec, MPI_Comm comm) {
 #ifdef MRCPP_HAS_MPI
     int N = vec.size();
@@ -314,7 +342,6 @@ void allreduce_vector(IntVector &vec, MPI_Comm comm) {
 #endif
 }
 
-/** @brief Add up each entry of the vector with contributions from all MPI ranks */
 void allreduce_vector(DoubleVector &vec, MPI_Comm comm) {
 #ifdef MRCPP_HAS_MPI
     int N = vec.size();
@@ -325,7 +352,6 @@ void allreduce_vector(DoubleVector &vec, MPI_Comm comm) {
 #endif
 }
 
-/** @brief Add up each entry of the vector with contributions from all MPI ranks */
 void allreduce_vector(ComplexVector &vec, MPI_Comm comm) {
 #ifdef MRCPP_HAS_MPI
     int N = vec.size();
@@ -336,7 +362,6 @@ void allreduce_vector(ComplexVector &vec, MPI_Comm comm) {
 #endif
 }
 
-/** @brief Add up each entry of the matrix with contributions from all MPI ranks */
 void allreduce_matrix(IntMatrix &mat, MPI_Comm comm) {
 #ifdef MRCPP_HAS_MPI
     int N = mat.size();
@@ -347,7 +372,6 @@ void allreduce_matrix(IntMatrix &mat, MPI_Comm comm) {
 #endif
 }
 
-/** @brief Add up each entry of the matrix with contributions from all MPI ranks */
 void allreduce_matrix(DoubleMatrix &mat, MPI_Comm comm) {
 #ifdef MRCPP_HAS_MPI
     int N = mat.size();
@@ -358,7 +382,6 @@ void allreduce_matrix(DoubleMatrix &mat, MPI_Comm comm) {
 #endif
 }
 
-/** @brief Add up each entry of the matrix with contributions from all MPI ranks */
 void allreduce_matrix(ComplexMatrix &mat, MPI_Comm comm) {
 #ifdef MRCPP_HAS_MPI
     int N = mat.size();
@@ -415,7 +438,6 @@ void recv_function(CompFunction<3> &func, int src, int tag, MPI_Comm comm) {
 #endif
 }
 
-/** Update a shared function after it has been changed by one of the MPI ranks. */
 void share_function(CompFunction<3> &func, int src, int tag, MPI_Comm comm) {
     if (func.isShared()) {
 #ifdef MRCPP_HAS_MPI
@@ -433,7 +455,6 @@ void share_function(CompFunction<3> &func, int src, int tag, MPI_Comm comm) {
     }
 }
 
-/** @brief Add all mpi function into rank zero */
 void reduce_function(double prec, CompFunction<3> &func, MPI_Comm comm) {
 /* 1) Each odd rank send to the left rank
    2) All odd ranks are "deleted" (can exit routine)
@@ -479,7 +500,6 @@ void reduce_function(double prec, CompFunction<3> &func, MPI_Comm comm) {
 #endif
 }
 
-/** @brief make union tree and send into rank zero */
 template <typename T> void reduce_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tree, MPI_Comm comm) {
 /* 1) Each odd rank send to the left rank
    2) All odd ranks are "deleted" (can exit routine)
@@ -523,7 +543,12 @@ template <typename T> void reduce_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tree, 
 #endif
 }
 
-/** @brief make union tree without coeff and send to all
+/**
+ * @brief Compute the union of the grids of all functions, see parallel.h
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] tree Tree whose grid is extended to the union
+ * @param[in] Phi Functions
+ * @param comm Communicator, must be @ref comm_wrk
  */
 template <typename T> void allreduce_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tree, vector<FunctionTree<3, T>> &Phi, MPI_Comm comm) {
     /* 1) make union grid of own orbitals
@@ -544,7 +569,12 @@ template <typename T> void allreduce_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tre
 #endif
 }
 
-/** @brief make union tree without coeff and send to all
+/**
+ * @brief Compute the union of the grids of all functions, see parallel.h
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ * @param[in,out] tree Tree whose grid is extended to the union
+ * @param[in] Phi Functions
+ * @param comm Communicator, must be @ref comm_wrk
  */
 template <typename T> void allreduce_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tree, vector<CompFunction<3>> &Phi, MPI_Comm comm) {
     /* 1) make union grid of own orbitals
@@ -566,7 +596,6 @@ template <typename T> void allreduce_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tre
 #endif
 }
 
-/** @brief Distribute rank zero function to all ranks */
 void broadcast_function(CompFunction<3> &func, MPI_Comm comm) {
 /* use same strategy as a reduce, but in reverse order */
 #ifdef MRCPP_HAS_MPI
@@ -601,7 +630,6 @@ void broadcast_function(CompFunction<3> &func, MPI_Comm comm) {
 #endif
 }
 
-/** @brief Distribute rank zero function to all ranks */
 template <typename T> void broadcast_Tree_noCoeff(mrcpp::FunctionTree<3, T> &tree, MPI_Comm comm) {
 /* use same strategy as a reduce, but in reverse order */
 #ifdef MRCPP_HAS_MPI

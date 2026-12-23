@@ -68,7 +68,12 @@ std::string find_filters() {
     }
 }
 
-// helper function: parse a string and returns the nth integer number
+/**
+ * @brief Get the n-th integer number in a line of text
+ * @param[in,out] line Text with at least n numbers, it is changed
+ * @param n Position of the number, starting from 1
+ * @return The number
+ */
 int get_val(char *line, int n) {
     char *p = line;
     int len = 0;
@@ -88,7 +93,6 @@ int get_val(char *line, int n) {
     return atoi(p);
 }
 
-/** @brief returns the current memory usage of this process, in kB */
 int get_memory_usage() {
     int mem_val = -1;
     FILE *file = fopen("/proc/self/statm", "r");
@@ -102,12 +106,10 @@ int get_memory_usage() {
     return mem_val;
 }
 
-/** @brief checks if all elements of an array of doubles are equal */
 template <int D> bool are_all_equal(const std::array<double, D> &exponent) {
     return std::all_of(exponent.begin(), exponent.end(), [ex = std::begin(exponent)](double i) { return i == *ex; });
 }
 
-/** @brief converts c_type arrays to std::arrays */
 template <typename T, int D> std::array<T, D> convert_to_std_array(T *arr) {
     auto ret_arr = std::array<T, D>{};
     for (auto d = 0; d < D; d++) { ret_arr[d] = arr[d]; }

@@ -29,16 +29,36 @@
 
 namespace mrcpp {
 
+/**
+ * @class PowerCalculator
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ *
+ * @brief Calculator for the power of a function, g(r) = f(r)^p
+ *
+ * @details The input function is evaluated at the quadrature points of the children of a node. The power is applied to
+ * these values, and the result is transformed back to the scaling and wavelet coefficients of the node.
+ * The calculator is used by the function `power`.
+ */
 template <int D, typename T> class PowerCalculator final : public TreeCalculator<D, T> {
 public:
+    /**
+     * @brief Construct the calculator for a given function and power
+     * @param[in,out] inp Input function, must exist as long as the calculator. Missing nodes are generated
+     * @param pow Power p
+     */
     PowerCalculator(FunctionTree<D, T> &inp, double pow)
             : power(pow)
             , func(&inp) {}
 
 private:
-    double power;
-    FunctionTree<D, T> *func;
+    double power;             ///< Power p
+    FunctionTree<D, T> *func; ///< Input function
 
+    /**
+     * @brief Compute one node of the output function
+     * @param[in,out] node_o Output node
+     */
     void calcNode(MWNode<D, T> &node_o) override {
         const NodeIndex<D> &idx = node_o.getNodeIndex();
         int n_coefs = node_o.getNCoefs();

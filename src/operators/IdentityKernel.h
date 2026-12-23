@@ -30,8 +30,26 @@
 
 namespace mrcpp {
 
+/**
+ * @class IdentityKernel
+ * @tparam D Spatial dimension (1, 2, or 3)
+ *
+ * @brief Narrow Gaussian that approximates the delta function in D dimensions
+ *
+ * @details The expansion has a single term:
+ * \f[
+ *   \delta(r) \approx \left( \frac{\beta}{\pi} \right)^{D/2} \exp \left( -\beta |r|^2 \right) , \qquad
+ *   \beta = \frac{1}{\sqrt{\epsilon}}
+ * \f]
+ * The integral over the D-dimensional space is 1. The kernel is used by the @ref IdentityConvolution, and is stored as a
+ * one-dimensional Gaussian as required by the @ref ConvolutionOperator.
+ */
 template <int D> class IdentityKernel final : public GaussExp<1> {
 public:
+    /**
+     * @brief Construct the kernel
+     * @param epsilon Parameter \f$ \epsilon \f$ for the width, the Gaussian becomes narrower when it decreases
+     */
     IdentityKernel(double epsilon)
             : GaussExp<1>() {
         double expo = std::sqrt(1.0 / epsilon);

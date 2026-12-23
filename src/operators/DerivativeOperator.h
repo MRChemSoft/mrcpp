@@ -29,8 +29,34 @@
 
 namespace mrcpp {
 
+/**
+ * @class DerivativeOperator
+ * @tparam D Spatial dimension (1, 2, or 3)
+ *
+ * @brief Base class for the derivative operators
+ *
+ * @details A derivative operator consists of a single @ref OperatorTree, which represents the derivative in one dimension. The
+ * direction is chosen when the operator is applied with `mrcpp::apply`. In the other directions the function is not changed.
+ *
+ * The derived classes construct the operator tree in different ways:
+ * - @ref ABGVOperator by integration by parts with boundary values, for the first derivative of functions with discontinuities
+ *   or cusps
+ * - @ref BSOperator from tabulated matrices, for smooth functions and also for higher derivatives
+ * - @ref PHOperator from tabulated matrices, as proof of concept
+ *
+ * @note Unlike for the @ref ConvolutionOperator, no precision is needed to apply these operators: the grid of the result follows
+ * from the grid of the input function.
+ *
+ * @warning Construct operators outside of parallel regions. The constructors use OpenMP themselves and load caches.
+ */
 template <int D> class DerivativeOperator : public MWOperator<D> {
 public:
+    /**
+     * @brief Construct an operator without operator tree
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param root Root scale of the operator
+     * @param reach Largest distance at the root scale in number of boxes (-10: determined by the world box)
+     */
     DerivativeOperator(const MultiResolutionAnalysis<D> &mra, int root, int reach = 1)
             : MWOperator<D>(mra, root, reach) {}
 
@@ -38,10 +64,10 @@ public:
     DerivativeOperator &operator=(const DerivativeOperator &oper) = delete;
     ~DerivativeOperator() override = default;
 
-    int getOrder() const { return order; }
+    int getOrder() const { return order; } ///< @return Order of the derivative
 
 protected:
-    int order{1};
+    int order{1}; ///< Order of the derivative, changed by derived classes for higher derivatives
 };
 
 } // namespace mrcpp

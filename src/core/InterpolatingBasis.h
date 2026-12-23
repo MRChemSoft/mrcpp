@@ -29,16 +29,34 @@
 
 namespace mrcpp {
 
-/** @class InterpolatingBasis
+/**
+ * @class InterpolatingBasis
  *
- * @brief Interpolating scaling functions as defined by Alpert etal,
- * J Comp Phys 182, 149-190 (2002).
+ * @brief Interpolating scaling functions as defined by Alpert et al., J Comp Phys 182, 149-190 (2002)
+ *
+ * @details Each scaling function belongs to one of the K = k+1 Gauss-Legendre points \f$ x_j \f$ on the unit interval,
+ * and vanishes in all the others:
+ * \f[
+ *   \phi_j(x) = \sqrt{w_j} \sum_{m=0}^k \phi^L_m(x_j) \phi^L_m(x) , \quad x \in [0,1] , \quad j = 0, \ldots, k ,
+ *   \qquad \phi_j(x_i) = \frac{\delta_{ij}}{\sqrt{w_j}}
+ * \f]
+ * where \f$ w_j \f$ are the quadrature weights and \f$ \phi^L_m \f$ the functions of the @ref LegendreBasis. The
+ * functions span the same space as the Legendre basis, and all of them have degree k. A coefficient is the function
+ * value in the corresponding point times \f$ \sqrt{w_j} \f$, so the transformations between coefficients and values
+ * are diagonal matrices.
+ *
+ * This is the basis of a @ref MultiResolutionAnalysis that is constructed from a polynomial order.
  */
-
 class InterpolatingBasis final : public ScalingBasis {
 public:
-    /** @returns New InterpolatingBasis object
-     * @param[in] k: Polynomial order of basis, `1 < k < 40`
+    /**
+     * @brief Construct the basis and its transformation matrices
+     * @param k Polynomial order, aborts if negative
+     *
+     * @details Also loads the quadrature rule with k+1 points into the @ref QuadratureCache.
+     *
+     * @warning Not thread safe: fills the global caches of Legendre polynomials and quadrature rules. Construct the
+     * basis outside parallel regions.
      */
     InterpolatingBasis(int k)
             : ScalingBasis(k, Interpol) {
@@ -48,9 +66,9 @@ public:
     }
 
 private:
-    void initScalingBasis();
-    void calcQuadratureValues();
-    void calcCVMaps();
+    void initScalingBasis();     ///< @brief Create the interpolating polynomials as sums of Legendre polynomials
+    void calcQuadratureValues(); ///< @brief Set @ref quadVals to the identity matrix
+    void calcCVMaps();           ///< @brief Set the diagonals of @ref cvMap (\f$ 1/\sqrt{w_j} \f$) and @ref vcMap (\f$ \sqrt{w_j} \f$)
 };
 
 } // namespace mrcpp

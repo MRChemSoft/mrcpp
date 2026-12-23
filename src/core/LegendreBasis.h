@@ -31,16 +31,31 @@
 
 namespace mrcpp {
 
-/** @class LegendreBasis
+/**
+ * @class LegendreBasis
  *
- * @brief Legendre scaling functions as defined by Alpert,
- * SIAM J Math Anal 24 (1), 246 (1993).
+ * @brief Legendre scaling functions as defined by Alpert, SIAM J Math Anal 24 (1), 246 (1993)
+ *
+ * @details The scaling functions are the normalized Legendre polynomials, shifted to the unit interval:
+ * \f[
+ *   \phi_j(x) = \sqrt{2j+1} \, P_j(2x-1) , \quad x \in [0,1] , \quad j = 0, \ldots, k
+ * \f]
+ * where \f$ P_j \f$ are the standard Legendre polynomials. Function j has degree j. Only the first one has a nonzero
+ * integral. The transformations between coefficients and values in the quadrature points are dense matrices.
+ *
+ * This is the only basis supported by the @ref TimeEvolutionOperator. The integral of a function over a node is given by
+ * a single coefficient, see @ref FunctionNode::integrate.
  */
-
 class LegendreBasis final : public ScalingBasis {
 public:
-    /** @returns New LegendreBasis object
-     * @param[in] k: Polynomial order of basis, `1 < k < 40`
+    /**
+     * @brief Construct the basis and its transformation matrices
+     * @param k Polynomial order, aborts if negative
+     *
+     * @details Also loads the quadrature rule with k+1 points into the @ref QuadratureCache.
+     *
+     * @warning Not thread safe: fills the global caches of Legendre polynomials and quadrature rules. Construct the
+     * basis outside parallel regions.
      */
     LegendreBasis(int k)
             : ScalingBasis(k, Legendre) {
@@ -50,9 +65,9 @@ public:
     }
 
 private:
-    void initScalingBasis();
-    void calcQuadratureValues();
-    void calcCVMaps();
+    void initScalingBasis();     ///< @brief Create the normalized Legendre polynomials
+    void calcQuadratureValues(); ///< @brief Evaluate the scaling functions in the quadrature points, sets @ref quadVals
+    void calcCVMaps();           ///< @brief Set @ref vcMap from the quadrature rule, and @ref cvMap as its numerical inverse
 };
 
 } // namespace mrcpp

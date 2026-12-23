@@ -56,16 +56,6 @@
 
 namespace mrcpp {
 
-/** @brief An adaptive constructor for TimeEvolutionOperator class.
- *
- * @param[in] mra: MRA.
- * @param[in] prec: precision.
- * @param[in] time: the time moment (step).
- *
- * @details Constructs the complete complex Schrodinger semigroup at a given time moment.
- *
- * @note For technical reasons the operator tree is constructed no deeper than \f$ N = 18 \f$ scales below the root scale.
- */
 template <int D>
 TimeEvolutionOperator<D>::TimeEvolutionOperator(const MultiResolutionAnalysis<D> &mra, double prec, double time, int finest_scale, int max_Jpower)
         : ConvolutionOperator<D>(mra, mra.getRootScale(), -10) {
@@ -97,11 +87,6 @@ TimeEvolutionOperator<D>::TimeEvolutionOperator(const MultiResolutionAnalysis<D>
     this->initOperExp(1); // one separable term
     Printer::setPrintLevel(oldlevel);
 }
-/** @brief Creates the complex operator
- *
- * @details Adaptive down to \f$ N = 18 \f$ scales below the root scale.
- *
- */
 template <int D> void TimeEvolutionOperator<D>::initialize(double time, int max_Jpower) {
     int N = 18;
 
@@ -130,11 +115,6 @@ template <int D> void TimeEvolutionOperator<D>::initialize(double time, int max_
     this->raw_exp_cplx.push_back(std::move(o_tree));
 }
 
-/** @brief Creates the complex operator
- *
- * @details Uniform down to finest scale.
- *
- */
 template <int D> void TimeEvolutionOperator<D>::initialize(double time, int finest_scale, int max_Jpower) {
     double o_prec = this->build_prec;
     auto o_mra = this->getOperatorMRA();
@@ -161,12 +141,6 @@ template <int D> void TimeEvolutionOperator<D>::initialize(double time, int fine
     this->raw_exp_cplx.push_back(std::move(o_tree));
 }
 
-/** @brief Creates the operator (in progress)
- *
- * @details Tree construction starts uniformly and then continues adaptively.
- * @note This method is not ready for use and should not be used (in progress).
- *
- */
 template <int D> void TimeEvolutionOperator<D>::initializeSemiUniformly(double time, int max_Jpower) {
     MSG_ABORT("Not implemented");
 

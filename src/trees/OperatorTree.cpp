@@ -100,14 +100,7 @@ template <typename T> void OperatorTree<T>::clearBandWidth() {
     this->bandWidth = nullptr;
 }
 
-/** @brief Calculates band widths of the non-standard form matrices.
- *
- * @param[in] prec: Precision used for thresholding
- *
- * @details It is starting from \f$ l = 0 \f$ and updating the band width value each time we encounter
- * considerable value while keeping increasing \f$ l \f$, that stands for the distance to the diagonal.
- *
- */
+
 template <typename T> void OperatorTree<T>::calcBandWidth(double prec) {
     // clearBandWidth() is a no-op when there is nothing to free, so calling it
     // unconditionally is what keeps a rebuild from leaking the previous one.
@@ -137,33 +130,12 @@ template <typename T> void OperatorTree<T>::calcBandWidth(double prec) {
     println(100, "\nOperator BandWidth" << *this->bandWidth);
 }
 
-/** @brief Checks if the distance to diagonal is bigger than the operator band width.
- *
- * @param[in] oTransl: distance to diagonal
- * @param[in] o_depth: scaling order
- * @param[in] idx: index corresponding to one of the matrices \f$ A, B, C \f$ or \f$ T \f$.
- *
- * @returns True if \b oTransl is outside of the band and False otherwise.
- *
- */
+
 template <typename T> bool OperatorTree<T>::isOutsideBand(int oTransl, int o_depth, int idx) {
     return abs(oTransl) > this->bandWidth->getWidth(o_depth, idx);
 }
 
-/** @brief Cleans up end nodes.
- *
- * @param[in] trust_scale: there is no cleaning down below \b trust_scale (it speeds up operator building),
- * counted as a depth below the root scale.
- *
- * @details Traverses the tree and rewrites end nodes having branch node twins,
- * i. e. identical with respect to scale and translation.
- * This method is very handy, when an adaptive operator construction
- * can make a significunt noise at low scaling depth.
- * Its need comes from the fact that mwTransform up cannot override
- * rubbish that can potentially stick to end nodes at a particular level,
- * and as a result spread further up to the root with mwTransform.
- *
- */
+
 template <typename T> void OperatorTree<T>::removeRoughScaleNoise(int trust_scale) {
     MWNode<2, T> *p_rubbish;     // possibly inexact end node
     MWNode<2, T> *p_counterpart; // exact branch node
@@ -204,12 +176,6 @@ template <typename T> void OperatorTree<T>::getMaxTranslations(VectorXi &maxTran
     }
 }
 
-/** Make 1D lists, adressable from [-l, l] scale by scale, of operator node
- * pointers for fast operator retrieval. This method is not thread safe,
- * since it projects missing operator nodes on the fly. Hence, it must NEVER
- * be called within a parallel region, or all hell will break loose. This is
- * not really a problem, but you have been warned.
- */
 template <typename T> void OperatorTree<T>::setupOperNodeCache() {
     int nScales = this->nodesAtDepth.size();
     int rootScale = this->getRootScale();
@@ -258,12 +224,7 @@ template <typename T> void OperatorTree<T>::clearOperNodeCache() {
     }
 }
 
-/** Regenerate all s/d-coeffs by backtransformation, starting at the bottom and
- * thus purifying all coefficients. Option to overwrite or add up existing
- * coefficients of BranchNodes (can be used after operator application).
- * Reimplementation of MWTree::mwTransform() without OMP, as calculation
- * of OperatorNorm is done using random vectors, which is non-deterministic
- * in parallel. FunctionTrees should be fine. */
+
 template <typename T> void OperatorTree<T>::mwTransformUp() {
     std::vector<MWNodeVector<2, T>> nodeTable;
     tree_utils::make_node_table(*this, nodeTable);
@@ -277,12 +238,7 @@ template <typename T> void OperatorTree<T>::mwTransformUp() {
     }
 }
 
-/** Regenerate all scaling coeffs by MW transformation of existing s/w-coeffs
- * on coarser scales, starting at the rootNodes. Option to overwrite or add up
- * existing scaling coefficients (can be used after operator application).
- * Reimplementation of MWTree::mwTransform() without OMP, as calculation
- * of OperatorNorm is done using random vectors, which is non-deterministic
- * in parallel. FunctionTrees should be fine. */
+
 template <typename T> void OperatorTree<T>::mwTransformDown(bool overwrite) {
     std::vector<MWNodeVector<2, T>> nodeTable;
     tree_utils::make_node_table(*this, nodeTable);

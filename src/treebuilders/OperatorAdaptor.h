@@ -29,12 +29,33 @@
 
 namespace mrcpp {
 
+/**
+ * @class OperatorAdaptor
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ *
+ * @brief Adaptor that splits the nodes of an operator tree that have wavelet components
+ *
+ * @details Used for the convolution operators. Since these are translation invariant, only nodes with at least one
+ * translation equal to zero are split. The precision enters only through the component norms (@ref OperatorNode). They
+ * are set to zero below a threshold given by the precision of the tree and the depth of the node.
+ */
 template <typename T = double> class OperatorAdaptor final : public WaveletAdaptor<2, T> {
 public:
+    /**
+     * @brief Construct the adaptor
+     * @param pr Precision, not used in the criterion
+     * @param ms Maximum scale of the tree, see @ref TreeAdaptor
+     * @param ap True: absolute precision, not used in the criterion
+     */
     OperatorAdaptor(double pr, int ms, bool ap = false)
             : WaveletAdaptor<2, T>(pr, ms, ap) {}
 
 protected:
+    /**
+     * @brief Check if a node must be split
+     * @param[in] node Node to be tested
+     * @return True if one of the translations is zero, and at least one of the components A, B and C has a nonzero norm
+     */
     bool splitNode(const MWNode<2, T> &node) const override {
         const auto &idx = node.getNodeIndex();
         bool chkTransl = (idx[0] == 0 or idx[1] == 0);

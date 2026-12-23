@@ -29,19 +29,50 @@
 
 namespace mrcpp {
 
-/** @class HelmholtzOperator
+/**
+ * @class HelmholtzOperator
  *
- * @brief Convolution with the Helmholtz Green's function kernel
+ * @brief Convolution with the Green's function of the bound-state Helmholtz equation
  *
- * @details The Helmholtz kernel is approximated as a sum of gaussian functions
- * in order to allow for separated application of the operator in the Cartesian
- * directions:
- * \f$ H(r-r') = \frac{e^{-\mu|r-r'|}}{|r-r'|} \approx \sum_m^M \alpha_m e^{-\beta_m (r-r')^2} \f$
+ * @details The operator computes the convolution
+ * \f[
+ *   g(r) = \int \frac{e^{-\mu |r-r'|}}{|r-r'|} \, f(r') \, dr'
+ * \f]
+ * This is the solution of the equation \f$ (-\nabla^2 + \mu^2) g = 4 \pi f \f$. To make the operator separable in the
+ * Cartesian directions, the kernel is approximated by a sum of Gaussians (@ref HelmholtzKernel):
+ * \f[
+ *   \frac{e^{-\mu |r-r'|}}{|r-r'|} \approx \sum_{m=1}^M \alpha_m \exp \left( - \beta_m |r-r'|^2 \right)
+ * \f]
+ *
+ * @note The factor \f$ 1/(4\pi) \f$ is not included in the kernel.
  */
-
 class HelmholtzOperator final : public ConvolutionOperator<3> {
 public:
+    /**
+     * @brief Construct the operator for distances up to the diagonal of the world box
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param m Exponential parameter \f$ \mu > 0 \f$
+     * @param prec Build precision
+     *
+     * @details The Gaussian expansion is constructed with the precision @p prec / 10, the operator trees with @p prec.
+     *
+     * @warning Not for periodic worlds. Use the constructor with @p root and @p reach there.
+     */
     HelmholtzOperator(const MultiResolutionAnalysis<3> &mra, double m, double prec);
+
+    /**
+     * @brief Construct the operator with given root scale and reach
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param m Exponential parameter \f$ \mu > 0 \f$
+     * @param prec Build precision
+     * @param root Root scale of the operator
+     * @param reach Largest distance at the root scale in number of boxes
+     *
+     * @details Used for periodic worlds. The input function is taken from the world box and its periodic images, within the world
+     * box enlarged by the factor @p reach at the scale @p root. A larger reach or a coarser root scale includes more images.
+     *
+     * The Gaussian expansion is constructed with the precision @p prec / 100, the operator trees with @p prec.
+     */
     HelmholtzOperator(const MultiResolutionAnalysis<3> &mra, double m, double prec, int root, int reach = 1);
     HelmholtzOperator(const HelmholtzOperator &oper) = delete;
     HelmholtzOperator &operator=(const HelmholtzOperator &oper) = delete;

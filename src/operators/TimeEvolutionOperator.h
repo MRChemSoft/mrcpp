@@ -33,65 +33,102 @@
 
 namespace mrcpp {
 
-/** @class TimeEvolutionOperator
+/**
+ * @class TimeEvolutionOperator
+ * @tparam D Spatial dimension (1, 2, or 3)
  *
- * @brief Semigroup of the free-particle Schrodinger equation
+ * @brief Time evolution operator of the free-particle Schrodinger equation
  *
- * @details Represents the semigroup
- * \f$
- *      \exp \left( i t \partial_x^2 \right)
- *      .
- * \f$
- * Matrix elements (actual operator tree) of the operator can be obtained by calling getComponentCplx(0, 0).
- * In \f$ D \f$ dimensions the same tree acts in every direction, giving
- * \f$ \exp \left( i t \Delta \right) = \bigotimes_{d=1}^D \exp \left( i t \partial_{x_d}^2 \right) \f$.
+ * @details Represents the operator
+ * \f[
+ *   \exp \left( i t \nabla^2 \right) = \bigotimes_{d=1}^D \exp \left( i t \partial_{x_d}^2 \right)
+ * \f]
+ * which gives the solution of \f$ \partial_t u = i \nabla^2 u \f$ at the time t from the function at the time 0. It is a
+ * convolution with the kernel
+ * \f[
+ *   K_t(r) = \frac{1}{(4 \pi i t)^{D/2}} \exp \left( \frac{i |r|^2}{4t} \right) , \qquad t > 0
+ * \f]
+ * There is one separable term, with the same complex @ref CornerOperatorTree in every direction
+ * (@ref getComponentCplx). Unlike in the other convolution operators it is not constructed from a Gaussian expansion, but
+ * directly from the kernel by the @ref TimeEvolution_CrossCorrelationCalculator.
  *
- * The world can be any non-periodic BoundingBox with the same scaling factor in every
- * direction, for example \f$ [-L, L]^D \f$. The time has units of length squared in the box
- * coordinates: for \f$ H = -\frac 12 \Delta \f$ a step \f$ \Delta t \f$ is time \f$ \Delta t / 2 \f$.
+ * The time has units of length squared in the coordinates of the world box: for \f$ H = -\frac 12 \nabla^2 \f$ a time step
+ * \f$ \Delta t \f$ corresponds to \f$ t = \Delta t / 2 \f$.
  *
- * @note Implemented for Legendre scaling functions only.
+ * @note Implemented for Legendre scaling functions only, and for non-periodic worlds with the same scaling factor in every
+ * direction.
  *
+ * @note The operator can only be applied to complex functions. Project a real @ref FunctionTree as `ComplexDouble`. For a real
+ * @ref CompFunction the function `mrcpp::apply` without precision trees uses a complex copy, and the result is complex.
  */
 template <int D>
 class TimeEvolutionOperator : public ConvolutionOperator<D> // One can use ConvolutionOperator instead as well
 {
 public:
-    /// @brief Pass as `finest_scale` to refine adaptively instead of uniformly.
-    /// It lies below every scale, since scales are negative on large worlds.
+    /// @brief Value of `finest_scale` for adaptive instead of uniform refinement, smaller than every possible scale
     static constexpr int Adaptive = std::numeric_limits<int>::min();
 
-    /** @brief Semigroup \f$ \exp(i t \partial_x^2) \f$.
+    /**
+     * @brief Construct the operator for a given time
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param prec Build precision, does not change the grid if @p finest_scale is given
+     * @param time Time t, larger than zero
+     * @param finest_scale Scale down to which the operator tree is refined uniformly (`Adaptive`: adaptive refinement)
+     * @param max_Jpower Largest order of the power integrals in the series expansion of the matrix elements, larger than
+     * zero
      *
-     * @param[in] finest_scale: uniform refinement down to this scale;
-     * `Adaptive` (the default) refines adaptively.
-     * @param[in] max_Jpower: number of power integrals used in the series expansion.
-     * The series is only used for blocks where the kernel's phase turns by at most
-     * one radian per box; faster blocks are integrated directly, so the default
-     * leaves big margin.
+     * @details With adaptive refinement the operator tree has at most 18 scales below the root scale. The series expansion
+     * is only used for blocks where the phase of the kernel changes by at most one radian per box. The other blocks are
+     * integrated directly.
      *
-     * @note Applying this to a real `FunctionTree` aborts; project the input as
-     * `ComplexDouble` first, or let the `CompFunction` overload promote it.
+     * Aborts if @p finest_scale is coarser than the root scale, if @p max_Jpower is not positive or needs more matrices than
+     * the file contains (@ref SchrodingerEvolution_CrossCorrelation), or if the world or the scaling basis is not supported.
      */
     TimeEvolutionOperator(const MultiResolutionAnalysis<D> &mra, double prec, double time, int finest_scale = Adaptive, int max_Jpower = 30);
 
-    /// @brief Rejects the legacy signatures carrying the removed `imaginary` argument.
+    /// @brief Former constructors with the removed argument `imaginary`, deleted such that old calls do not compile
     TimeEvolutionOperator(const MultiResolutionAnalysis<D> &mra, double prec, double time, bool imaginary, int max_Jpower = 30) = delete;
     TimeEvolutionOperator(const MultiResolutionAnalysis<D> &mra, double prec, double time, int finest_scale, bool imaginary, int max_Jpower = 30) = delete;
     TimeEvolutionOperator(const TimeEvolutionOperator &oper) = delete;
     TimeEvolutionOperator &operator=(const TimeEvolutionOperator &oper) = delete;
     virtual ~TimeEvolutionOperator() = default;
 
-    double getBuildPrec() const { return this->build_prec; }
+    double getBuildPrec() const { return this->build_prec; } ///< @return Build precision
 
 protected:
+    /**
+     * @brief Construct the operator tree with uniform refinement
+     * @param time Time t, larger than zero
+     * @param finest_scale Scale of the finest nodes
+     * @param max_Jpower Largest order of the power integrals in the series expansion
+     *
+     * @details Requires @ref cross_correlation.
+     */
     void initialize(double time, int finest_scale, int max_Jpower);
+
+    /**
+     * @brief Construct the operator tree with adaptive refinement, at most 18 scales below the root scale
+     * @param time Time t, larger than zero
+     * @param max_Jpower Largest order of the power integrals in the series expansion
+     *
+     * @details Requires @ref cross_correlation. Numerical noise in the nodes down to depth 10 is removed afterwards with
+     * @ref OperatorTree::removeRoughScaleNoise.
+     */
     void initialize(double time, int max_Jpower);
+
+    /**
+     * @brief Construct the operator tree with uniform refinement at first and adaptive refinement afterwards
+     * @param time Time t, larger than zero
+     * @param max_Jpower Largest order of the power integrals in the series expansion
+     *
+     * @warning This method is currently not implemented.
+     */
     void initializeSemiUniformly(double time, int max_Jpower);
 
-    void setBuildPrec(double prec) { this->build_prec = prec; }
+    void setBuildPrec(double prec) { this->build_prec = prec; } ///< @brief Store the build precision
 
-    double build_prec{-1.0};
+    double build_prec{-1.0}; ///< Build precision, as given to the constructor
+    /// Coefficients of the series, not owned, null except during the construction
     SchrodingerEvolution_CrossCorrelation *cross_correlation{nullptr};
 };
 

@@ -29,16 +29,39 @@
 
 namespace mrcpp {
 
+/**
+ * @class SquareCalculator
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ *
+ * @brief Calculator for the square of a function
+ *
+ * @details The input function is evaluated at the quadrature points of the children of a node. The square is taken of
+ * these values, and the result is transformed back to the scaling and wavelet coefficients of the node.
+ * The calculator is used by the function `square`.
+ *
+ * For complex functions the result is either the square or the squared absolute value. If the function is marked as
+ * conjugated (@ref MWTree::conjugate), the square is that of the complex conjugate.
+ */
 template <int D, typename T> class SquareCalculator final : public TreeCalculator<D, T> {
 public:
+    /**
+     * @brief Construct the calculator for a given function
+     * @param[in,out] inp Input function, must exist as long as the calculator. Missing nodes are generated
+     * @param conjugate Only for complex functions, true: squared absolute value, false: square
+     */
     SquareCalculator(FunctionTree<D, T> &inp, bool conjugate = false)
             : func(&inp)
             , conj(conjugate) {}
 
 private:
-    FunctionTree<D, T> *func;
-    bool conj;
+    FunctionTree<D, T> *func; ///< Input function
+    bool conj;                ///< True for the squared absolute value of a complex function
 
+    /**
+     * @brief Compute one node of the output function
+     * @param[in,out] node_o Output node
+     */
     void calcNode(MWNode<D, T> &node_o) {
         const NodeIndex<D> &idx = node_o.getNodeIndex();
         int n_coefs = node_o.getNCoefs();

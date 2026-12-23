@@ -30,16 +30,44 @@
 
 namespace mrcpp {
 
+/**
+ * @class AdditionCalculator
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ *
+ * @brief Calculator for summing over multiple FunctionTrees
+ *
+ * @details Computes the linear combination
+ * \f[
+ *   g(r) = \sum_i c_i f_i(r)
+ * \f]
+ * by adding the scaling and wavelet coefficients of the corresponding nodes. The calculator is used by the function
+ * `add`.
+ *
+ * Complex functions that are marked as conjugated (@ref MWTree::conjugate) enter with their complex conjugate. The
+ * coefficients \f$ c_i \f$ are never conjugated.
+ */
 template <int D, typename T> class AdditionCalculator final : public TreeCalculator<D, T> {
 public:
+    /**
+     * @brief Construct an addition calculator over a set of input trees
+     * @param[in] inp Vector of (coefficient, tree) pairs to be summed. The vector is copied, the trees must exist as
+     * long as the calculator. Missing nodes are generated
+     * @param conjugate If true, the complex conjugate of all functions is taken (in addition to their own mark, two
+     * conjugations cancel)
+     */
     AdditionCalculator(const FunctionTreeVector<D, T> &inp, bool conjugate = false)
             : sum_vec(inp)
             , conj(conjugate) {}
 
 private:
-    FunctionTreeVector<D, T> sum_vec;
-    bool conj;
+    FunctionTreeVector<D, T> sum_vec; ///< FunctionTrees to sum over
+    bool conj;                        ///< Conjugation flag for complex types
 
+    /**
+     * @brief Accumulate coefficients for a single output node
+     * @param[in,out] node_o Target node whose coefficients are replaced by the sum of the matching input nodes
+     */
     void calcNode(MWNode<D, T> &node_o) override {
         node_o.zeroCoefs();
         const NodeIndex<D> &idx = node_o.getNodeIndex();

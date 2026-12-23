@@ -34,39 +34,77 @@
 
 namespace mrcpp {
 
-/** @class TimeEvolution_CrossCorrelationCalculator
+/**
+ * @class TimeEvolution_CrossCorrelationCalculator
  *
- * @brief An efficient way to calculate ... (work in progress)
+ * @brief Calculator for the operator tree of the free-particle time evolution operator
  *
- * @details An efficient way to calculate ... having the form
- * \f$ \ldots = \ldots \f$
+ * @details The matrix elements between the scaling functions of two boxes of size h (the children of the operator node)
+ * with distance l are the same integrals as in the @ref CrossCorrelationCalculator, but with the kernel
+ * \f[
+ *   g(u) = \frac{1}{\sqrt{4 \pi i a}} \exp \left( \frac{i u^2}{4a} \right) , \qquad a = \frac{t}{h^2}
+ * \f]
+ * in units of the box size. They are computed in one of two ways, depending on how fast the phase of the kernel
+ * changes:
+ * - If it changes by at most one radian per box, \f$ (|l|+1)/(2a) \leq 1 \f$, with a series of power integrals. The
+ *   coefficients are those of @ref SchrodingerEvolution_CrossCorrelation, the power integrals are computed by
+ *   @ref JpowerIntegrals.
+ * - Otherwise the kernel is projected onto scaling functions of order 2k+1 by quadrature. The matrix elements are then
+ *   computed with the matrices of @ref CrossCorrelation, as for the other convolution operators.
  *
+ * The calculator is used by the @ref TimeEvolutionOperator.
  *
- *
+ * @note Implemented for Legendre scaling functions only.
  */
 class TimeEvolution_CrossCorrelationCalculator final : public TreeCalculator<2, ComplexDouble> {
 public:
-    /// @param[in] time: the time step \f$ t \f$ of the semigroup \f$ \exp(i t \partial_x^2) \f$.
-    /// @param[in] max_Jpower: highest power integral \f$ \widetilde J_m \f$ kept in the expansion.
-    /// @details The power integrals are computed node by node, only for the translations
-    /// each node needs.
+    /**
+     * @brief Construct the calculator for a given time
+     * @param time Time t of the operator
+     * @param max_Jpower Largest order of the power integrals in the series
+     * @param[in] cross_correlation Coefficients of the series, must exist as long as the calculator
+     *
+     * @details Loads the cross-correlation matrices, and computes the quadrature rule for the projection of the kernel.
+     */
     TimeEvolution_CrossCorrelationCalculator(double time, int max_Jpower, SchrodingerEvolution_CrossCorrelation *cross_correlation);
 
+    /**
+     * @brief Compute one node of the operator tree
+     * @param[in,out] node Operator node
+     */
     void calcNode(MWNode<2, ComplexDouble> &node) override;
 
     // template <int T>
+    /**
+     * @brief Compute the matrix elements for the four children of a node
+     * @param[in,out] node Operator node
+     *
+     * @details The matrix elements are stored as scaling coefficients of the children, before the transform to the node
+     * itself.
+     */
     void applyCcc(MWNode<2, ComplexDouble> &node);
 
 private:
-    double time;
-    int max_Jpower;
-    SchrodingerEvolution_CrossCorrelation *cross_correlation;
+    double time;    ///< Time t of the operator
+    int max_Jpower; ///< Largest order of the power integrals in the series
+    SchrodingerEvolution_CrossCorrelation *cross_correlation; ///< Coefficients of the series
 
     Eigen::MatrixXcd lMat;           ///< Left cross-correlation matrix of the scaling basis
     Eigen::MatrixXcd rMat;           ///< Right cross-correlation matrix of the scaling basis
-    std::vector<double> quadRoots;   ///< Gauss-Legendre points on [0, 1] for calcKernelCoefs
-    std::vector<double> quadWeights; ///< Gauss-Legendre weights on [0, 1] for calcKernelCoefs
+    std::vector<double> quadRoots;   ///< Gauss-Legendre points on [0, 1] for @ref calcKernelCoefs
+    std::vector<double> quadWeights; ///< Gauss-Legendre weights on [0, 1] for @ref calcKernelCoefs
 
+    /**
+     * @brief Compute the scaling coefficients of the kernel in one box
+     * @param m Translation of the box [m, m+1] in units of the box size
+     * @param a Dimensionless time \f$ a = t / h^2 \f$, where h is the box size
+     *
+     * @details The phase of the kernel changes by at most \f$ (|m|+1)/(2a) \f$ within the box. The box is divided into
+     * intervals where it changes by at most 6 radians. Each of them is integrated with the quadrature rule of the
+     * constructor.
+     *
+     * @return Coefficients of the 2k+2 Legendre scaling functions of order 2k+1
+     */
     Eigen::VectorXcd calcKernelCoefs(int m, double a) const;
     // template <int T> void applyCcc(MWNode<2, ComplexDouble> &node, CrossCorrelationCache<T> &ccc);
 };

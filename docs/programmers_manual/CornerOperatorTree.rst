@@ -9,7 +9,8 @@ This class inherits from OperatorTree and represents the non-standard form with
 matrices :math:`A, B, C` having negligible matrix elements around their diagonals.
 Note that only these three matrices can be considered narrow banded at the corners,
 and so only for them we redefine the notion of a band width.
-A band of one of them is the distance between the first non-negligible diagonal and the main diagonal.
+The non-negligible elements lie between two distances to the main diagonal: the largest one is the band width,
+the smallest one is stored as the inner edge.
 
 
 .. doxygenclass:: mrcpp::CornerOperatorTree

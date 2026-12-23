@@ -3,8 +3,8 @@ Introduction
 ------------
 
 The main features of MRCPP are the numerical multiwavelet (MW) representations
-of functions and operators. Two integral convolution operators are implemented
-(the Poisson and Helmholtz operators), as well as the partial derivative and
+of functions and operators. Integral convolution operators (e.g. the Poisson and
+Helmholtz operators) are implemented, as well as partial derivative and
 arithmetic operators. In addition to the numerical representations there are a
 limited number of analytic functions that are usually used as starting point
 for the numerical computations. Also, MRCPP provides three convenience classes
@@ -27,15 +27,15 @@ below:
 
 
 MRCPP/MWFunctions
-  Provides features for representation and manipulation of real-valued
-  scalar functions in a MW basis, including projection of analytic function,
+  Provides features for representation and manipulation of real- or
+  complex-valued scalar functions in a MW basis, including projection of analytic function,
   numerical integration and scalar products, as well as arithmetic operations
   and function mappings.
 
 MRCPP/MWOperators
   Provides features for representation and application of MW operators.
-  Currently there are three operators available: Poisson, Helmholtz and
-  Cartesian derivative.
+  There are convolution operators, e.g. Poisson and Helmholtz, and Cartesian
+  derivative operators.
 
 MRCPP/Gaussians
   Provides some simple features for analytical Gaussian functions, useful e.g.
@@ -46,9 +46,9 @@ MRCPP/Parallel
   send complete MW function representations between MPI processes.
 
 MRCPP/Printer
-  Provides simple (parallel safe) printing options. All MRCPP internal printing
+  Provides simple printing options for parallel programs. All MRCPP internal printing
   is done with this class, and the printer must be initialized in order to get
-  any printed output, otherwise MRCPP will run silently.
+  the normal output, otherwise only warnings and error messages are printed.
 
 MRCPP/Plotter
   Provides options to generate data files for plotting of MW function
@@ -91,6 +91,9 @@ which can be written as the lambda function
         auto R = std::sqrt(r[0]*r[0] + r[1]*r[1] + r[2]*r[2]);
         return Z/R;
     };
+
+The template arguments of ``project`` must be given when it is called with a
+lambda or ``std::function``, e.g. ``mrcpp::project<3, double>(prec, tree, f)``.
 
 Note that the function signature must be *exactly* as given above, which means
 that any additional arguments (such as :math:`Z` in this case) must be given in

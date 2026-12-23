@@ -23,9 +23,9 @@ ConvolutionOperator
     construction and application. The ``build_prec`` argument to the operator
     constructors will affect e.g. the number of terms in the separated
     representations of the Poisson/Helmholtz approximations, as well as the
-    operator bandwidth. The ``apply_prec`` argument to the apply function relates
-    only to the adaptive construction of the output function, based on a wavelet
-    norm error estimate.
+    operator bandwidth. The ``apply_prec`` argument to the apply function controls
+    the adaptive construction of the output function, based on a wavelet norm
+    error estimate, and which parts of the operator are neglected.
 
 .. doxygenclass:: mrcpp::IdentityConvolution
    :members:
@@ -52,6 +52,9 @@ DerivativeOperators
     there is no real grid adaptivity, and thus no precision parameter is needed
     for the application of such an operator.
 
+.. doxygenclass:: mrcpp::DerivativeOperator
+   :members:
+
 .. doxygenclass:: mrcpp::ABGVOperator
    :members:
 
@@ -73,7 +76,7 @@ PoissonOperator
 +++++++++++++++
 
 The electrostatic potential :math:`g` arising from a charge distribution
-:math:`f` are related through the Poisson equation (in atomic units)
+:math:`f` are related through the Poisson equation
 
 .. math:: -\nabla^2 g(r) = 4\pi f(r)
 
@@ -101,7 +104,7 @@ potential is computed in the following way:
 
     mrcpp::apply(apply_prec, g_tree, P, f_tree);    // Apply operator adaptively
 
-The Coulomb self-interaction energy can now be computed as the dot product:
+The Coulomb self-interaction energy (without the factor 1/2) can now be computed as the dot product:
 
 .. code-block:: cpp
 

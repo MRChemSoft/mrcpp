@@ -9,7 +9,7 @@ application program by including:
 
     #include "MRCPP/MWFunctions"
 
-Multiwavelet (MW) representations of real-valued scalar functions are in MRCPP
+Multiwavelet (MW) representations of real- or complex-valued scalar functions are in MRCPP
 called ``FunctionTrees``. These are in principle available in any dimension
 using the template parameter D (in practice D=1,2,3). There are several
 different ways of constructing MW functions (computing the expansion
@@ -42,6 +42,9 @@ MultiResolution Analysis (MRA)
 .. doxygenclass:: mrcpp::BoundingBox
     :members:
 
+.. doxygenclass:: mrcpp::ScalingBasis
+    :members:
+
 .. doxygenclass:: mrcpp::LegendreBasis
     :members:
 
@@ -51,6 +54,9 @@ MultiResolution Analysis (MRA)
 
 FunctionTree
 ------------
+
+.. doxygenclass:: mrcpp::RepresentableFunction
+    :members:
 
 .. doxygenclass:: mrcpp::FunctionTree
     :members:
@@ -192,8 +198,8 @@ intermediates of order :math:`2k`, so in that case the maximum order available
 is :math:`k=20`).
 
 
-Working withFunctionTreeVectors
-+++++++++++++++++++++++++++++++
+Working with FunctionTreeVectors
+++++++++++++++++++++++++++++++++
 
 Elements can be appended to the vector using the ``std::make_tuple``, elements
 are obtained with the ``get_func`` and ``get_coef`` functions:
@@ -229,7 +235,7 @@ than just root nodes)
     mrcpp::FunctionTree<D> f_tree(MRA);   // Input tree
     mrcpp::FunctionTree<D> g_tree(MRA);   // Output tree
 
-    mrcpp::project(prec, f_tree, f_func); // Build adaptive grid for f_tree
+    mrcpp::project<D, double>(prec, f_tree, f_func); // Build adaptive grid for f_tree
     mrcpp::copy_grid(g_tree, f_tree);     // Copy grid from f_tree to g_tree
 
 Passing an analytic function as argument to the generator will build a grid
@@ -238,9 +244,9 @@ otherwise it will do nothing)
 
 .. code-block:: cpp
 
-    mrcpp::RepresentableFunction<D> func; // Analytic function
-    mrcpp::FunctionTree<D> tree(MRA);     // Output tree
-    mrcpp::build_grid(tree, func);        // Build grid based on f_func
+    mrcpp::GaussFunc<D> func(beta, alpha); // Analytic function
+    mrcpp::FunctionTree<D> tree(MRA);      // Output tree
+    mrcpp::build_grid(tree, func);         // Build grid based on func
 
 The lambda analytic functions do `not` provide such information, this must be
 explicitly implemented as a ``RepresentableFunction`` sub-class (see MRCPP
@@ -319,7 +325,7 @@ as for Gaussians:
     double prec;                                       // Precision of the projection
     int max_iter;                                      // Maximum levels of refinement
 
-    mrcpp::GaussFunc<D> func;                          // Analytic Gaussian function
+    mrcpp::GaussFunc<D> func(beta, alpha);             // Analytic Gaussian function
     mrcpp::FunctionTree<D> tree(MRA);                  // Output tree
 
     mrcpp::build_grid(tree, func);                     // Empty grid from analytic function
@@ -371,14 +377,14 @@ Addition of two functions is usually done on their (fixed) union grid
 .. code-block:: cpp
 
     mrcpp::FunctionTree<D> f_tree(MRA);                // Construct empty root grid
-    mrcpp::build_grid(f_tree, a_tree);                 // Copy grid of g
-    mrcpp::build_grid(f_tree, b_tree);                 // Copy grid of h
+    mrcpp::build_grid(f_tree, a_tree);                 // Copy grid of a
+    mrcpp::build_grid(f_tree, b_tree);                 // Copy grid of b
     mrcpp::add(-1.0, f_tree, a, a_tree, b, b_tree);    // Add functions on fixed grid
 
 Note that in the case of addition there is no extra information to be gained
 by going beyond the finest refinement levels of the input functions, so the
 union grid summation is simply the best you can do, and adding a positive
-``prec`` will not make a difference. There are situations where you want to
+``prec`` will not improve the result. There are situations where you want to
 use a `smaller` grid, though, e.g. when performing a unitary transformation
 among a set of ``FunctionTrees``. In this case you usually don't want to
 construct `all` the output functions on the union grid of `all` the input
@@ -461,9 +467,9 @@ its MW expansion coefficients as well as its grid refinement
 .. code-block:: cpp
 
     mrcpp::FunctionTree<D> tree(MRA);                      // tree is an undefined function
-    mrcpp::project(prec, tree, f_func);                    // tree represents analytic function f
+    mrcpp::project<D, double>(prec, tree, f_func);         // tree represents analytic function f
     tree.clear();                                          // tree is an undefined function
-    mrcpp::project(prec, tree, f_func);                    // tree represents analytic function g
+    mrcpp::project<D, double>(prec, tree, g_func);         // tree represents analytic function g
 
 This action will leave the ``FunctionTree`` in the same state as after
 construction (undefined function, only root nodes), and its coefficients can
@@ -487,8 +493,9 @@ it *might* increase its grid size. The same effect can be made using another
 
     mrcpp::refine_grid(tree_out, tree_in);
 
-which will *extend* the grid of ``tree_out`` in the same way as ``build_grid``
-as shown above, but it will *keep* the function representation in ``tree_out``.
+which will *extend* the grid of ``tree_out`` by *one* level where ``tree_in``
+has finer nodes, and *keep* the function representation in ``tree_out``. To
+include the whole grid of ``tree_in``, call it until it returns zero.
 
 This functionality can be combined with ``clear_grid`` to make a "manual"
 adaptive building algorithm. One example where this might be useful is in
@@ -502,7 +509,7 @@ process)
 
     int n_nodes = 1;
     while (n_nodes > 0) {
-        mrcpp::project(-1.0, tree, func);                  // Project f on fixed grid
+        mrcpp::project<3, double>(-1.0, tree, func);       // Project f on fixed grid
         n_nodes = mrcpp::refine_grid(tree, prec);          // Refine grid based on prec
         if (n_nodes > 0) mrcpp::clear_grid(tree);          // Clear grid for next iteration
     }

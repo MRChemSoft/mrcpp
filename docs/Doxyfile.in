@@ -128,9 +128,9 @@ EXAMPLE_PATH           = @PROJECT_SOURCE_DIR@/docs/snippets
 EXAMPLE_PATTERNS       = *
 EXAMPLE_RECURSIVE      = NO
 IMAGE_PATH             = @PROJECT_SOURCE_DIR@/docs/gfx
+INPUT_FILTER           =
 # Hide explicit template instantiations, Breathe cannot read them
-INPUT_FILTER           = "@PERL_EXECUTABLE@ -0pe 's{^ *template *[^<\s][^;]*;}{$& =~ s/[^\n]//gr}gme'"
-FILTER_PATTERNS        =
+FILTER_PATTERNS        = "*.cpp=@PERL_EXECUTABLE@ -0pe 's{^ *template *[^<\s][^;]*;}{$& =~ s/[^\n]//gr}gme'"
 FILTER_SOURCE_FILES    = NO
 FILTER_SOURCE_PATTERNS =
 USE_MDFILE_AS_MAINPAGE =

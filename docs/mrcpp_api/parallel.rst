@@ -4,7 +4,9 @@ Parallel
 
 The core features of MRCPP are parallelized using a shared memory model *only*
 (OpenMP). This means that there is *no intrinsic* MPI parallelization (e.i. no
-data distribution across machines) *within* the library routines. However, the
+data distribution across machines) *within* the library routines, except for the
+functions for a ``CompFunctionVector``, which distribute work and data over the
+MPI processes. However, the
 code comes with a small set of features that facilitate MPI work and data
 distribution in the host program, in the sense that *entire* ``FunctionTree``
 objects can be located on different machines and communicated between them.
@@ -24,7 +26,9 @@ The host program
 ----------------
 
 In order to utilize the MPI features of MRCPP, the MPI instance must be
-initialized (and finalized) by the host program, as usual:
+initialized (and finalized) by the host program, as usual. Programs that use
+the banks or a ``CompFunctionVector`` in parallel call ``mrcpp::mpi::initialize`` and
+``mrcpp::mpi::finalize`` instead of ``MPI_Init`` and ``MPI_Finalize``:
 
 .. code-block:: cpp
 
@@ -41,7 +45,7 @@ For the shared memory features we must make sure that the ranks within a
 communicator is actually located on the same machine. When running on
 distributed architectures this can be achieved by creating separate
 communicators for each physical machine, e.g. to split *MPI_COMM_WORLD*
-into a new communicator group called *MPI_COMM_SHARED* that share the
+into a new communicator group called *MPI_COMM_SHARE* that share the
 same physical memory space:
 
 .. code-block:: cpp
@@ -71,6 +75,7 @@ Example
 A blocking send/receive means that the function call does not return until the
 communication is completed. This is a simple and safe option, but can lead to
 significant overhead if the communicating MPI processes are not synchronized.
+The example needs at least two MPI processes.
 
 .. code-block:: cpp
 
@@ -108,10 +113,7 @@ Shared memory
 -------------
 
 .. doxygenclass:: mrcpp::SharedMemory
-    :project:
-        MRCPP
     :members:
-        SharedMemory
 
 .. doxygenfunction:: mrcpp::share_tree(FunctionTree<D, T> &tree, int src, int tag, mrcpp::mpi_comm comm)
 
@@ -126,6 +128,10 @@ be made to the ``share_tree`` function. The reason for the last function call
 is that the internal memory pointers needs to be updated *locally* on each MPI
 process whenever the shared memory window has been updated.
 
+The tree and the ``SharedMemory`` object must be destroyed before
+``MPI_Finalize`` is called, here by putting them into a scope of their own. The
+example needs at least two MPI processes on the same machine.
+
 .. code-block:: cpp
 
     // Get rank within the shared group
@@ -136,22 +142,22 @@ process whenever the shared memory window has been updated.
     int master = 0;
     int worker = 1;
 
-    // The tree will be shared within the given communicator
-    int mem_size = 1000; //MB
-    mrcpp::SharedMemory<double> shared_mem(MPI_COMM_SHARE, mem_size);
-    mrcpp::FunctionTree<3> tree(MRA, &shared_mem);
+    {
+        // The tree will be shared within the given communicator
+        int mem_size = 1000; //MB
+        mrcpp::SharedMemory<double> shared_mem(MPI_COMM_SHARE, mem_size);
+        mrcpp::FunctionTree<3> tree(MRA, &shared_mem);
 
-    // Master rank projects the tree
-    if (rank == master) mrcpp::project<3, double>(prec, tree, func);
+        // Master rank projects the tree
+        if (rank == master) mrcpp::project<3, double>(prec, tree, func);
 
-    // When a shared function is updated, it must be re-shared
-    int tag = 333333; // Unique tag for each communication
-    mrcpp::share_tree(tree, master, tag, MPI_COMM_SHARE); 
+        // When a shared function is updated, it must be re-shared
+        int tag = 333333; // Unique tag for each communication
+        mrcpp::share_tree(tree, master, tag, MPI_COMM_SHARE);
 
-    // Other ranks within the shared group can update the tree
-    if (rank == worker) tree.rescale(2.0);
+        // Other ranks within the shared group can update the tree
+        if (rank == worker) tree.rescale(2.0);
 
-    // When a shared function is updated, it must be re-shared
-    mrcpp::share_tree(tree, worker, tag, MPI_COMM_SHARE); 
-
-
+        // When a shared function is updated, it must be re-shared
+        mrcpp::share_tree(tree, worker, tag, MPI_COMM_SHARE);
+    } // The tree and the shared memory are deleted here

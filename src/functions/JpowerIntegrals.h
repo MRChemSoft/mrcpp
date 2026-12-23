@@ -53,7 +53,7 @@ namespace mrcpp {
  * \f]
  *
  * The @ref TimeEvolution_CrossCorrelationCalculator uses only the static function @ref calculate_J_power_integrals. An
- * object of this class stores the integrals for all distances at one scale, this is currently not used.
+ * object of this class stores the integrals for all distances at one scale. Such objects are currently not used.
  */
 class JpowerIntegrals
 {

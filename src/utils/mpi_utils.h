@@ -142,7 +142,8 @@ public:
     /**
      * @brief Free the shared memory block
      *
-     * @warning Collective: all ranks of the communicator must delete their object. No tree may use the block any more.
+     * @warning Collective: all ranks of the communicator must delete their object, before `MPI_Finalize` is called. No tree
+     * may use the block any more.
      */
     ~SharedMemory();
 

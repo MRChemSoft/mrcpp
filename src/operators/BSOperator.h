@@ -37,9 +37,8 @@ namespace mrcpp {
  *
  * @details Derivative operator of order one, two or three. The function is projected onto B-splines before the derivative is
  * taken, which removes the discontinuities between the boxes. Each box couples to its two neighbours in the direction of the
- * derivative. At the edge
- * of a non-periodic world the missing neighbour counts as zero, in a periodic world it is the periodic image.
- * The matrix elements are read from file by the @ref BSCalculator.
+ * derivative. At the edge of a non-periodic world the missing neighbour counts as zero, in a periodic world it is the
+ * periodic image. The matrix elements are read from file by the @ref BSCalculator.
  *
  * @note Recommended for smooth functions only. Use the @ref ABGVOperator for functions with cusps or discontinuities.
  */

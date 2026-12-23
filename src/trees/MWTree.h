@@ -384,7 +384,7 @@ public:
      * @param[out] data The node coefficients are copied into this array
      *
      * @note Only after @ref FunctionTree::saveNodesAndRmCoeff. Without MPI @p data is not changed.
-     * @warning Communicates with a bank: not for use by several threads at the same time.
+     * @warning Communicates with a bank: must not be called in a parallel region of OpenMP.
      */
     void getNodeCoeff(NodeIndex<D> nIdx, T *data);
 

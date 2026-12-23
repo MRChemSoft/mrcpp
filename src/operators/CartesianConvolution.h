@@ -51,6 +51,8 @@ public:
      * @param prec Build precision
      *
      * @details The operator trees are built with the precision @p prec, the Gaussians are projected with @p prec / 10.
+     *
+     * @warning Not for periodic worlds.
      */
     CartesianConvolution(const MultiResolutionAnalysis<3> &mra, GaussExp<1> &kernel, double prec);
     CartesianConvolution(const CartesianConvolution &oper) = delete;

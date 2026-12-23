@@ -67,7 +67,8 @@ template <int D, typename T = double> void project(double prec, FunctionTree<D, 
  * computed on the present grid of the output tree. Nodes with a wavelet norm above the threshold are split and their
  * children computed, until no node is split or @p maxIter is reached (@ref TreeBuilder, @ref WaveletAdaptor).
  *
- * @note The output tree should not contain coefficients.
+ * @note The output tree should not contain coefficients. For narrow functions a suitable grid should be constructed first
+ * with `build_grid`, since the refinement can miss them otherwise.
  *
  * @warning The function is evaluated by several threads at the same time. It must not change common data without
  * protection.
@@ -87,7 +88,8 @@ template <int D, typename T = double> void project(double prec, FunctionTree<D, 
  * coordinates. The numerical coefficients of the output vector are not changed. Aborts if the two vectors have
  * different lengths.
  *
- * @note The output tree should not contain coefficients.
+ * @note The output tree should not contain coefficients. For narrow functions a suitable grid should be constructed first
+ * with `build_grid`, since the refinement can miss them otherwise.
  *
  * @warning The functions are evaluated by several threads at the same time. They must not change common data without
  * protection.

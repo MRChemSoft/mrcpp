@@ -212,8 +212,8 @@ To run in hybrid OpenMP/MPI parallel, simply combine the two above::
     $ export OMP_NUM_THREADS=5
     $ mpirun -np 4 bin/mpi_send_tree
 
-Note that the core of MRCPP is *only* OpenMP parallelized. Apart from the
-functions for a ``CompFunctionVector``, all MPI data or work distribution must be
+Note that the core of MRCPP is *only* OpenMP parallelized. Apart from
+some functions for a ``CompFunction`` or a ``CompFunctionVector``, all MPI data or work distribution must be
 done manually in the application program, using the tools provided by MRCPP (see
 the Parallel section of the API).
 

@@ -181,8 +181,8 @@ public:
      * @warning Nodes are moved in memory: pointers and references to nodes and
      * coefficients from before the call are no longer valid.
      *
-     * @warning Shared coefficients are moved by rank 0 of the sharing ranks only: call this either on all
-     * sharing ranks, or on rank 0 followed by @ref share_tree on all of them.
+     * @warning Shared coefficients are moved by rank 0 of the sharing ranks only: call this on rank 0,
+     * followed by @ref share_tree on all of them.
      */
     int compress();
 

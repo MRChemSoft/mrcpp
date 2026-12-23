@@ -172,7 +172,7 @@ public:
      * @brief Construct a function without components and set the default MRA
      * @param[in] mra New default MRA for all functions with this dimension, must exist as long as functions are used
      *
-     * @details The type is not set, neither real nor complex.
+     * @details The type is not set, neither real nor complex. For D = 3 the same conditions apply as for `SetdefaultMRA`.
      */
     CompFunction(MultiResolutionAnalysis<D> &mra);
 
@@ -204,7 +204,7 @@ public:
      * @param alloc True: allocate the number of components given in the metadata, set to zero, false: no components
      *
      * @warning If the metadata are those of a function in shared memory, all ranks of @ref mpi::comm_share must call
-     * this constructor.
+     * this constructor. With @p alloc the conditions of @ref alloc apply as well.
      */
     CompFunction(const CompFunctionData<D> &indata, bool alloc = false);
 
@@ -270,7 +270,8 @@ public:
      *
      * @return New function, independent of this one
      *
-     * @warning For a function in shared memory all ranks of @ref mpi::comm_share must call it.
+     * @warning For a function in shared memory all ranks of @ref mpi::comm_share must call it. With @p alloc the
+     * conditions of @ref alloc apply as well.
      */
     CompFunction paramCopy(bool alloc = false) const;
 
@@ -618,8 +619,8 @@ template <int D> void linear_combination(CompFunction<D> &out, const std::vector
  * the end. Do not use the same input function in two calls at the same time.
  *
  * @warning If the output is in shared memory, its tree must be allocated before on all ranks of @ref mpi::comm_share,
- * with the type of the first factor, and all of them must call this function. A real first factor with a complex second
- * one is not possible then.
+ * with the type of the first factor, followed by @ref mpi::barrier. All of them must call this function. A real first
+ * factor with a complex second one is not possible then.
  */
 template <int D> void multiply(CompFunction<D> &out, CompFunction<D> inp_a, CompFunction<D> inp_b, 
                                double prec, bool absPrec = false, bool useMaxNorms = false, bool conjugate = false);
@@ -649,8 +650,8 @@ template <int D> void multiply(CompFunction<D> &out, CompFunction<D> inp_a, Comp
  * the end. Do not use the same input function in two calls at the same time.
  *
  * @warning If the output is in shared memory, its tree must be allocated before on all ranks of @ref mpi::comm_share,
- * with the type of the first factor, and all of them must call this function. A real first factor with a complex second
- * one is not possible then.
+ * with the type of the first factor, followed by @ref mpi::barrier. All of them must call this function. A real first
+ * factor with a complex second one is not possible then.
  */
 template <int D> void multiply(double prec, CompFunction<D> &out, double coef, CompFunction<D> inp_a, 
                                CompFunction<D> inp_b, int maxIter = -1, bool absPrec = false, bool useMaxNorms = false, 
@@ -761,7 +762,7 @@ template <int D> void multiply(CompFunction<D> &out, FunctionTree<D, ComplexDoub
  * the end. Do not use the same input function in two calls at the same time.
  *
  * @warning If the output is in shared memory, its tree must be allocated before on all ranks of @ref mpi::comm_share,
- * and all of them must call this function. This is only possible if the input is real.
+ * followed by @ref mpi::barrier. All of them must call this function. This is only possible if the input is real.
  */
 template <int D> void make_density(CompFunction<D> &out, CompFunction<D> inp, double prec);
 
@@ -910,8 +911,8 @@ template <int D> void project(CompFunction<D> &out, RepresentableFunction<D, Com
  * @param[in] Ket Other function K, must not be zero
  *
  * @details The projection \f$ K \, \langle K | B \rangle / \langle K | K \rangle \f$ is subtracted from the first
- * function B. Both functions must have the same type. Aborts if they are real and the scalar product is not. With MPI
- * both functions must be present on this rank, there is no communication.
+ * function B. Both functions must have the same type, and their prefactors must be 1. Aborts if they are real and the
+ * scalar product is not. With MPI both functions must be present on this rank, there is no communication.
  */
 template <int D> void orthogonalize(double prec, CompFunction<D> &Bra, CompFunction<D> &Ket);
 
@@ -927,7 +928,8 @@ template <int D> void orthogonalize(double prec, CompFunction<D> &Bra, CompFunct
  * These functions need the trees of each function on its owner. The length of the vector, the metadata, e.g. the type,
  * and all other arguments must be the same on all workers. The index of each function (@ref CompFunction::setRank) must
  * be its position in the vector. A function that is assigned or appended brings its own index: call @ref distribute
- * afterwards. The functions must not contain generated nodes (@ref FunctionTree::deleteGenerated).
+ * afterwards. The functions must not contain generated nodes (@ref FunctionTree::deleteGenerated), and must not be in
+ * shared memory.
  *
  * @warning With MPI the functions for this class communicate: they must not be called in a parallel region of OpenMP.
  */
@@ -1055,7 +1057,7 @@ ComplexVector dot(CompFunctionVector &Bra, CompFunctionVector &Ket);
  * @param[in] Phi Functions, must be linearly independent
  *
  * @details The matrix can be used in `rotate` to get orthonormal functions. The conditions on the functions are the
- * same as for `calc_overlap_matrix`.
+ * same as for `calc_overlap_matrix`, and their prefactors must all be equal.
  *
  * @return Inverse square root of the overlap matrix
  *
@@ -1101,7 +1103,8 @@ ComplexMatrix calc_overlap_matrix(CompFunctionVector &Bra, CompFunctionVector &K
  * @param[in] Ket Other functions, must be orthogonal to each other, need not be normalized
  *
  * @details The projections of each function onto all functions of the second set are computed with `rotate` and
- * subtracted. All functions of both sets must have the same type, real or complex.
+ * subtracted. All functions of both sets must have the same type, real or complex. The prefactors of the second set must
+ * be 1 (@ref CompFunction::getFac).
  *
  * @warning Collective: with MPI all workers must call it. With several workers at least one bank is needed
  * (@ref Bank).

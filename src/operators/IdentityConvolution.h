@@ -49,6 +49,8 @@ public:
      * @brief Construct the operator with the exponent \f$ \beta = \sqrt{10/prec} \f$
      * @param[in] mra MRA of the functions the operator is applied to
      * @param prec Build precision
+     *
+     * @warning Not for periodic worlds. Use the constructor with @p root and @p reach there.
      */
     IdentityConvolution(const MultiResolutionAnalysis<D> &mra, double prec);
 
@@ -59,7 +61,7 @@ public:
      * @param root Root scale of the operator
      * @param reach Largest distance at the root scale in number of boxes
      *
-     * @details Used for periodic systems, where the root scale can be coarser than that of the world.
+     * @details Used for periodic worlds, where the root scale can be coarser than that of the world.
      */
     IdentityConvolution(const MultiResolutionAnalysis<D> &mra, double prec, int root, int reach = 1);
     IdentityConvolution(const IdentityConvolution &oper) = delete;

@@ -193,8 +193,8 @@ scaling functions of order :math:`k=9`:
 
 Two types of ``ScalingBasis`` are supported (``LegendreBasis`` and
 ``InterpolatingBasis``), and they are both available at orders
-:math:`k=1,2,\dots,40` (note that some operators are constructed using
-intermediates of order :math:`2k`, so in that case the maximum order available
+:math:`k=1,2,\dots,41` (note that some operators are constructed using
+intermediates of order :math:`2k+1`, so in that case the maximum order available
 is :math:`k=20`).
 
 

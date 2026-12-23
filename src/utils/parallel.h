@@ -49,7 +49,7 @@ namespace mrcpp {
 
 /// @brief Global variables for the parallelization with OpenMP
 namespace omp {
-extern int n_threads; ///< Number of threads of this process. In MPI builds it is set by @ref mpi::initialize
+extern int n_threads; ///< Number of threads set by @ref mpi::initialize. Without MPI it is used by it
 } // namespace omp
 
 class Bank;
@@ -77,6 +77,8 @@ extern std::vector<int> bankmaster; ///< World ranks of all banks, starting with
  *
  * @warning If functions are stored in banks, the default MRA (`SetdefaultMRA`) must be set before this call, since the
  * banks need it to receive functions.
+ *
+ * @warning Use @ref comm_wrk for collective calls afterwards, not `MPI_COMM_WORLD`: the banks do not take part in them.
  *
  * @warning For a bank this function does not return: it serves the workers until @ref finalize is called, and ends the
  * program then.
@@ -175,7 +177,7 @@ void recv_function(CompFunction<3> &func, int src, int tag, MPI_Comm comm = mpi:
 /**
  * @brief Update a function in shared memory on all ranks after one of them has changed it
  * @param[in,out] func Function, nothing is done if it is not in shared memory
- * @param src Rank in @p comm that has changed the function
+ * @param src Rank in @p comm that has changed the function, for @ref comm_share always 0
  * @param tag Tag of the messages, see @ref share_tree
  * @param comm Communicator of the ranks that share the memory, usually @ref comm_share
  *
@@ -190,13 +192,15 @@ void share_function(CompFunction<3> &func, int src, int tag, MPI_Comm comm);
 
 /**
  * @brief Sum a function over all ranks, with the result on rank 0
- * @param prec Absolute precision for @ref CompFunction::crop, which is called after each addition (negative: no
- * cropping)
+ * @param prec Absolute precision for @ref CompFunction::crop, which is called after each addition, must not be 0
+ * (negative: no cropping)
  * @param[in,out] func Function with one component, the contribution of this rank. On rank 0 replaced by the sum
  * @param comm Communicator
  *
  * @details The contributions are added on the union of the grids. They must all have the same type. If the function of
  * rank 0 is zero, its metadata are replaced as well.
+ *
+ * @warning The function must not be in shared memory.
  *
  * @warning The trees must not have generated nodes, see @ref FunctionTree::deleteGenerated.
  *

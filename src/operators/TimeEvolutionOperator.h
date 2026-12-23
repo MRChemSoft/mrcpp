@@ -49,9 +49,8 @@ namespace mrcpp {
  *   K_t(r) = \frac{1}{(4 \pi i t)^{D/2}} \exp \left( \frac{i |r|^2}{4t} \right) , \qquad t > 0
  * \f]
  * There is one separable term, with the same complex @ref CornerOperatorTree in every direction
- * (@ref getComponentCplx). Unlike in the other
- * convolution operators it is not constructed from a Gaussian expansion, but directly from the kernel by the
- * @ref TimeEvolution_CrossCorrelationCalculator.
+ * (@ref getComponentCplx). Unlike in the other convolution operators it is not constructed from a Gaussian expansion, but
+ * directly from the kernel by the @ref TimeEvolution_CrossCorrelationCalculator.
  *
  * The time has units of length squared in the coordinates of the world box: for \f$ H = -\frac 12 \nabla^2 \f$ a time step
  * \f$ \Delta t \f$ corresponds to \f$ t = \Delta t / 2 \f$.

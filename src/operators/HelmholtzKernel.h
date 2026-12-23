@@ -47,8 +47,8 @@ namespace mrcpp {
  * where h is the distance between the points. The first and the last coefficient are divided by two.
  *
  * The expansion approximates the kernel only down to the smallest distance, and it is finite at r = 0. The kernel is used
- * by the @ref HelmholtzOperator. It is stored as a one-dimensional
- * expansion in r, as required by the @ref ConvolutionOperator.
+ * by the @ref HelmholtzOperator. It is stored as a one-dimensional expansion in r, as
+ * required by the @ref ConvolutionOperator.
  */
 class HelmholtzKernel final : public GaussExp<1> {
 public:

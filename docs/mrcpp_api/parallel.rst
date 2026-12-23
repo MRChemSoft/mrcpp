@@ -4,10 +4,9 @@ Parallel
 
 The core features of MRCPP are parallelized using a shared memory model *only*
 (OpenMP). This means that there is *no intrinsic* MPI parallelization (e.i. no
-data distribution across machines) *within* the library routines, except for the
-functions for a ``CompFunctionVector``, which distribute work and data over the
-MPI processes. However, the
-code comes with a small set of features that facilitate MPI work and data
+data distribution across machines) *within* the library routines, except for some
+functions for a ``CompFunction`` or a ``CompFunctionVector``, whose documentation
+says that they are collective. However, the code comes with a small set of features that facilitate MPI work and data
 distribution in the host program, in the sense that *entire* ``FunctionTree``
 objects can be located on different machines and communicated between them.
 Also, a ``FunctionTree`` can be *shared* between several MPI processes
@@ -26,9 +25,7 @@ The host program
 ----------------
 
 In order to utilize the MPI features of MRCPP, the MPI instance must be
-initialized (and finalized) by the host program, as usual. Programs that use
-the banks or a ``CompFunctionVector`` in parallel call ``mrcpp::mpi::initialize`` and
-``mrcpp::mpi::finalize`` instead of ``MPI_Init`` and ``MPI_Finalize``:
+initialized (and finalized) by the host program, as usual:
 
 .. code-block:: cpp
 
@@ -40,6 +37,11 @@ the banks or a ``CompFunctionVector`` in parallel call ``mrcpp::mpi::initialize`
 
     MPI_Finalize();
 
+Programs that use the banks or a ``CompFunctionVector`` in parallel call
+``mrcpp::mpi::initialize`` and ``mrcpp::mpi::finalize`` instead of ``MPI_Init`` and
+``MPI_Finalize``. Some of the processes are banks then. Use the communicators
+``mrcpp::mpi::comm_wrk`` (all workers) and ``mrcpp::mpi::comm_share`` (workers on the
+same machine) in this case, not ``MPI_COMM_WORLD`` as in the examples below.
 
 For the shared memory features we must make sure that the ranks within a
 communicator is actually located on the same machine. When running on

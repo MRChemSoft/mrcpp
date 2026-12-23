@@ -48,6 +48,8 @@ namespace mrcpp {
  * 
  * Class also contains useful functions to compare MRA objects, 
  * find max and min distances and print a human readable diagnostic for the MRA.
+ *
+ * @warning Construct it outside of parallel regions: filters are loaded into common caches.
  */
 template <int D>
 class MultiResolutionAnalysis final {
@@ -118,7 +120,7 @@ public:
     /**
      * @brief Convenience: compute a minimal length scale from a tolerance
      * @param[in] epsilon Target tolerance
-     * @return A distance proportional to \f$\sqrt{\epsilon\,2^{-\mathrm{maxScale}}}\f$.
+     * @return The distance \f$\sqrt{\epsilon\,2^{-\mathrm{maxScale}}}\f$.
      */
     double calcMinDistance(double epsilon) const { return std::sqrt(epsilon * std::pow(2.0, -getMaxScale())); }
 

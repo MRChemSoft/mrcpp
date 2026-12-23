@@ -38,9 +38,8 @@ namespace mrcpp {
  * Pavel Holoborodko</a>
  *
  * @details Derivative operator of order one or two. Each box couples to its two neighbours in the direction of the
- * derivative. At the edge
- * of a non-periodic world the missing neighbour counts as zero, in a periodic world it is the periodic image.
- * The matrix elements are read from file by the @ref PHCalculator.
+ * derivative. At the edge of a non-periodic world the missing neighbour counts as zero, in a periodic world it is the
+ * periodic image. The matrix elements are read from file by the @ref PHCalculator.
  *
  * @note This is a proof of concept, not recommended for practical calculations. Use the @ref ABGVOperator for functions with
  * cusps and the @ref BSOperator for smooth functions.

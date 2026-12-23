@@ -47,8 +47,8 @@ namespace mrcpp {
  * distances in units of the largest distance r_max. The stored exponents are divided by r_max^2 and the coefficients by r_max.
  *
  * The expansion approximates 1/r only between the smallest and the largest distance, and it is finite at r = 0. The kernel is
- * used by the @ref PoissonOperator. It is stored as a one-dimensional
- * expansion in r, as required by the @ref ConvolutionOperator.
+ * used by the @ref PoissonOperator. It is stored as a one-dimensional expansion in r, as required by
+ * the @ref ConvolutionOperator.
  */
 class PoissonKernel final : public GaussExp<1> {
 public:

@@ -342,8 +342,8 @@ public:
      * \f$ ||w|| < 2^{-s(n+1)/2} ||f|| \epsilon \f$. In principal, `s` should be equal
      * to the dimension; in practice, it is set to `s=1`. For absolute precision the factor \f$ ||f|| \f$ is left out.
      *
-     * @warning Coefficients in shared memory are moved by rank 0 of the sharing ranks only: call this either on
-     * all sharing ranks, or on rank 0 followed by @ref share_tree on all of them.
+     * @warning Coefficients in shared memory are moved by rank 0 of the sharing ranks only: call this on
+     * rank 0, followed by @ref share_tree on all of them.
      */
     int crop(double prec, double splitFac = 1.0, bool absPrec = true);
 
@@ -383,6 +383,7 @@ public:
     /**
      * @brief Delete the nodes above the root nodes, i.e. at scales coarser than the root scale.
      * @details They are made on the fly by @ref MWTree::getNode, e.g. in periodic calculations.
+     * @warning No other thread may use the tree at the same time.
      */
     void deleteGeneratedParents();
 
@@ -477,6 +478,7 @@ public:
      * @return Number of entries in the table used by @ref getIx.
      * @warning Collective: all workers must call it. It needs MPI and at least one bank; without
      * MPI the coefficients are lost.
+     * @warning The tree must not have generated nodes, see @ref deleteGenerated.
      * @warning The coefficient pointers of the nodes are invalid afterwards, although @ref MWNode::hasCoefs is
      * still true: functions that read coefficients, e.g. @ref evalf, must not be used any more.
      */

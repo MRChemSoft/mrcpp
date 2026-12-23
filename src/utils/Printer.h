@@ -307,7 +307,7 @@ template <int D, typename T> void tree(int level, const std::string &txt, const 
         }                                                                                                                                 \
     }
 
-/** @brief Message that this part of the code has a known problem and that its results cannot be trusted */
+/** @brief Print a message once per process that this part of the code has a known problem, and continue */
 #define NEEDS_FIX(STR)                                                                                                                    \
     {                                                                                                                                     \
         static bool __once = true;                                                                                                        \

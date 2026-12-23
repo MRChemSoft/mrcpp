@@ -122,7 +122,8 @@ namespace mrcpp {
  * @ref NodeAllocator::deallocAllCoeff.
  *
  * @warning Only one rank may change the tree at a time. The other ranks can read it after @ref share_tree has been
- * called, and must have finished before it is changed again (@ref mpi::barrier).
+ * called, and must have finished before it is changed again (@ref mpi::barrier). For
+ * @ref FunctionTree::crop it must be rank 0.
  *
  * @warning Use a separate block for each tree.
  */

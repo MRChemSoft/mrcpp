@@ -230,7 +230,8 @@ private:
  * stored only once for each function and node. Use @ref clear to start again.
  *
  * The functions that store data do not wait until the bank has them. Another worker may not find them yet, unless it
- * uses a function that waits (`get_func` with @p wait, `get_data`).
+ * uses a function that waits (`get_func` with @p wait, `get_data`). There is no such function for node data: all workers
+ * must have stored them before, see @ref mpi::barrier.
  *
  * All data are deleted when the account is closed by all workers.
  *

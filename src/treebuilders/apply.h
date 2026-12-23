@@ -240,7 +240,7 @@ template <int D, typename T> void apply(FunctionTree<D, T> &out, DerivativeOpera
 
 /**
  * @brief Compute the derivative of all components of a function in one direction
- * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam D Spatial dimension, only available for D = 3
  * @param[out] out Output function, not the same object as @p inp. It gets new trees: a grid that is present is not
  * used, and shallow copies keep the old trees
  * @param[in,out] oper Derivative operator, its band widths are computed and deleted again
@@ -250,8 +250,6 @@ template <int D, typename T> void apply(FunctionTree<D, T> &out, DerivativeOpera
  *
  * @details Each component is computed as in the function for a single @ref FunctionTree. The metadata of the input
  * function are copied.
- *
- * @note Only available for D = 3.
  *
  * @warning Not for functions in shared memory: the output is then shared as well, and its allocation is collective over
  * `mpi::comm_share`.

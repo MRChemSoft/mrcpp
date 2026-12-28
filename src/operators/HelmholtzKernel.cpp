@@ -43,9 +43,11 @@
 namespace mrcpp {
 
 /** generate an approximation of the 3d helmholtz kernel expanded in gaussian functions
+ *  (mu must be positive and finite; aborts if the expansion would be empty or exceed MaxSepRank terms)
  */
 HelmholtzKernel::HelmholtzKernel(double mu, double epsilon, double r_min, double r_max)
         : GaussExp<1>() {
+    if (not(mu > 0.0) or not std::isfinite(mu)) MSG_ABORT("Helmholtz parameter mu must be positive and finite, got mu = " << mu);
     // Constructed on [rMin/rMax, 1.0], and then rescaled to [rMin,rMax]
     double r0 = r_min / r_max;
     double r1 = r_max;
@@ -59,8 +61,9 @@ HelmholtzKernel::HelmholtzKernel(double mu, double epsilon, double r_min, double
 
     // Now, set the proper step size h for use in the trapezoidal rule for given MU
     double h = 1.0 / (0.20L - 0.47L * std::log10(epsilon));
-    int n_exp = static_cast<int>(std::ceil((s2 - s1) / h) + 1);
-    if (n_exp > MaxSepRank) MSG_ABORT("Maximum separation rank exceeded.");
+    double n_d = std::ceil((s2 - s1) / h) + 1;
+    if (not(n_d >= 1.0 and n_d <= MaxSepRank)) MSG_ABORT("Number of Helmholtz kernel terms " << n_d << " outside [1, " << MaxSepRank << "] (maximum separation rank) for mu = " << mu);
+    int n_exp = static_cast<int>(n_d);
 
     for (int i = 0; i < n_exp; i++) {
         double arg = s1 + h * i;

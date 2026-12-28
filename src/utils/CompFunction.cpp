@@ -532,6 +532,7 @@ template class CompFunction<3>;
  * Deep copy: makes an exact copy with type complex from a real input
  */
 template <int D> void CopyToComplex(CompFunction<D> &out, const CompFunction<D> &inp) {
+    if (out.func_ptr == inp.func_ptr) MSG_ABORT("Output shares its trees with the input");
     out.func_ptr->data = inp.func_ptr->data;
     out.defcomplex();
     out.func_ptr->data.isreal = 0;
@@ -550,8 +551,10 @@ template <int D> void CopyToComplex(CompFunction<D> &out, const CompFunction<D> 
 /** @brief Deep copy
  *
  * Deep copy: meta data is copied along with the content of each component.
+ * Aborts if out shares its trees with inp (same function or a shallow copy): copy into a new function instead.
  */
 template <int D> void deep_copy(CompFunction<D> *out, const CompFunction<D> &inp) {
+    if (out->func_ptr == inp.func_ptr) MSG_ABORT("Output shares its trees with the input");
     out->func_ptr->data = inp.func_ptr->data;
     out->alloc(inp.Ncomp());
     if (inp.getNNodes() == 0) return;
@@ -567,8 +570,10 @@ template <int D> void deep_copy(CompFunction<D> *out, const CompFunction<D> &inp
 /** @brief Deep copy
  *
  * Deep copy: meta func_ptr->data is copied along with the content of each component.
+ * Aborts if out shares its trees with inp (same function or a shallow copy): copy into a new function instead.
  */
 template <int D> void deep_copy(CompFunction<D> &out, const CompFunction<D> &inp) {
+    if (out.func_ptr == inp.func_ptr) MSG_ABORT("Output shares its trees with the input");
     out.func_ptr->data = inp.func_ptr->data;
     out.alloc(inp.Ncomp());
     if (inp.getNNodes() == 0) return;

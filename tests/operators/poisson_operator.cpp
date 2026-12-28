@@ -153,6 +153,41 @@ TEST_CASE("Apply Poisson's operator", "[apply_poisson], [poisson_operator], [mw_
     finalize(&mra);
 }
 
+TEST_CASE("Apply Poisson's operator with precision trees", "[apply_poisson_prec_trees], [poisson_operator], [mw_operator]") {
+    double proj_prec = 1.0e-4;
+    double apply_prec = 1.0e-3;
+    double build_prec = 1.0e-4;
+
+    MultiResolutionAnalysis<3> *mra = nullptr;
+    GaussFunc<3> *fFunc = nullptr;
+
+    initialize(&fFunc);
+    initialize(&mra);
+
+    PoissonOperator P(*mra, build_prec);
+    FunctionTree<3> fTree(*mra);
+    FunctionTree<3> pTree(*mra); // coarser than the output: the apply asks it for nodes it lacks
+    FunctionTree<3> gTree(*mra);
+
+    project(proj_prec, fTree, *fFunc);
+    project(1.0e-1, pTree, *fFunc);
+    FunctionTreeVector<3> precTrees;
+    precTrees.push_back(std::make_tuple(1.0, &pTree));
+    apply(apply_prec, gTree, P, fTree, precTrees, -1, true);
+
+    // The precision trees are left as they were
+    REQUIRE(pTree.getDepth() < gTree.getDepth()); // else no nodes were generated
+    REQUIRE(pTree.getNGenNodes() == 0);
+    REQUIRE(fTree.getNGenNodes() == 0);
+
+    double E_num = dot(gTree, fTree);
+    double E_ana = fFunc->calcCoulombEnergy(*fFunc);
+    REQUIRE(E_num == Catch::Approx(E_ana).epsilon(apply_prec));
+
+    finalize(&fFunc);
+    finalize(&mra);
+}
+
 TEST_CASE("Apply Periodic Poisson' operator", "[apply_periodic_Poisson], [poisson_operator], [mw_operator]") {
     double proj_prec = 3.0e-3;
     double apply_prec = 3.0e-2;

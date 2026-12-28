@@ -99,6 +99,7 @@ public:
     void setName(const std::string &n) { this->name = n; }
     const std::string &getName() const { return this->name; }
 
+    /// @brief Root box index of a point, given in MRA units (world coordinates divided by the scaling factor).
     int getRootIndex(Coord<D> r) const { return this->rootBox.getBoxIndex(r); }
     int getRootIndex(NodeIndex<D> nIdx) const { return this->rootBox.getBoxIndex(nIdx); }
 

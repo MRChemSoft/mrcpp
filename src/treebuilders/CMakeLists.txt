@@ -47,6 +47,7 @@ list(APPEND ${_dirname}_h
   ${CMAKE_CURRENT_SOURCE_DIR}/WaveletAdaptor.h
   ${CMAKE_CURRENT_SOURCE_DIR}/add.h
   ${CMAKE_CURRENT_SOURCE_DIR}/apply.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/convolution_algorithm.h
   ${CMAKE_CURRENT_SOURCE_DIR}/grid.h
   ${CMAKE_CURRENT_SOURCE_DIR}/treeMap.h
   ${CMAKE_CURRENT_SOURCE_DIR}/multiply.h

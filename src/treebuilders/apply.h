@@ -27,6 +27,7 @@
 
 #include "trees/FunctionTreeVector.h"
 #include "utils/CompFunction.h"
+#include "treebuilders/convolution_algorithm.h"
 
 namespace mrcpp {
 

@@ -375,6 +375,7 @@ template <int D, typename T> void FunctionTree<D, T>::saveTreeTXT(const std::str
 /** @brief Write the tree structure to disk, for later use
  * @param[in] file: File name, will get ".tree" extension
  * @note A file that cannot be opened or written is reported (MSG_ERROR), not fatal: loadTree aborts on a missing or incomplete file.
+ * If an older file of that name cannot be overwritten, it is left unchanged and loadTree would read it.
  */
 template <int D, typename T> void FunctionTree<D, T>::saveTree(const std::string &file) {
     Timer t1;
@@ -386,7 +387,7 @@ template <int D, typename T> void FunctionTree<D, T>::saveTree(const std::string
     std::fstream f;
     f.open(fname.str(), std::ios::out | std::ios::binary);
     if (not f.is_open()) {
-        MSG_ERROR("Unable to open file " << fname.str() << ", tree not saved");
+        MSG_ERROR("Unable to open file " << fname.str() << ", tree not saved (an existing file of that name is left unchanged)");
         return;
     }
 

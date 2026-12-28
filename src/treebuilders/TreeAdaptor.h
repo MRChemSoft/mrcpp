@@ -41,7 +41,7 @@ public:
     /** @brief Split the nodes of inp, collecting the new children in out
      *
      * Nodes at scale maxScale-1 are never split (their wavelets already resolve maxScale).
-     * Returns the number of such nodes the adaptor would have split (only counted if reportCeiling(), per rank);
+     * Returns the number of such nodes the adaptor would have split (only counted if reportMaxScaleReached(), per rank);
      * TreeBuilder prints it at print level 10.
      */
     int splitNodeVector(MWNodeVector<D, T> &out, MWNodeVector<D, T> &inp) const {
@@ -51,7 +51,7 @@ public:
             // Can be BranchNode in operator application
             if (node.isBranchNode()) continue;
             if (node.getScale() + 2 > this->maxScale) {
-                if (reportCeiling() and splitNode(node)) nRefused++;
+                if (reportMaxScaleReached() and splitNode(node)) nRefused++;
                 continue;
             }
             if (splitNode(node)) {
@@ -67,7 +67,7 @@ protected:
 
     virtual bool splitNode(const MWNode<D, T> &node) const = 0;
     // Adaptors whose split depends on the function report splits refused at the max scale; their splitNode must not change the tree being built.
-    virtual bool reportCeiling() const { return false; }
+    virtual bool reportMaxScaleReached() const { return false; }
 };
 
 } // namespace mrcpp

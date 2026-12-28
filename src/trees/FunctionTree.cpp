@@ -374,6 +374,7 @@ template <int D, typename T> void FunctionTree<D, T>::saveTreeTXT(const std::str
 }
 /** @brief Write the tree structure to disk, for later use
  * @param[in] file: File name, will get ".tree" extension
+ * @note A file that cannot be opened or written is reported (MSG_ERROR), not fatal: loadTree aborts on a missing or incomplete file.
  */
 template <int D, typename T> void FunctionTree<D, T>::saveTree(const std::string &file) {
     Timer t1;
@@ -384,7 +385,10 @@ template <int D, typename T> void FunctionTree<D, T>::saveTree(const std::string
     fname << file << ".tree";
     std::fstream f;
     f.open(fname.str(), std::ios::out | std::ios::binary);
-    if (not f.is_open()) MSG_ABORT("Unable to open file " << fname.str());
+    if (not f.is_open()) {
+        MSG_ERROR("Unable to open file " << fname.str() << ", tree not saved");
+        return;
+    }
 
     // Write size of tree
     int nChunks = allocator.getNChunksUsed();
@@ -395,7 +399,7 @@ template <int D, typename T> void FunctionTree<D, T>::saveTree(const std::string
        f.write((char *)allocator.getCoefChunk(iChunk), allocator.getCoefChunkSize());
     }
     f.close();
-    if (f.fail()) MSG_ABORT("Error writing file " << fname.str());
+    if (f.fail()) MSG_ERROR("Error writing file " << fname.str() << ", the file is incomplete");
     print::time(10, "Time write", t1);
 }
 

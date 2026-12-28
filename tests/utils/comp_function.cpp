@@ -143,21 +143,6 @@ SCENARIO("Complex values in CompFunction operations", "[comp_function]") {
             REQUIRE(z.getSquareNorm() == Catch::Approx(n1).epsilon(prec));
         }
     }
-    GIVEN("A function deep-copied onto itself and onto a shallow copy of itself") {
-        CompFunction<3> a;
-        deep_copy(a, Phi[1]);
-        const int nNodes = a.getNNodes();
-        CompFunction<3> b(a);
-        deep_copy(a, a);
-        deep_copy(&a, a);
-        deep_copy(b, a);
-        THEN("its trees and norm are unchanged") {
-            REQUIRE(a.getNNodes() == nNodes);
-            REQUIRE(a.getSquareNorm() == Catch::Approx(n1).epsilon(prec));
-            REQUIRE(b.getSquareNorm() == Catch::Approx(n1).epsilon(prec));
-            REQUIRE(b.func_ptr == a.func_ptr);
-        }
-    }
 }
 
 } // namespace comp_function

@@ -45,8 +45,8 @@ namespace tree_utils {
  * \f[
  *   \| w \| > \epsilon \, N \, 2^{-f(n+1)/2}
  * \f]
- * where \f$ \epsilon \f$ is the precision and N the norm of the tree, or 1 for absolute precision. Used e.g. by the
- * @ref WaveletAdaptor and by @ref FunctionTree::crop.
+ * where \f$ \epsilon \f$ is the precision and N the norm of the tree, or 1 for absolute precision. The threshold is
+ * at least 2 N times `MachinePrec`. Used e.g. by the @ref WaveletAdaptor and by @ref FunctionTree::crop.
  *
  * @return True if the node must be split
  */

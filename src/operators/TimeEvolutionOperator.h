@@ -59,7 +59,7 @@ namespace mrcpp {
  * direction.
  *
  * @note The operator can only be applied to complex functions. Project a real @ref FunctionTree as `ComplexDouble`. For a real
- * @ref CompFunction the function `mrcpp::apply` without precision trees uses a complex copy, and the result is complex.
+ * @ref CompFunction the function `mrcpp::apply` uses a complex copy, and the result is complex.
  */
 template <int D>
 class TimeEvolutionOperator : public ConvolutionOperator<D> // One can use ConvolutionOperator instead as well

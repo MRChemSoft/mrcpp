@@ -503,6 +503,7 @@ template class CompFunction<2>;
 template class CompFunction<3>;
 
 template <int D> void CopyToComplex(CompFunction<D> &out, const CompFunction<D> &inp) {
+    if (out.func_ptr == inp.func_ptr) MSG_ABORT("Output shares its trees with the input");
     out.func_ptr->data = inp.func_ptr->data;
     out.defcomplex();
     out.func_ptr->data.isreal = 0;
@@ -519,6 +520,7 @@ template <int D> void CopyToComplex(CompFunction<D> &out, const CompFunction<D> 
 }
 
 template <int D> void deep_copy(CompFunction<D> *out, const CompFunction<D> &inp) {
+    if (out->func_ptr == inp.func_ptr) MSG_ABORT("Output shares its trees with the input");
     out->func_ptr->data = inp.func_ptr->data;
     out->alloc(inp.Ncomp());
     if (inp.getNNodes() == 0) return;
@@ -532,6 +534,7 @@ template <int D> void deep_copy(CompFunction<D> *out, const CompFunction<D> &inp
 }
 
 template <int D> void deep_copy(CompFunction<D> &out, const CompFunction<D> &inp) {
+    if (out.func_ptr == inp.func_ptr) MSG_ABORT("Output shares its trees with the input");
     out.func_ptr->data = inp.func_ptr->data;
     out.alloc(inp.Ncomp());
     if (inp.getNNodes() == 0) return;

@@ -524,7 +524,7 @@ public:
  * @param[in,out] out Output function, its trees and metadata are replaced
  * @param[in] inp Function to be copied
  *
- * @details The output must not be the input function or a shallow copy of it.
+ * @details Aborts if the output is the input function or a shallow copy of it.
  *
  * @warning Neither of the functions should be in shared memory.
  */
@@ -536,7 +536,7 @@ template <int D> void CopyToComplex(CompFunction<D> &out, const CompFunction<D> 
  * @param[in,out] out Pointer to the output function, its trees and metadata are replaced
  * @param[in] inp Function to be copied
  *
- * @details The output must not be the input function or a shallow copy of it.
+ * @details Aborts if the output is the input function or a shallow copy of it.
  *
  * @warning Neither of the functions should be in shared memory.
  */
@@ -548,7 +548,7 @@ template <int D> void deep_copy(CompFunction<D> *out, const CompFunction<D> &inp
  * @param[in,out] out Output function, its trees and metadata are replaced
  * @param[in] inp Function to be copied
  *
- * @details The output must not be the input function or a shallow copy of it.
+ * @details Aborts if the output is the input function or a shallow copy of it.
  *
  * @warning Neither of the functions should be in shared memory.
  */

@@ -64,19 +64,30 @@ public:
      * the coefficients, but without values. Nodes that already have children, also generated ones, are skipped. The end
      * node table of the tree is not updated, see @ref MWTree::resetEndNodeTable.
      *
+     * Nodes with a scale above maxScale - 2 are never split. If @ref reportMaxScaleReached is true, the criterion is
+     * tested for them as well, and those that fulfill it are counted.
+     *
+     * @return Number of nodes that fulfill the criterion, but were not split because of the maximum scale. Zero if
+     * @ref reportMaxScaleReached is false
+     *
      * @warning Must not be called by several threads for the same tree.
      */
-    void splitNodeVector(MWNodeVector<D, T> &out, MWNodeVector<D, T> &inp) const {
+    int splitNodeVector(MWNodeVector<D, T> &out, MWNodeVector<D, T> &inp) const {
+        int nRefused = 0;
         for (size_t n = 0; n < inp.size(); n++) {
             MWNode<D, T> &node = *inp[n];
             // Can be BranchNode in operator application
             if (node.isBranchNode()) continue;
-            if (node.getScale() + 2 > this->maxScale) continue;
+            if (node.getScale() + 2 > this->maxScale) {
+                if (reportMaxScaleReached() and splitNode(node)) nRefused++;
+                continue;
+            }
             if (splitNode(node)) {
                 node.createChildren(true);
                 for (int i = 0; i < node.getNChildren(); i++) out.push_back(&node.getMWChild(i));
             }
         }
+        return nRefused;
     }
 
 protected:
@@ -88,6 +99,17 @@ protected:
      * @return True if the node must be split
      */
     virtual bool splitNode(const MWNode<D, T> &node) const = 0;
+
+    /**
+     * @brief Tell if the nodes that cannot be split because of the maximum scale are counted
+     *
+     * @details Meant for adaptors with a criterion that depends on the function, where such a node means that the
+     * requested precision is not reached. @ref splitNode is then also called for nodes that are not split, so it must
+     * not change the tree that is built.
+     *
+     * @return True if @ref splitNodeVector counts these nodes, false in this base class
+     */
+    virtual bool reportMaxScaleReached() const { return false; }
 };
 
 } // namespace mrcpp

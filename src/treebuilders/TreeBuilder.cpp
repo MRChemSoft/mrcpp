@@ -44,6 +44,7 @@ template <int D, typename T> void TreeBuilder<D, T>::build(MWTree<D, T> &tree, T
 
     double sNorm = 0.0;
     double wNorm = 0.0;
+    int nRefused = 0;
 
     int iter = 0;
     while (workVec->size() > 0) {
@@ -70,7 +71,7 @@ template <int D, typename T> void TreeBuilder<D, T>::build(MWTree<D, T> &tree, T
         split_t.resume();
         newVec = new MWNodeVector<D, T>;
         if (iter >= maxIter and maxIter >= 0) workVec->clear();
-        adaptor.splitNodeVector(*newVec, *workVec);
+        nRefused += adaptor.splitNodeVector(*newVec, *workVec);
         split_t.stop();
 
         delete workVec;
@@ -79,6 +80,7 @@ template <int D, typename T> void TreeBuilder<D, T>::build(MWTree<D, T> &tree, T
     }
     tree.resetEndNodeTable();
     delete workVec;
+    if (nRefused > 0) println(10, "  -- Refinement limited: " << nRefused << " nodes would have been split to max scale " << tree.getMRA().getMaxScale());
 
     print::separator(10, ' ');
     print::time(10, "Time calc", calc_t);
@@ -109,7 +111,7 @@ template <int D, typename T> int TreeBuilder<D, T>::split(MWTree<D, T> &tree, Tr
     Timer split_t;
     MWNodeVector<D, T> newVec;
     MWNodeVector<D, T> *workVec = tree.copyEndNodeTable();
-    adaptor.splitNodeVector(newVec, *workVec);
+    int nRefused = adaptor.splitNodeVector(newVec, *workVec);
     if (passCoefs) {
         for (size_t i = 0; i < workVec->size(); i++) {
             MWNode<D, T> &node = *(*workVec)[i];
@@ -119,6 +121,7 @@ template <int D, typename T> int TreeBuilder<D, T>::split(MWTree<D, T> &tree, Tr
     delete workVec;
     tree.resetEndNodeTable();
     split_t.stop();
+    if (nRefused > 0) println(10, "  -- Refinement limited: " << nRefused << " nodes would have been split to max scale " << tree.getMRA().getMaxScale());
 
     printout(10, "  -- #  0: Split        ");
     printout(10, std::setw(6) << newVec.size() << " nodes\n");

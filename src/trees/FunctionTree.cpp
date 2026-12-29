@@ -368,7 +368,10 @@ template <int D, typename T> void FunctionTree<D, T>::saveTree(const std::string
     fname << file << ".tree";
     std::fstream f;
     f.open(fname.str(), std::ios::out | std::ios::binary);
-    if (not f.is_open()) MSG_ERROR("Unable to open file");
+    if (not f.is_open()) {
+        MSG_ERROR("Unable to open file " << fname.str() << ", tree not saved (an existing file of that name is left unchanged)");
+        return;
+    }
 
     // Write size of tree
     int nChunks = allocator.getNChunksUsed();
@@ -379,6 +382,7 @@ template <int D, typename T> void FunctionTree<D, T>::saveTree(const std::string
        f.write((char *)allocator.getCoefChunk(iChunk), allocator.getCoefChunkSize());
     }
     f.close();
+    if (f.fail()) MSG_ERROR("Error writing file " << fname.str() << ", the file is incomplete");
     print::time(10, "Time write", t1);
 }
 
@@ -390,21 +394,28 @@ template <int D, typename T> void FunctionTree<D, T>::loadTree(const std::string
     fname << file << ".tree";
 
     std::fstream f;
-    f.open(fname.str(), std::ios::in | std::ios::binary);
-    if (not f.is_open()) MSG_ERROR("Unable to open file");
+    f.open(fname.str(), std::ios::in | std::ios::binary | std::ios::ate);
+    if (not f.is_open()) MSG_ABORT("Unable to open file " << fname.str());
+    std::streamoff fileSize = f.tellg();
+    f.seekg(0);
 
     // Read size of tree
-    int nChunks;
+    int nChunks = 0;
     f.read((char *)&nChunks, sizeof(int));
+    auto &allocator = this->getNodeAllocator();
+    std::streamoff chunkSize = (std::streamoff)allocator.getNodeChunkSize() + allocator.getCoefChunkSize();
+    if (f.fail() or nChunks <= 0 or fileSize != (std::streamoff)sizeof(int) + nChunks * chunkSize) {
+        MSG_ABORT("Tree file " << fname.str() << " has the wrong size: truncated, or written with a different order or real/complex type");
+    }
 
     // Read tree data, chunk by chunk
     this->deleteRootNodes();
-    auto &allocator = this->getNodeAllocator();
     allocator.init(nChunks);
     for (int iChunk = 0; iChunk < nChunks; iChunk++) {
         f.read((char *)allocator.getNodeChunk(iChunk), allocator.getNodeChunkSize());
         f.read((char *)allocator.getCoefChunk(iChunk), allocator.getCoefChunkSize());
     }
+    if (f.fail()) MSG_ABORT("Error reading file " << fname.str());
     f.close();
     print::time(10, "Time read tree", t1);
 
@@ -498,7 +509,7 @@ template <int D, typename T> T FunctionTree<D, T>::evalf(const Coord<D> &r) cons
     if (this->getRootBox().isPeriodic()) { periodic::coord_manipulation<D>(arg, this->getRootBox().getPeriodic()); }
 
     // Function is zero outside the domain for non-periodic functions
-    if (this->outOfBounds(arg) and not this->getRootBox().isPeriodic()) return 0.0;
+    if (not this->getRootBox().isPeriodic() and this->getRootIndex(arg) < 0) return 0.0;
 
     const MWNode<D, T> &mw_node = this->getNodeOrEndNode(arg);
     auto &f_node = static_cast<const FunctionNode<D, T> &>(mw_node);
@@ -523,7 +534,7 @@ template <int D, typename T> T FunctionTree<D, T>::evalf_precise(const Coord<D> 
     if (this->getRootBox().isPeriodic()) { periodic::coord_manipulation<D>(arg, this->getRootBox().getPeriodic()); }
 
     // Function is zero outside the domain for non-periodic functions
-    if (this->outOfBounds(arg) and not this->getRootBox().isPeriodic()) return 0.0;
+    if (not this->getRootBox().isPeriodic() and this->getRootIndex(arg) < 0) return 0.0;
 
     MWNode<D, T> &mw_node = this->getNodeOrEndNode(arg);
     auto &f_node = static_cast<FunctionNode<D, T> &>(mw_node);
@@ -774,6 +785,7 @@ template <int D, typename T> std::ostream &FunctionTree<D, T>::print(std::ostrea
 
 
 template <int D, typename T> int FunctionTree<D, T>::crop(double prec, double splitFac, bool absPrec) {
+    if (not absPrec and this->getSquareNorm() < 0.0) this->calcSquareNorm();
     for (size_t i = 0; i < this->rootBox.size(); i++) {
         MWNode<D, T> &root = this->getRootMWNode(i);
         root.crop(prec, splitFac, absPrec);
@@ -1138,7 +1150,7 @@ FunctionTree<D, ComplexDouble>* FunctionTree<D, T>::CopyTreeToComplex() {
         outNode->setHasCoefs();
         outNode->calcNorms();
 
-        if (inNode->getNChildren() > 0) {
+        if (inNode->getNChildren() > 0 and not inNode->isEndNode()) { // not into generated nodes
             if (outNode->getNChildren() < inNode->getNChildren()) outNode->createChildren(true);
             for (int i = 0; i < inNode->getNChildren(); i++) {
                 instack.push_back(inNode->children[i]);
@@ -1181,7 +1193,7 @@ FunctionTree<D, double>* FunctionTree<D, T>::CopyTreeToReal() {
         outNode->setHasCoefs();
         outNode->calcNorms();
 
-        if (inNode->getNChildren() > 0) {
+        if (inNode->getNChildren() > 0 and not inNode->isEndNode()) { // not into generated nodes
             outNode->clearIsEndNode();
             if (outNode->getNChildren() < inNode->getNChildren()) outNode->createChildren(true);
             for (int i = 0; i < inNode->getNChildren(); i++) {

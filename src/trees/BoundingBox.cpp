@@ -184,15 +184,17 @@ template <int D> int BoundingBox<D>::getBoxIndex(Coord<D> r) const {
     int idx[D];
     for (int d = 0; d < D; d++) {
         double x = r[d];
-        if (!this->isPeriodic()) {
-            if (x < this->lowerBounds[d]) return -1;
-            if (x >= this->upperBounds[d]) return -1;
+        if (this->isPeriodic()) {
+            double iint;
+            std::modf((x + 1.0) / 1.0, &iint);
+            idx[d] = (int)iint;
+        } else {
+            double l = std::floor(std::ldexp(x, this->getScale()));
+            if (x < std::ldexp(l, -this->getScale())) l -= 1.0; // ldexp(x, n) can underflow to -0.0
+            l -= this->cornerIndex[d];
+            if (not(l >= 0.0 and l < this->nBoxes[d])) return -1;
+            idx[d] = static_cast<int>(l);
         }
-        double div = (x - this->lowerBounds[d]) / this->unitLengths[d];
-        if (this->isPeriodic()) div = (x + 1.0) / 1.0;
-        double iint;
-        std::modf(div, &iint);
-        idx[d] = (int)iint;
     }
 
     int bIdx = 0;
@@ -267,6 +269,13 @@ template <> int BoundingBox<1>::getBoxIndex(Coord<1> r) const {
     if (this->isPeriodic()) { periodic::coord_manipulation<1>(r, this->getPeriodic()); }
 
     double x = r[0];
+    if (not this->isPeriodic()) {
+        double l = std::floor(std::ldexp(x, this->getScale()));
+        if (x < std::ldexp(l, -this->getScale())) l -= 1.0; // ldexp(x, n) can underflow to -0.0
+        l -= this->cornerIndex[0];
+        if (not(l >= 0.0 and l < this->nBoxes[0])) return -1;
+        return static_cast<int>(l);
+    }
     if (x < this->lowerBounds[0]) return -1;
     if (x >= this->upperBounds[0]) return -1;
     double div = (x - this->lowerBounds[0]) / this->unitLengths[0];

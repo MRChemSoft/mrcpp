@@ -100,8 +100,8 @@ template <int D> void apply(double prec, CompFunction<D> &out, ConvolutionOperat
  * @param[in,out] out Output function
  * @param[in,out] oper Convolution operator, its band widths are computed and deleted again
  * @param[in,out] inp Input function
- * @param[in,out] precTrees Functions that determine the local precision. Their maximum norms are computed and nodes are
- * generated in them, so they must not be used in another call at the same time
+ * @param[in,out] precTrees Functions that determine the local precision. Their maximum norms are computed, and nodes are
+ * generated in them and deleted at the end, so they must not be used in another call at the same time
  * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
  * @param absPrec True: absolute precision for the refinement, false: relative to the norm of the output function
  *
@@ -121,26 +121,6 @@ template <int D> void apply(double prec, CompFunction<D> &out, ConvolutionOperat
  * same operator or input function in two calls at the same time.
  */
 template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, FunctionTreeVector<D, T> &precTrees, int maxIter = -1, bool absPrec = false);
-
-/**
- * @brief Apply a convolution operator to all components of a function, with a precision that depends on the position
- * @tparam D Spatial dimension (1, 2, or 3)
- * @tparam T Coefficient type (e.g. double, ComplexDouble)
- * @param prec Precision of the output function (zero or negative: no refinement)
- * @param[out] out Output function, not the same object as @p inp. It gets new trees: a grid that is present is not
- * used, and shallow copies keep the old trees
- * @param[in,out] oper Convolution operator, its band widths are computed and deleted again
- * @param[in,out] inp Input function
- * @param[in,out] precTrees Array with one vector of functions for each input component, see the function for a single
- * @ref FunctionTree
- * @param[in] metric Array with 4 x 4 factors between the components of input and output, see @ref defaultMetric.
- * Complex factors require complex functions
- * @param maxIter Maximum number of refinements, starting from the root nodes (negative: no limit)
- * @param absPrec True: absolute precision for the refinement, false: relative to the norm of the output function
- *
- * @warning This method is currently not available.
- */
-template <int D, typename T> void apply(double prec, CompFunction<D> &out, ConvolutionOperator<D> &oper, CompFunction<D> &inp, FunctionTreeVector<D, T> *precTrees, ComplexDouble (*metric)[4] = nullptr, int maxIter = -1, bool absPrec = false);
 
 /**
  * @brief Apply a convolution operator, without the contributions from inside of the unit cell
@@ -251,6 +231,10 @@ template <int D, typename T> void apply(FunctionTree<D, T> &out, DerivativeOpera
  * @details Each component is computed as in the function for a single @ref FunctionTree. The metadata of the input
  * function are copied.
  *
+ * Aborts if the metric has a factor for an output component that the input function does not have, if two input
+ * components contribute to the same output component, or if a real input function with several components gets
+ * factors with and without an imaginary part.
+ *
  * @warning Not for functions in shared memory: the output is then shared as well, and its allocation is collective over
  * `mpi::comm_share`.
  *
@@ -336,13 +320,16 @@ template <int D, typename T> FunctionTreeVector<D, T> gradient(DerivativeOperato
  * @brief Compute the gradient of all components of a function in three dimensions
  * @param[in,out] oper Derivative operator, its band widths are computed and deleted again
  * @param[in,out] inp Input function
- * @param[in] metric Array with 4 x 4 factors between the components of input and output, see @ref defaultMetric.
- * Complex factors require complex functions
+ * @param[in] metric Array with 4 x 4 factors between the components of input and output, see @ref defaultMetric
  *
- * @details The metadata of the input function are not copied, e.g. a prefactor is not included.
+ * @details Each derivative is computed with the function `apply` for a derivative operator and a @ref CompFunction.
+ * The metadata of the input function are copied, and the same conditions on the metric hold.
  *
  * @return Vector with pointers to the derivatives in the directions 0, 1 and 2. The functions are allocated here and
  * must be deleted by the caller
+ *
+ * @warning Not for functions in shared memory: the output is then shared as well, and its allocation is collective over
+ * `mpi::comm_share`.
  *
  * @warning The band widths are stored in the operator, and nodes are generated in the input function. Do not use the
  * same operator or input function in two calls at the same time.

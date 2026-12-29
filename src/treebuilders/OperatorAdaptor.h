@@ -67,6 +67,7 @@ protected:
 
         return chkTransl and chkCompNorm;
     }
+    bool reportMaxScaleReached() const override { return false; } ///< @return False: operator trees reach the maximum scale by design
 };
 
 } // namespace mrcpp

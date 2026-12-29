@@ -60,7 +60,8 @@ public:
      * @param r_max Largest distance
      *
      * @details The number of Gaussians increases when @p epsilon, @p r_min or @p mu becomes smaller. It does not depend on
-     * @p r_max, since the kernel decays exponentially. Aborts if it exceeds `MaxSepRank`.
+     * @p r_max, since the kernel decays exponentially. Aborts if @p mu is not positive and finite, or if the number of
+     * Gaussians is not between 1 and `MaxSepRank`.
      */
     HelmholtzKernel(double mu, double epsilon, double r_min, double r_max);
 };

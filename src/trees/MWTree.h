@@ -169,7 +169,7 @@ public:
     const std::string &getName() const { return this->name; }   ///< @return The name of the tree
 
     /**
-     * @param r Physical coordinates; in a periodic world divided by the scaling factors of the box
+     * @param r Physical coordinates divided by the scaling factors of the box
      * @return The index of the root box containng r
      */
     int getRootIndex(Coord<D> r) const { return this->rootBox.getBoxIndex(r); }

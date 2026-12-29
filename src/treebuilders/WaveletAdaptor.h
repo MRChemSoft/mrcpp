@@ -88,6 +88,7 @@ protected:
         auto precFac = this->precFunc(node.getNodeIndex()); // returns 1.0 by default
         return tree_utils::split_check(node, this->prec * precFac, this->splitFac, this->absPrec);
     }
+    bool reportMaxScaleReached() const override { return true; } ///< @return True: nodes that cannot be split because of the maximum scale are counted
 };
 
 } // namespace mrcpp

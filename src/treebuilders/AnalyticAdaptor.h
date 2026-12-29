@@ -74,6 +74,7 @@ private:
         if (this->func->isZeroOnInterval(lb.data(), ub.data())) return false;
         return true;
     }
+    bool reportMaxScaleReached() const override { return true; } ///< @return True: nodes that cannot be split because of the maximum scale are counted
 };
 
 } // namespace mrcpp

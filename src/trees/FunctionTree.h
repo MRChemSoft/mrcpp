@@ -200,6 +200,8 @@ public:
     /**
      * @brief Write the tree structure to disk, for later use
      * @param[in] file: File name, will get ".tree" extension
+     * @note A file that cannot be opened or written is only reported (`MSG_ERROR`), the program continues. If the file
+     * cannot be opened, an older file with that name is left unchanged, and @ref loadTree would read it.
      */
     void saveTree(const std::string &file);
 
@@ -207,6 +209,9 @@ public:
      * @brief Read a previously stored tree structure from disk
      * @param[in] file File name, will get ".tree" extension
      * @note This tree must have the exact same MRA the one that was saved
+     * @note Aborts if the file cannot be opened or read, or if its size does not fit the number of chunks stored in it,
+     * e.g. for an incomplete file, or a tree with another polynomial order or coefficient type. Other differences in
+     * the MRA are not checked.
      */
     void loadTree(const std::string &file);
 
@@ -253,6 +258,8 @@ public:
      * 
      * @details The input function will be added in-place on the current grid of
      * the function, i.e. no further grid refinement. Addition done within the MW representations.
+     * Each end node of this tree gets the scaling and wavelet coefficients of @p inp at the same position. Details
+     * of @p inp at finer scales are lost: use @ref add_inplace to add on the union of the grids.
      *
      * @note Generated nodes are made in @p inp and deleted at the end: several threads must not use
      * the same @p inp at the same time.
@@ -334,7 +341,8 @@ public:
      *
      * @details This will run the tree building algorithm in "reverse", starting
      * from the leaf nodes, and perform split checks on each node based on the given
-     * precision and the local wavelet norm.
+     * precision and the local wavelet norm. For relative precision the norm of the tree is computed first, if it
+     * is undefined.
      *
      * @return The number of memory chunks that were freed
      *
@@ -508,7 +516,7 @@ public:
      * @brief Copy this real tree into a new complex tree
      *
      * @details Only available for real coefficients. Copies nodes and coefficients, with
-     * imaginary parts set to zero.
+     * imaginary parts set to zero. Generated nodes are not copied.
      *
      * @return Pointer to a new tree, to be deleted by the caller
      */
@@ -518,7 +526,7 @@ public:
     /**
      * @brief Copy this real tree into a new real tree
      *
-     * @details Only available for real coefficients. Copies nodes and coefficients.
+     * @details Only available for real coefficients. Copies nodes and coefficients. Generated nodes are not copied.
      *
      * @return Pointer to a new tree, to be deleted by the caller
      */

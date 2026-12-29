@@ -29,27 +29,34 @@
 
 namespace mrcpp {
 
-/** @class PHOperator
+/**
+ * @class PHOperator
+ * @tparam D Spatial dimension (1, 2, or 3)
  *
- *  @brief Derivative operator based on the smoothing derivative of
- *  <a
- *  href="http://www.holoborodko.com/pavel/numerical-methods/numerical-derivative/smooth-low-noise-differentiators/">
- *  Pavel Holoborodko
- *  </a>.
+ * @brief Derivative operator based on the smoothing derivative of
+ * <a href="http://www.holoborodko.com/pavel/numerical-methods/numerical-derivative/smooth-low-noise-differentiators/">
+ * Pavel Holoborodko</a>
  *
- *  NOTE: This is _not_ the recommended derivative operator for practial calculations, it's
- *  a proof-of-concept operator. Use the ABGVOperator for "cuspy" functions and the
- *  BSOperator for smooth functions.
+ * @details Derivative operator of order one or two. Each box couples to its two neighbours in the direction of the
+ * derivative. At the edge of a non-periodic world the missing neighbour counts as zero, in a periodic world it is the
+ * periodic image. The matrix elements are read from file by the @ref PHCalculator.
+ *
+ * @note This is a proof of concept, not recommended for practical calculations. Use the @ref ABGVOperator for functions with
+ * cusps and the @ref BSOperator for smooth functions.
  */
-
 template <int D> class PHOperator final : public DerivativeOperator<D> {
 public:
+    /**
+     * @brief Construct the operator for a given order of the derivative
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param order Order of the derivative (1 or 2), aborts for other values
+     */
     PHOperator(const MultiResolutionAnalysis<D> &mra, int order);
     PHOperator(const PHOperator &oper) = delete;
     PHOperator &operator=(const PHOperator &oper) = delete;
 
 protected:
-    void initialize();
+    void initialize(); ///< @brief Construct the operator tree
 };
 
 } // namespace mrcpp

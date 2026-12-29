@@ -32,16 +32,6 @@ using namespace Eigen;
 
 namespace mrcpp {
 
-/** @brief Calculates band widths of the non-standard form matrices.
- *
- * @param[in] prec: Precision used for thresholding
- *
- * @details For each depth and each of \f$ T, A, B, C \f$ two distances to the diagonal are
- * recorded. The largest one with a considerable value is stored as the band width, which
- * ConvolutionCalculator takes as an upper bound on \f$ |l| \f$ as for any OperatorTree.
- * The smallest one is the edge below which the corner matrices vanish.
- *
- */
 template <typename T> void CornerOperatorTree<T>::calcBandWidth(double prec) {
     this->clearBandWidth();
     this->bandWidth = new BandWidth(this->getDepth());
@@ -67,16 +57,6 @@ template <typename T> void CornerOperatorTree<T>::calcBandWidth(double prec) {
     println(100, "\nOperator BandWidth" << *this->bandWidth);
 }
 
-/** @brief Checks if the distance to diagonal lies outside the band of considerable values.
- *
- * @param[in] oTransl: distance to diagonal
- * @param[in] o_depth: scaling order
- * @param[in] idx: index corresponding to one of the matrices \f$ A, B, C \f$ or \f$ T \f$.
- *
- * @returns True if \b oTransl is beyond the band width, or, for \f$ A, B, C \f$, closer to the
- * diagonal than their first considerable value; False otherwise.
- *
- */
 template <typename T> bool CornerOperatorTree<T>::isOutsideBand(int oTransl, int o_depth, int idx) {
     int l = abs(oTransl);
     if (l > this->bandWidth->getWidth(o_depth, idx)) return true;

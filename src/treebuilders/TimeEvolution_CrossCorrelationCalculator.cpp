@@ -93,19 +93,6 @@ TimeEvolution_CrossCorrelationCalculator::TimeEvolution_CrossCorrelationCalculat
     gauss_legendre_01(20 + order + 1, this->quadRoots, this->quadWeights);
 }
 
-/** @brief Legendre coefficients of the free-particle kernel on one box
- *
- * @param[in] m: translation of the box \f$ [m, m + 1] \f$, in units of the box length.
- * @param[in] a: dimensionless time \f$ t / h^2 \f$.
- *
- * @returns The coefficients of order \f$ 2k + 1 \f$ of
- * \f$ K_a(u) = (4 \pi i a)^{-1/2} \exp(i u^2 / 4a) \f$, normalized like the scaling
- * functions of a LegendreBasis, which is what the cross-correlation matrices expect.
- *
- * @details The phase of the kernel turns at most \f$ (|m| + 1) / 2a \f$ radians per unit
- * length on the box, so the box is split into intervals of at most 6 radians, each
- * integrated with the Gauss-Legendre rule set up in the constructor.
- */
 VectorXcd TimeEvolution_CrossCorrelationCalculator::calcKernelCoefs(int m, double a) const {
     const int K = 2 * this->cross_correlation->getOrder() + 1;
     const ComplexDouble prefactor = 1.0 / std::sqrt(ComplexDouble(0.0, 4.0 * pi * a));
@@ -134,13 +121,6 @@ VectorXcd TimeEvolution_CrossCorrelationCalculator::calcKernelCoefs(int m, doubl
     return coefs;
 }
 
-/** @param[in] node: ...
- *  @details This will ... (work in progress)
- *
- *
- *
- *
- */
 void TimeEvolution_CrossCorrelationCalculator::calcNode(MWNode<2, ComplexDouble> &node) {
     node.zeroCoefs();
     int type = node.getMWTree().getMRA().getScalingBasis().getScalingType();
@@ -162,13 +142,6 @@ void TimeEvolution_CrossCorrelationCalculator::calcNode(MWNode<2, ComplexDouble>
     node.calcNorms();
 }
 
-/** @param[in] node: ...
- *  @details This will ... (work in progress)
- *
- *
- *
- *
- */
 // template <int T>
 void TimeEvolution_CrossCorrelationCalculator::applyCcc(MWNode<2, ComplexDouble> &node) {
     // std::cout << node;

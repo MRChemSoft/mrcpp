@@ -30,29 +30,25 @@
 
 namespace mrcpp {
 
-/** @class HeatKernel.
+/**
+ * @class HeatKernel
+ * @tparam D Spatial dimension (1, 2, or 3)
  *
- * @brief Heat kernel in \f$ \mathbb R^D \f$.
+ * @brief Heat kernel in D dimensions
  *
- * @details In \f$ \mathbb R^D \f$ the heat kernel has the form
+ * @details The expansion has a single term, which is exact:
  * \f[
- *  K_t(x)
- *  =
- *   \frac 1{ (4 \pi t)^{D/2} }
- *   \exp
- *   \left(
- *       - \frac{ |x|^2 }{4t}
- *   \right)
- *   , \quad
- *   x \in \mathbb R^D
- *   \text{ and }
- *   t > 0
- *   .
+ *   K_t(r) = \frac{1}{(4 \pi t)^{D/2}} \exp \left( - \frac{|r|^2}{4t} \right) , \qquad t > 0
  * \f]
- *
+ * The integral over the D-dimensional space is 1. The kernel is used by the @ref HeatOperator. It is stored as a one-dimensional
+ * expansion in r, as required by the @ref ConvolutionOperator.
  */
 template <int D> class HeatKernel final : public GaussExp<1> {
 public:
+    /**
+     * @brief Construct the kernel for a given time
+     * @param t Time, larger than zero
+     */
     HeatKernel(double t)
             : GaussExp<1>() {
         double expo = 0.25 / t;

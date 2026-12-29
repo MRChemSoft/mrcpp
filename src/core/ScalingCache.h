@@ -29,16 +29,37 @@
 
 namespace mrcpp {
 
+/** @brief Declare X as a reference to the global @ref mrcpp::ScalingCache for the Legendre basis */
 #define getLegendreScalingCache(X) ScalingCache<LegendreBasis> &X = ScalingCache<LegendreBasis>::getInstance()
+/** @brief Declare X as a reference to the global @ref mrcpp::ScalingCache for the interpolating basis */
 #define getInterpolatingScalingCache(X)                                                                                \
     ScalingCache<InterpolatingBasis> &X = ScalingCache<InterpolatingBasis>::getInstance()
 
+/**
+ * @class ScalingCache
+ * @tparam P Class of the scaling basis (@ref LegendreBasis or @ref InterpolatingBasis)
+ *
+ * @brief Global cache of the scaling bases of one type
+ *
+ * @details Holds one scaling basis for each polynomial order, which is also the id in the @ref ObjectCache. The bases are
+ * constructed when they are requested for the first time.
+ *
+ * @note Currently not used. A @ref MultiResolutionAnalysis has its own copy of the scaling basis.
+ */
 template <class P> class ScalingCache final : public ObjectCache<P> {
 public:
+    /// @return Reference to the global cache for this type, which is constructed in the first call
     static ScalingCache &getInstance() {
         static ScalingCache theScalingCache;
         return theScalingCache;
     }
+
+    /**
+     * @brief Construct the basis for a given order, unless it is already in the cache
+     * @param order Polynomial order k
+     *
+     * @details The construction is protected by a lock, so that several threads do not construct the same basis.
+     */
     void load(int order) {
         MRCPP_SET_OMP_LOCK();
         if (not this->hasId(order)) {
@@ -49,13 +70,18 @@ public:
         MRCPP_UNSET_OMP_LOCK();
     }
 
+    /**
+     * @brief Get the basis for a given order, which is loaded if necessary
+     * @param order Polynomial order k
+     * @return Reference to the basis, owned by the cache and valid until the basis is unloaded
+     */
     P &get(int order) {
         if (not this->hasId(order)) { load(order); }
         return ObjectCache<P>::get(order);
     }
 
 private:
-    ScalingCache() {}
+    ScalingCache() {} ///< @brief Construct an empty cache
     ScalingCache(const ScalingCache<P> &sc) = delete;
     ScalingCache<P> &operator=(const ScalingCache<P> &sc) = delete;
 };

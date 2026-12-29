@@ -73,7 +73,7 @@ A cube plot of a three-dimensional function in the volume x=[-2,2], y=[-1,1], z=
     mrcpp::Coord<3> o{-2.0,-1.0, 0.0};                   // Origin vector
     mrcpp::Coord<3> a{ 4.0, 0.0, 0.0};                   // Boundary vector A
     mrcpp::Coord<3> b{ 0.0, 2.0, 0.0};                   // Boundary vector B
-    mrcpp::Coord<3> b{ 0.0, 0.0, 2.0};                   // Boundary vector C
+    mrcpp::Coord<3> c{ 0.0, 0.0, 2.0};                   // Boundary vector C
 
     mrcpp::Plotter<3> plot(o);                           // Plotter of 3D functions
     plot.setRange(a, b, c);                              // Set plot range

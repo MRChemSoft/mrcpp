@@ -39,11 +39,6 @@
 
 namespace mrcpp {
 
-/** Calculate the threshold for the wavelet norm.
- *
- * Calculates the threshold that has to be met in the wavelet norm in order to
- * guarantee the precision in the function representation. Depends on the
- * square norm of the function and the requested relative accuracy. */
 template <int D, typename T> bool tree_utils::split_check(const MWNode<D, T> &node, double prec, double split_fac, bool abs_prec) {
     bool split = false;
     if (prec > 0.0) {
@@ -64,8 +59,6 @@ template <int D, typename T> bool tree_utils::split_check(const MWNode<D, T> &no
     return split;
 }
 
-/** Traverse tree along the Hilbert path and find nodes of any rankId.
- * Returns one nodeVector for the whole tree. GenNodes disregarded. */
 template <int D, typename T> void tree_utils::make_node_table(MWTree<D, T> &tree, MWNodeVector<D, T> &table) {
     TreeIterator<D, T> it(tree, TopDown, Hilbert);
     it.setReturnGenNodes(false);
@@ -81,8 +74,6 @@ template <int D, typename T> void tree_utils::make_node_table(MWTree<D, T> &tree
     }
 }
 
-/** Traverse tree along the Hilbert path and find nodes of any rankId.
- * Returns one nodeVector per scale. GenNodes disregarded. */
 template <int D, typename T> void tree_utils::make_node_table(MWTree<D, T> &tree, std::vector<MWNodeVector<D, T>> &table) {
     TreeIterator<D, T> it(tree, TopDown, Hilbert);
     it.setReturnGenNodes(false);
@@ -104,12 +95,6 @@ template <int D, typename T> void tree_utils::make_node_table(MWTree<D, T> &tree
     }
 }
 
-/** Make children scaling coefficients from parent
- * Other node info are not used/set
- * coeff_in are not modified.
- * The output is written directly into the 8 children scaling coefficients.
- * NB: ASSUMES that the children coefficients are separated by Children_Stride!
- */
 template <int D, typename T> void tree_utils::mw_transform(const MWTree<D, T> &tree, T *coeff_in, T *coeff_out, bool readOnlyScaling, int stride, bool b_overwrite) {
     int operation = Reconstruction;
     int kp1 = tree.getKp1();
@@ -220,12 +205,6 @@ template <int D, typename T> void tree_utils::mw_transform(const MWTree<D, T> &t
 //    NOT_IMPLEMENTED_ABORT;
 //}
 
-/** Make parent from children scaling coefficients
- * Other node info are not used/set
- * coeff_in are not modified.
- * The output is read directly from the 8 children scaling coefficients.
- * NB: ASSUMES that the children coefficients are separated by Children_Stride!
- */
 template <typename T> void tree_utils::mw_transform_back(MWTree<3, T> &tree, T *coeff_in, T *coeff_out, int stride) {
     int operation = Compression;
     int kp1 = tree.getKp1();

@@ -153,7 +153,6 @@ template <int D, typename T> void DerivativeCalculator<D, T>::calcNode(MWNode<D,
     this->norm_t[mrcpp_get_thread_num()].stop();
 }
 
-/** Return a vector of nodes in F affected by O, given a node in G */
 template <int D, typename T> MWNodeVector<D, T> DerivativeCalculator<D, T>::makeOperBand(const MWNode<D, T> &gNode, std::vector<NodeIndex<D>> &idx_band) {
     assert(this->applyDir >= 0);
     assert(this->applyDir < D);
@@ -177,7 +176,6 @@ template <int D, typename T> MWNodeVector<D, T> DerivativeCalculator<D, T>::make
     return band;
 }
 
-/** Apply a single operator component (term) to a single f-node assuming zero bandwidth */
 template <int D, typename T> void DerivativeCalculator<D, T>::applyOperator_bw0(OperatorState<D, T> &os) {
     // cout<<" applyOperator "<<endl;
     MWNode<D, T> &gNode = *os.gNode;
@@ -206,8 +204,6 @@ template <int D, typename T> void DerivativeCalculator<D, T>::applyOperator_bw0(
     tensorApplyOperComp(os);
 }
 
-/** Apply a single operator component (term) to a single f-node. Whether the
-operator actualy is applied is determined by a screening threshold. */
 template <int D, typename T> void DerivativeCalculator<D, T>::applyOperator(OperatorState<D, T> &os) {
     MWNode<D, T> &gNode = *os.gNode;
     MWNode<D, T> &fNode = *os.fNode;
@@ -248,8 +244,6 @@ template <int D, typename T> void DerivativeCalculator<D, T>::applyOperator(Oper
     tensorApplyOperComp(os);
 }
 
-/** Perform the required linear algebra operations in order to apply an
-operator component to a f-node in a n-dimensional tensor space. */
 template <int D, typename T> void DerivativeCalculator<D, T>::tensorApplyOperComp(OperatorState<D, T> &os) {
     T **aux = os.getAuxData();
     double **oData = os.getOperData();

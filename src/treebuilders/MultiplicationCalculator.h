@@ -30,16 +30,45 @@
 
 namespace mrcpp {
 
+/**
+ * @class MultiplicationCalculator
+ * @tparam D Spatial dimension (1, 2, or 3)
+ * @tparam T Coefficient type (e.g. double, ComplexDouble)
+ *
+ * @brief Calculator for the product of any number of functions
+ *
+ * @details Computes the product
+ * \f[
+ *   g(r) = \prod_i c_i f_i(r)
+ * \f]
+ * The input functions are evaluated at the quadrature points of the children of a node. The values are multiplied, and
+ * the result is transformed back to the scaling and wavelet coefficients of the node. The calculator is used by the
+ * function `multiply`.
+ *
+ * Complex functions that are marked as conjugated (@ref MWTree::conjugate) enter with their complex conjugate. The
+ * coefficients \f$ c_i \f$ are never conjugated.
+ */
 template <int D, typename T> class MultiplicationCalculator final : public TreeCalculator<D, T> {
 public:
+    /**
+     * @brief Construct the calculator for given factors
+     * @param[in] inp Coefficients and functions. The vector is copied, the trees must exist as long as the calculator.
+     * Missing nodes are generated
+     * @param conjugate If true, the complex conjugate of the first function is taken (in addition to its own mark, two
+     * conjugations cancel)
+     */
     MultiplicationCalculator(const FunctionTreeVector<D, T> &inp, bool conjugate = false)
             : prod_vec(inp)
             , conj(conjugate) {}
 
 private:
-    FunctionTreeVector<D, T> prod_vec;
-    bool conj;
+    FunctionTreeVector<D, T> prod_vec; ///< Coefficients and functions to be multiplied
+    bool conj;                         ///< True if the first function is conjugated
 
+    /**
+     * @brief Compute one node of the output function
+     * @param[in,out] node_o Output node
+     */
     void calcNode(MWNode<D, T> &node_o) {
         const NodeIndex<D> &idx = node_o.getNodeIndex();
         T *coefs_o = node_o.getCoefs();

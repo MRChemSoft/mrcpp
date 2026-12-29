@@ -29,19 +29,50 @@
 
 namespace mrcpp {
 
-/** @class PoissonOperator
+/**
+ * @class PoissonOperator
  *
- * @brief Convolution with the Poisson Green's function kernel
+ * @brief Convolution with the Green's function of the Poisson equation
  *
- * @details The Poisson kernel is approximated as a sum of Gaussian
- * functions in order to allow for separated application of the operator
- * in the Cartesian directions:
- * \f$ P(r-r') = \frac{1}{|r-r'|} \approx \sum_m^M \alpha_m e^{-\beta_m (r-r')^2} \f$
+ * @details The operator computes the potential g of a charge distribution f:
+ * \f[
+ *   g(r) = \int \frac{f(r')}{|r-r'|} \, dr'
+ * \f]
+ * This is the solution of the Poisson equation \f$ -\nabla^2 g = 4 \pi f \f$. To make the operator separable in the Cartesian
+ * directions, the kernel is approximated by a sum of Gaussians (@ref PoissonKernel):
+ * \f[
+ *   \frac{1}{|r-r'|} \approx \sum_{m=1}^M \alpha_m \exp \left( - \beta_m |r-r'|^2 \right)
+ * \f]
+ *
+ * @note The factor \f$ 1/(4\pi) \f$ is not included in the kernel.
  */
-
 class PoissonOperator final : public ConvolutionOperator<3> {
 public:
+    /**
+     * @brief Construct the operator for distances up to the diagonal of the world box
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param prec Build precision
+     *
+     * @details The Gaussian expansion is constructed with the precision @p prec / 10, the operator trees with @p prec.
+     *
+     * @warning Not for periodic worlds. Use the constructor with @p root and @p reach there.
+     */
     PoissonOperator(const MultiResolutionAnalysis<3> &mra, double prec);
+
+    /**
+     * @brief Construct the operator with given root scale and reach
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param prec Build precision
+     * @param root Root scale of the operator
+     * @param reach Largest distance at the root scale in number of boxes
+     *
+     * @details Used for periodic worlds. The input function is taken from the world box and its periodic images, within the world
+     * box enlarged by the factor @p reach at the scale @p root. A larger reach or a coarser root scale includes more images.
+     * The kernel covers the diagonal of the world box times \f$ 2^{n_0 - root} (2 \, reach + 1) \f$, where \f$ n_0 \f$ is the root
+     * scale of the world.
+     *
+     * The Gaussian expansion is constructed with the precision @p prec / 100, the operator trees with @p prec.
+     */
     PoissonOperator(const MultiResolutionAnalysis<3> &mra, double prec, int root, int reach = 1);
     PoissonOperator(const PoissonOperator &oper) = delete;
     PoissonOperator &operator=(const PoissonOperator &oper) = delete;

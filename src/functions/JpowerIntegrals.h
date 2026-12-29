@@ -32,120 +32,71 @@
 
 namespace mrcpp {
 
-/** @class JpowerIntegrals
+/**
+ * @class JpowerIntegrals
  *
- * @brief A class needed for construction Schrodinger time evolution operator
+ * @brief Power integrals, used to construct the time evolution operator
  *
- * @details A two dimensional array consisting of integrals \f$ J_m \f$ as follows.
- * Our main operator has the following expansion
+ * @details The power integrals for the distance l between two boxes and the parameter a > 0 are
  * \f[
- *   \left[ \sigma_l^{\mathfrak n} \right]_{pj}
- *   (a)
- *   =
- *   \sum_{k = 0}^{\infty}
- *   C_{jp}^{2k}
- *   \widetilde J_{2k + j + p}(l, a)
- *   ,
+ *   \widetilde J_m(l, a) = \frac{e^{i \pi (m-1) / 4}}{2 \pi (m+2)!}
+ *   \int_{-\infty}^{\infty} \rho^m \exp \left( \rho \, l \, e^{i \pi / 4} - a \rho^2 \right) d \rho
+ *   , \qquad m = 0, 1, 2, \ldots
  * \f]
- * where \f$ a = t \mathfrak N^2 = t 4^{\mathfrak n} \f$
- * and
+ * For boxes of size h and the time t the parameter is \f$ a = t / h^2 \f$. The matrix elements of the
+ * @ref TimeEvolutionOperator are series of these integrals, see @ref SchrodingerEvolution_CrossCorrelation.
+ *
+ * The integrals are computed by recursion:
  * \f[
- *     \widetilde J_m
- *     =
- *     \frac
- *     {
- *         I_m
- *         e^{ i \frac {\pi}4 (m - 1) }
- *     }
- *     {
- *         2 \pi ( m + 2 )!
- *     }
- *     =
- *     \frac
- *     {
- *         e^{ i \frac {\pi}4 (m - 1) }
- *     }
- *     {
- *         2 \pi ( m + 2 )!
- *     }
- *     \int_{\mathbb R}
- *     \exp
- *     \left(
- *         \rho l \exp \left( i \frac \pi 4 \right) - a \rho^2
- *     \right)
- *     \rho^m
- *     d \rho
- * \f]
- * satisfying the following relation
- * \f[
- *     \widetilde J_{m+1}
- *     =
- *     \frac
- *     {
- *         il
- *     }
- *     {
- *         2a (m + 3)
- *     }
- *     \widetilde J_m
- *     +
- *     \frac {im}{2a(m + 2)(m + 3)}
- *     \widetilde J_{m-1}
- *     =
- *     \frac
- *     {
- *         i
- *     }
- *     {
- *         2a (m + 3)
- *     }
- *     \left(
- *         l
- *         \widetilde J_m
- *         +
- *         \frac {m}{(m + 2)}
- *         \widetilde J_{m-1}
- *     \right)
- *     , \quad
- *     m = 0, 1, 2, \ldots,
- * \f]
- * with \f$ \widetilde J_{-1} = 0 \f$ and
- * \f[
- * \label{power_integral_0}
- *     \widetilde J_0
- *     =
- *     \frac{ e^{ -i \frac{\pi}4 } }{ 4 \sqrt{ \pi a } }
- *     \exp
- *     \left(
- *         \frac{il^2}{4a}
- *     \right)
- *     .
+ *   \widetilde J_0 = \frac{e^{-i \pi / 4}}{4 \sqrt{\pi a}} \exp \left( \frac{i l^2}{4a} \right) , \qquad
+ *   \widetilde J_{m+1} = \frac{i}{2a (m+3)} \left( l \, \widetilde J_m + \frac{m}{m+2} \, \widetilde J_{m-1} \right)
  * \f]
  *
- *  
+ * The @ref TimeEvolution_CrossCorrelationCalculator uses only the static function @ref calculate_J_power_integrals. An
+ * object of this class stores the integrals for all distances at one scale. Such objects are currently not used.
  */
 class JpowerIntegrals
 {
 public:
-    /// @brief creates an array of power integrals
-    /// @param a : parameter a
-    /// @param scaling : scaling level
-    /// @param M : maximum amount of integrals for each l
-    /// @param threshold : lower limit for neglecting the integrals
-    /// @details The array is orginised as a vector ordered as \f$l = 0, 1, 2, \ldots, 2^n - 1, 1 - 2^n, 2 - 2^n, \ldots, -2, -1 \f$.
+    /**
+     * @brief Compute the integrals for all distances at one scale
+     * @param a Parameter \f$ a > 0 \f$
+     * @param scaling Scale n, the distances are \f$ |l| < 2^n \f$
+     * @param M Largest order of the integrals
+     * @param threshold Currently not used
+     */
     JpowerIntegrals(double a, int scaling, int M, double threshold = 1.0e-15);
     //JpowerIntegrals(const JpowerIntegrals& other);
 
     
-    int scaling;  //it is probably not used
+    int scaling; ///< Scale n, only stored
+    /// Integrals for each distance, in the order \f$ l = 0, 1, \ldots, 2^n - 1, 1 - 2^n, \ldots, -2, -1 \f$
     std::vector<std::vector<std::complex<double>>> integrals;
 
+    /**
+     * @brief Get the integrals for one distance
+     * @param index Distance l, \f$ |l| < 2^n \f$ (not checked)
+     * @return Integrals \f$ \widetilde J_0, \widetilde J_1, \ldots \f$
+     */
     std::vector<std::complex<double>> & operator[](int index);
 
-    /// @brief Power integrals \f$ \widetilde J_0, \ldots, \widetilde J_M \f$ for one translation \f$ l \f$
+    /**
+     * @brief Compute the integrals for one distance
+     * @param l Distance between the boxes
+     * @param a Parameter \f$ a > 0 \f$
+     * @param M Largest order of the integrals
+     * @return The M+1 integrals \f$ \widetilde J_0, \ldots, \widetilde J_M \f$
+     */
     static std::vector<std::complex<double>> calculate_J_power_integrals(int l, double a, int M);
 
 private:
+    /**
+     * @brief Remove the integrals at the end of a vector that are negligible
+     * @param[in,out] J Integrals
+     * @param threshold Integrals are negligible if their real and imaginary part are smaller than this
+     *
+     * @note Currently not used.
+     */
     void crop(std::vector<std::complex<double>> & J, double threshold);
 };
 

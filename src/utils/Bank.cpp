@@ -1,3 +1,28 @@
+/*
+ * MRCPP, a numerical library based on multiresolution analysis and
+ * the multiwavelet basis which provide low-scaling algorithms as well as
+ * rigorous error control in numerical computations.
+ * Copyright (C) 2021 Stig Rune Jensen, Jonas Juselius, Luca Frediani and contributors.
+ *
+ * This file is part of MRCPP.
+ *
+ * MRCPP is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Lesser General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * MRCPP is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU Lesser General Public License for more details.
+ *
+ * You should have received a copy of the GNU Lesser General Public License
+ * along with MRCPP.  If not, see <https://www.gnu.org/licenses/>.
+ *
+ * For information on the complete list of contributors to MRCPP, see:
+ * <https://mrcpp.readthedocs.io/>
+ */
+
 #include "Printer.h"
 #include "Timer.h"
 
@@ -9,32 +34,41 @@ using namespace Eigen;
 using namespace std;
 
 #ifdef MRCPP_HAS_MPI
-    int metadata_block[3]; // can add more metadata in future
-    int const size_metadata = 3;
+    int metadata_block[3]; ///< Metadata of a block: identifier, number of columns, total size
+    int const size_metadata = 3; ///< Number of integers in the metadata
 #endif
 
 Bank::~Bank() {
     // delete all data and accounts
 }
 
+/// @brief Data of all functions on one node, one column for each function
 struct Blockdata_struct {
-    std::vector<double *> data; // to store the incoming data. One column for each orbital on the same node.
-    int N_rows = 0;             // the number of coefficients in one column of the block.
-    std::map<int, int> id2data; // internal index of the data in the block
-    std::vector<int> id;        // the id of each column. Either nodeid, or orbid
+    std::vector<double *> data; ///< Pointers to the columns, the memory belongs to the account
+    int N_rows = 0;             ///< Number of real numbers in each column
+    std::map<int, int> id2data; ///< Column of a given function
+    std::vector<int> id;        ///< Identifier of the function of each column
 };
+/// @brief Data of one function on all nodes, one column for each node
 struct OrbBlock_struct {
-    std::vector<double *> data; // pointer to the data
-    std::map<int, int> id2data; // internal index of the data in the block
-    std::vector<int> id;        // the nodeid of the data
+    std::vector<double *> data; ///< Pointers to the columns, the same memory as in @ref Blockdata_struct
+    std::map<int, int> id2data; ///< Column of a given node
+    std::vector<int> id;        ///< Identifier of the node of each column
     // note that N_rows can be different inside the same orbblock: root node have scaling and wavelets, other nodes have only wavelets
 };
+/// @brief Memory for the arrays of one account, allocated in large chunks
 struct mem_struct {
-    std::vector<double *> chunk_p; // vector with allocated chunks
-    int p = -1;                    // position of next available memory (not allocated if < 0)
+    std::vector<double *> chunk_p; ///< Allocated chunks
+    int p = -1;                    ///< Position of the next available memory in the last chunk (negative: a new chunk is needed)
     // on Betzy 1024*1024*4 ok, 1024*1024*2 NOT ok: leads to memory fragmentation (on "Betzy" 2023)
-    int chunk_size = 1024 * 1024 * 4; // chunksize (in number of doubles). data_p[i]+chunk_size is end of chunk i
-    int account = -1;
+    int chunk_size = 1024 * 1024 * 4; ///< Size of a chunk, as a number of real numbers
+    int account = -1;                 ///< Identifier of the account
+    /**
+     * @brief Get memory for an array. An array that is larger than a chunk gets its own one
+     * @param size Number of real numbers
+     *
+     * @return Pointer to the memory
+     */
     double *get_mem(int size) {
         if (p < 0 or size > chunk_size or p + size > chunk_size) { // allocate new chunk of memory
             if (size > 1024 * 1024) {
@@ -54,15 +88,15 @@ struct mem_struct {
         return m_p;
     }
 };
-std::map<int, std::map<int, Blockdata_struct> *> get_nodeid2block; // to get block from its nodeid (all coeff for one node)
-std::map<int, std::map<int, OrbBlock_struct> *> get_orbid2block;   // to get block from its orbid
+std::map<int, std::map<int, Blockdata_struct> *> get_nodeid2block; ///< For each account: data of all functions on a given node
+std::map<int, std::map<int, OrbBlock_struct> *> get_orbid2block;   ///< For each account: data of a given function on all nodes
 
-std::map<int, mem_struct *> mem;
+std::map<int, mem_struct *> mem;                                   ///< Memory of each account
 
 #ifdef MRCPP_HAS_MPI
-int const MIN_SCALE = -999; // Smaller than smallest scale
+int const MIN_SCALE = -999; ///< Smaller than the smallest scale, marks data without a node index
 #endif
-int naccounts = 0;
+int naccounts = 0; ///< Number of open accounts
 
 void Bank::open() {
 #ifdef MRCPP_HAS_MPI

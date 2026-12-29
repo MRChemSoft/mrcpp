@@ -29,22 +29,32 @@
 
 namespace mrcpp {
 
-/** @class BSOperator
+/**
+ * @class BSOperator
+ * @tparam D Spatial dimension (1, 2, or 3)
  *
- *  @brief B-spline derivative operator as defined by Anderson etal, J Comp Phys X 4, 100033 (2019).
+ * @brief B-spline derivative operator as defined by Anderson et al., J Comp Phys X 4, 100033 (2019)
  *
- * NOTE: This is the recommended derivative operator only for _smooth_ functions.
- * Use the ABGVOperator if the function has known cusps or discontinuities.
+ * @details Derivative operator of order one, two or three. The function is projected onto B-splines before the derivative is
+ * taken, which removes the discontinuities between the boxes. Each box couples to its two neighbours in the direction of the
+ * derivative. At the edge of a non-periodic world the missing neighbour counts as zero, in a periodic world it is the
+ * periodic image. The matrix elements are read from file by the @ref BSCalculator.
+ *
+ * @note Recommended for smooth functions only. Use the @ref ABGVOperator for functions with cusps or discontinuities.
  */
-
 template <int D> class BSOperator final : public DerivativeOperator<D> {
 public:
+    /**
+     * @brief Construct the operator for a given order of the derivative
+     * @param[in] mra MRA of the functions the operator is applied to
+     * @param order Order of the derivative (1, 2 or 3), aborts for other values
+     */
     explicit BSOperator(const MultiResolutionAnalysis<D> &mra, int order);
     explicit BSOperator(const BSOperator &oper) = delete;
     BSOperator &operator=(const BSOperator &oper) = delete;
 
 protected:
-    void initialize();
+    void initialize(); ///< @brief Construct the operator tree
 };
 
 } // namespace mrcpp

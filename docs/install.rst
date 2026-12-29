@@ -151,7 +151,7 @@ given prefix::
     └── share/
         └── cmake/
 
-Please refer to the :ref:`User's Manual` for instructions for how to run the program.
+Please refer to the :doc:`mrcpp_api/introduction` for how to use the library.
 
 .. hint::
     We have collected scripts for configure and build of the hybrid OpenMP + MPI
@@ -212,9 +212,10 @@ To run in hybrid OpenMP/MPI parallel, simply combine the two above::
     $ export OMP_NUM_THREADS=5
     $ mpirun -np 4 bin/mpi_send_tree
 
-Note that the core of MRCPP is *only* OpenMP parallelized. All MPI data or work
-distribution must be done manually in the application program, using the tools
-provided by MRCPP (see the Parallel section of the API).
+Note that the core of MRCPP is *only* OpenMP parallelized. Apart from
+some functions for a ``CompFunction`` or a ``CompFunctionVector``, all MPI data or work distribution must be
+done manually in the application program, using the tools provided by MRCPP (see
+the Parallel section of the API).
 
 
 ----------

@@ -13,6 +13,9 @@ Gaussian features are available by including:
     #include "MRCPP/Gaussians"
 
 
+.. doxygenclass:: mrcpp::Gaussian
+    :members:
+
 .. doxygenclass:: mrcpp::GaussFunc
     :members:
 
@@ -38,6 +41,11 @@ monomial in front, e.g. in 3D:
     mrcpp::Coord<3> pos = {x_0, y_0, z_0};
     mrcpp::GaussFunc<3> gauss(beta, alpha, pos, pow);
 
+For Gaussians with unit charge, i.e. :math:`\alpha = (\beta/\pi)^{3/2}` and
+:math:`a = b = c = 0`, the Coulomb energy is available analytically:
+
+.. code-block:: cpp
+
     double E = gauss.calcCoulombEnergy(gauss);              // Analytical energy
 
 This Gaussian function can be used to build an empty grid based on the position
@@ -58,24 +66,26 @@ arbitrary polynomial in front of the exponential
 
 For instance, the following function can be constructed
 
-.. math:: f(r) = \alpha (a_x + b_x x + c_x x^2) (a_y + b_y y + c_y y^2) (a_z + b_z z + c_z z^2)e^{-\beta \|r-r_0\|^2}
+.. math:: f(r) = \alpha (a_x + b_x \bar x + c_x \bar x^2) (a_y + b_y \bar y + c_y \bar y^2) (a_z + b_z \bar z + c_z \bar z^2)e^{-\beta \|r-r_0\|^2}
+
+with :math:`\bar x = x-x_0`, :math:`\bar y = y-y_0` and :math:`\bar z = z-z_0`:
 
 .. code-block:: cpp
 
-    auto gauss_poly = GaussPoly<D>(beta, alpha, pos, pow);
+    auto gauss_poly = mrcpp::GaussPoly<3>(beta, alpha, pos, pow);
 
     // Create polynomial in x, y and z direction
-    auto pol_x = Polynomial(2); // 2 is the degree of the polynomial
+    auto pol_x = mrcpp::Polynomial(2); // 2 is the degree of the polynomial
     pol_x.getCoefs() << a_x, b_x, c_x;
-    auto pol_y = Polynomial(2);
+    auto pol_y = mrcpp::Polynomial(2);
     pol_y.getCoefs() << a_y, b_y, c_y;
-    auto pol_z = Polynomial(2);
+    auto pol_z = mrcpp::Polynomial(2);
     pol_z.getCoefs() << a_z, b_z, c_z;
 
     // Add polynomials to gauss_poly
-    guass_poly.setPoly(0, pol_x);
-    guass_poly.setPoly(1, pol_y);
-    guass_poly.setPoly(2, pol_z);
+    gauss_poly.setPoly(0, pol_x);
+    gauss_poly.setPoly(1, pol_y);
+    gauss_poly.setPoly(2, pol_z);
 
 
 A ``GaussExp`` is a collection of Gaussians in the form

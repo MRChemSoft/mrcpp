@@ -42,9 +42,6 @@
 
 namespace mrcpp {
 
-/** generate an approximation of the 3d helmholtz kernel expanded in gaussian functions
- *  (mu must be positive and finite; aborts if the expansion would be empty or exceed MaxSepRank terms)
- */
 HelmholtzKernel::HelmholtzKernel(double mu, double epsilon, double r_min, double r_max)
         : GaussExp<1>() {
     if (not(mu > 0.0) or not std::isfinite(mu)) MSG_ABORT("Helmholtz parameter mu must be positive and finite, got mu = " << mu);

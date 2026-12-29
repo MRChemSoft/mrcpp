@@ -45,7 +45,7 @@ namespace mrcpp {
  * \f]
  * where \f$ \epsilon \f$ is the precision and N the norm of the function, or 1 for absolute precision. While a tree is
  * built, N is the approximate norm of the @ref TreeBuilder. With the split factor f larger than zero the threshold
- * becomes tighter at finer scales.
+ * becomes tighter at finer scales. The threshold is at least 2 N times `MachinePrec` (@ref tree_utils::split_check).
  *
  * The precision can depend on the position, see @ref setPrecFunction.
  */
@@ -88,7 +88,7 @@ protected:
         auto precFac = this->precFunc(node.getNodeIndex()); // returns 1.0 by default
         return tree_utils::split_check(node, this->prec * precFac, this->splitFac, this->absPrec);
     }
-    bool reportMaxScaleReached() const override { return true; } ///< @return True: nodes that cannot be split because of the maximum scale are counted
+    bool reportMaxScaleReached() const override { return true; } ///< @return True: the criterion depends on the function
 };
 
 } // namespace mrcpp

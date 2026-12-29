@@ -201,17 +201,20 @@ public:
      * @brief Write the tree structure to disk, for later use
      * @param[in] file: File name, will get ".tree" extension
      * @note A file that cannot be opened or written is only reported (`MSG_ERROR`), the program continues. If the file
-     * cannot be opened, an older file with that name is left unchanged, and @ref loadTree would read it.
+     * cannot be opened, an older file with that name is left unchanged, and @ref loadTree will read it.
+     * @warning All generated nodes of the tree are deleted first: no other thread may use the tree at the same time.
+     * With MPI the ranks are not coordinated: each rank must use its own file name, or only one of them writes.
      */
     void saveTree(const std::string &file);
 
     /**
      * @brief Read a previously stored tree structure from disk
      * @param[in] file File name, will get ".tree" extension
-     * @note This tree must have the exact same MRA the one that was saved
-     * @note Aborts if the file cannot be opened or read, or if its size does not fit the number of chunks stored in it,
-     * e.g. for an incomplete file, or a tree with another polynomial order or coefficient type. Other differences in
-     * the MRA are not checked.
+     * @note This tree must have the same MRA as the one that was saved. Aborts if the file cannot be opened or read, if
+     * the number of chunks stored in it is not positive, or if it does not fit the size of the file, e.g. for an
+     * incomplete file, another polynomial order or coefficient type. Another basis type, world box or depth is not
+     * detected.
+     * @warning With MPI the file must be complete before another rank reads it.
      */
     void loadTree(const std::string &file);
 
@@ -258,8 +261,8 @@ public:
      * 
      * @details The input function will be added in-place on the current grid of
      * the function, i.e. no further grid refinement. Addition done within the MW representations.
-     * Each end node of this tree gets the scaling and wavelet coefficients of @p inp at the same position. Details
-     * of @p inp at finer scales are lost: use @ref add_inplace to add on the union of the grids.
+     * The scaling and wavelet coefficients of @p inp, times c, are added in each end node of this tree. Details of
+     * @p inp beyond the children of these nodes are lost: use @ref add_inplace to add on the union of the grids.
      *
      * @note Generated nodes are made in @p inp and deleted at the end: several threads must not use
      * the same @p inp at the same time.

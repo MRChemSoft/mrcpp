@@ -70,8 +70,8 @@ public:
      * squared scaling norms of the first nodes plus the squared wavelet norms of all nodes computed so far. It is
      * undefined if the calculator does not compute norms.
      *
-     * Nodes that the adaptor could not split because of the maximum scale are counted, if the adaptor reports them
-     * (@ref TreeAdaptor::splitNodeVector). Their number is printed at print level 10.
+     * Prints at print level 10 how many nodes were not split because of the maximum scale, if the adaptor counts them
+     * (@ref TreeAdaptor::splitNodeVector) and the number is not zero. Each MPI rank counts and prints for itself.
      *
      * @note The nodes are computed separately, so a node that was split does not agree with its children yet. In most
      * cases the tree must be transformed afterwards with @ref MWTree::mwTransform, and the norm computed with
@@ -109,8 +109,9 @@ public:
      * function unchanged. Aborts if a split node has no coefficients. If false, the coefficients of the children are
      * not computed
      *
-     * @details Nodes that the adaptor could not split because of the maximum scale are counted, if the adaptor reports
-     * them (@ref TreeAdaptor::splitNodeVector). Their number is printed at print level 10.
+     * @details Prints at print level 10 how many nodes were not split because of the maximum scale, if the adaptor
+     * counts them (@ref TreeAdaptor::splitNodeVector) and the number is not zero. Each MPI rank counts and prints for
+     * itself.
      *
      * @return Number of new nodes
      *

@@ -127,8 +127,8 @@ public:
     int getSizeNodes() const;                                               ///< @return The size of all MW coefficients in the tree (in kB)
     /**
      * @brief Returns the total number of nodes in the tree, at given depth (not in use)
-     * @param i Tree depth (0 depth is the coarsest scale) to count
-     * @return Number of nodes at depth i
+     * @param i Depth relative to the root scale (0: root nodes; negative: nodes above the roots, generated in periodic trees)
+     * @return Number of nodes at depth i, 0 if there are none
      */
     int getNNodesAtDepth(int i) const;
 
@@ -170,12 +170,12 @@ public:
 
     /**
      * @param r Physical coordinates divided by the scaling factors of the box
-     * @return The index of the root box containng r
+     * @return The index of the root box containing r, or -1 if r is outside a non-periodic world
      */
     int getRootIndex(Coord<D> r) const { return this->rootBox.getBoxIndex(r); }
     /**
      * @param nIdx Index of a node
-     * @return The index of the root box containng nIdx
+     * @return The index of the root box containing nIdx
      */
     int getRootIndex(NodeIndex<D> nIdx) const { return this->rootBox.getBoxIndex(nIdx); }
 

@@ -100,8 +100,7 @@ template <int D> void apply(double prec, CompFunction<D> &out, ConvolutionOperat
  * @param[in,out] out Output function
  * @param[in,out] oper Convolution operator, its band widths are computed and deleted again
  * @param[in,out] inp Input function
- * @param[in,out] precTrees Functions that determine the local precision. Their maximum norms are computed, and nodes are
- * generated in them and deleted at the end, so they must not be used in another call at the same time
+ * @param[in,out] precTrees Functions that determine the local precision. Their maximum norms are computed and stored
  * @param maxIter Maximum number of refinements (0: only the present grid, negative: no limit)
  * @param absPrec True: absolute precision for the refinement, false: relative to the norm of the output function
  *
@@ -117,8 +116,9 @@ template <int D> void apply(double prec, CompFunction<D> &out, ConvolutionOperat
  *
  * @note The output tree should not contain coefficients, and must not be one of the input functions.
  *
- * @warning The band widths are stored in the operator, and nodes are generated in the input function. Do not use the
- * same operator or input function in two calls at the same time.
+ * @warning The band widths are stored in the operator, and nodes are generated in the input function and in
+ * @p precTrees. All generated nodes of @p precTrees are deleted at the end. Do not use the same operator, input function
+ * or precision trees in two calls at the same time.
  */
 template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, FunctionTreeVector<D, T> &precTrees, int maxIter = -1, bool absPrec = false);
 
@@ -229,9 +229,14 @@ template <int D, typename T> void apply(FunctionTree<D, T> &out, DerivativeOpera
  * @param[in] metric Array with 4 x 4 factors between the components of input and output, see @ref defaultMetric
  *
  * @details Each component is computed as in the function for a single @ref FunctionTree. The metadata of the input
- * function are copied.
+ * function are copied, including the prefactors and the index, which determines the owner (`mpi::my_func`). The new
+ * trees use the default MRA. Aborts if the trees of the input function have another MRA.
  *
- * Aborts if the metric has a factor for an output component that the input function does not have, if two input
+ * For a real input function a real factor is multiplied into the tree. A factor with an imaginary part goes into the
+ * prefactor of the component if the function has one component (the tree stays real). With several components the
+ * output function becomes complex.
+ *
+ * Aborts if a nonzero factor belongs to an output component that the input function does not have, if two input
  * components contribute to the same output component, or if a real input function with several components gets
  * factors with and without an imaginary part.
  *
@@ -323,7 +328,7 @@ template <int D, typename T> FunctionTreeVector<D, T> gradient(DerivativeOperato
  * @param[in] metric Array with 4 x 4 factors between the components of input and output, see @ref defaultMetric
  *
  * @details Each derivative is computed with the function `apply` for a derivative operator and a @ref CompFunction.
- * The metadata of the input function are copied, and the same conditions on the metric hold.
+ * See there for the copied metadata, the MRA, factors with an imaginary part and the conditions on the metric.
  *
  * @return Vector with pointers to the derivatives in the directions 0, 1 and 2. The functions are allocated here and
  * must be deleted by the caller

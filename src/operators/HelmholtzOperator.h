@@ -55,6 +55,8 @@ public:
      * @param prec Build precision
      *
      * @details The Gaussian expansion is constructed with the precision @p prec / 10, the operator trees with @p prec.
+     * Aborts if @p m is not positive and finite, or if the number of Gaussians is not between 1 and `MaxSepRank`
+     * (@ref HelmholtzKernel).
      *
      * @warning Not for periodic worlds. Use the constructor with @p root and @p reach there.
      */
@@ -72,6 +74,8 @@ public:
      * box enlarged by the factor @p reach at the scale @p root. A larger reach or a coarser root scale includes more images.
      *
      * The Gaussian expansion is constructed with the precision @p prec / 100, the operator trees with @p prec.
+     * Aborts if @p m is not positive and finite, or if the number of Gaussians is not between 1 and `MaxSepRank`
+     * (@ref HelmholtzKernel).
      */
     HelmholtzOperator(const MultiResolutionAnalysis<3> &mra, double m, double prec, int root, int reach = 1);
     HelmholtzOperator(const HelmholtzOperator &oper) = delete;

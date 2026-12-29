@@ -64,11 +64,8 @@ public:
      * the coefficients, but without values. Nodes that already have children, also generated ones, are skipped. The end
      * node table of the tree is not updated, see @ref MWTree::resetEndNodeTable.
      *
-     * Nodes with a scale above maxScale - 2 are never split. If @ref reportMaxScaleReached is true, the criterion is
-     * tested for them as well, and those that fulfill it are counted.
-     *
-     * @return Number of nodes that fulfill the criterion, but were not split because of the maximum scale. Zero if
-     * @ref reportMaxScaleReached is false
+     * @return Number of nodes that fulfill the criterion, but were not split because of the maximum scale. Always zero
+     * if @ref reportMaxScaleReached is false
      *
      * @warning Must not be called by several threads for the same tree.
      */

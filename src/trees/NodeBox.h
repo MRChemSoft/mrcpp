@@ -86,7 +86,7 @@ public:
     MWNode<D, T> &getNode(NodeIndex<D> idx);
     /**
      * @brief Get the node stored at the box containing coordinate @p r.
-     * @param r Coordinates of a point
+     * @param r Coordinates of a point, divided by the scaling factors of the world box
      * @return Reference to the node
      */
     MWNode<D, T> &getNode(Coord<D> r);
@@ -105,7 +105,7 @@ public:
     const MWNode<D, T> &getNode(NodeIndex<D> idx) const;
     /**
      * @brief Get the node stored at the box containing coordinate @p r.
-     * @param r Coordinates of a point
+     * @param r Coordinates of a point, divided by the scaling factors of the world box
      * @return Reference to the node
      */
     const MWNode<D, T> &getNode(Coord<D> r) const;

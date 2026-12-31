@@ -25,17 +25,23 @@
 
 #include "catch2/catch_all.hpp"
 
+// before treebuilders/add.h, which uses FunctionTreeVector without including it
+#include "trees/FunctionTreeVector.h"
+
+#include <algorithm>
+#include <array>
 #include <cmath>
 #include <complex>
 #include <functional>
+#include <memory>
+#include <utility>
 #include <vector>
 
+#include "core/InterpolatingBasis.h"
+#include "treebuilders/add.h"
 #include "treebuilders/partial_products.h"
 #include "treebuilders/project.h"
 #include "trees/FunctionTree.h"
-#include "trees/FunctionTreeVector.h"
-#include "core/InterpolatingBasis.h"
-#include "treebuilders/add.h"
 #include "trees/MultiResolutionAnalysis.h"
 
 using namespace mrcpp;
@@ -177,7 +183,7 @@ TEST_CASE("partial_dot: non-separable phi (H2 model orbital) and unequal depths"
     FunctionTree<3, C> phi(mra3);
     std::function<C(const Coord<3> &)> fphi = [&](const Coord<3> &r) { return phi_f(r[0], r[1], r[2]); };
     project<3, C>(prec, phi, fphi);
-    for (int dir : {2, 0}) {
+    for (int dir : {2, 0, 1}) {
         FunctionTree<2, C> x2(mra2);
         std::function<C(const Coord<2> &)> fchi = [&](const Coord<2> &r) { return chi_f(r[0], r[1]); };
         project<2, C>(prec, x2, fchi);
@@ -281,6 +287,81 @@ TEST_CASE("outer_sum and add_outer", "[partial_products]") {
     INFO("outer_sum error " << e1 << " (" << s.getNNodes() << " nodes), add_outer error " << e2 << " (" << a.getNNodes() << " nodes)");
     REQUIRE(e1 < 10.0 * prec);
     REQUIRE(e2 < 10.0 * prec);
+}
+
+// phi = exp(-sum_d e_d (r_d - s_d)^2), chi(u, v) = exp(-p u^2 - q v^2) with u, v the directions a < b other
+// than dir: c(z) = prod_{k = a, b} sqrt(pi/(e_k + p_k)) exp(-e_k p_k s_k^2/(e_k + p_k)) * exp(-e_dir (z - s_dir)^2)
+TEST_CASE("partial_dot: Gaussian product against a 2D Gaussian, closed form, every direction", "[partial_products]") {
+    const double prec = 1.0e-7;
+    auto mra1 = make_mra<1>(8, 7);
+    auto mra2 = make_mra<2>(8, 7);
+    auto mra3 = make_mra<3>(8, 7);
+    const std::array<double, 3> e{1.0, 2.0, 0.5}, sh{0.3, -0.2, 0.6};
+    const double p = 0.7, q = 1.6;
+    FunctionTree<3, double> phi(mra3);
+    std::function<double(const Coord<3> &)> f3 = [&](const Coord<3> &r) {
+        double v = 0.0;
+        for (int d = 0; d < 3; d++) v += e[d] * (r[d] - sh[d]) * (r[d] - sh[d]);
+        return std::exp(-v);
+    };
+    project<3, double>(prec, phi, f3);
+    FunctionTree<2, double> x2(mra2);
+    std::function<double(const Coord<2> &)> f2 = [p, q](const Coord<2> &r) { return std::exp(-p * r[0] * r[0] - q * r[1] * r[1]); };
+    project<2, double>(prec, x2, f2);
+    for (int dir : {0, 1, 2}) {
+        int a = (dir == 0) ? 1 : 0, b = (dir == 2) ? 1 : 2;
+        double s = 1.0;
+        for (auto [k, pk] : {std::pair<int, double>{a, p}, std::pair<int, double>{b, q}}) {
+            s *= std::sqrt(pi / (e[k] + pk)) * std::exp(-e[k] * pk * sh[k] * sh[k] / (e[k] + pk));
+        }
+        FunctionTree<1, double> c(mra1);
+        partial_dot<double>(c, x2, phi, dir);
+        double err = 0.0;
+        for (double z : {-2.0, -0.5, 0.0, 0.6, 1.0, 2.5}) {
+            err = std::max(err, std::abs(c.evalf({z}) - s * std::exp(-e[dir] * (z - sh[dir]) * (z - sh[dir]))));
+        }
+        INFO("dir " << dir << ": max error " << err << " (peak " << s << ")");
+        REQUIRE(err < 1.0e-6 * s);
+    }
+}
+
+// outer and outer_sum reproduce a separable function c(z) chi(x, y) with the 1D factor in direction 0 or 1
+TEST_CASE("outer, outer_sum and add_outer: separable function, directions 0 and 1", "[partial_products]") {
+    const double prec = 1.0e-5;
+    auto mra1 = make_mra<1>(8, 7);
+    auto mra2 = make_mra<2>(8, 7);
+    auto mra3 = make_mra<3>(8, 7);
+    auto cz = [](double z) { return std::exp(-1.5 * (z - 0.3) * (z - 0.3)); };
+    auto chi = [](double u, double v) { return (1.0 + 0.5 * u) * std::exp(-(u * u + 2.0 * (v + 0.1) * (v + 0.1))); };
+    FunctionTree<1, double> c(mra1);
+    std::function<double(const Coord<1> &)> f1 = [&](const Coord<1> &r) { return cz(r[0]); };
+    project<1, double>(prec / 10, c, f1);
+    FunctionTree<2, double> x2(mra2);
+    std::function<double(const Coord<2> &)> f2 = [&](const Coord<2> &r) { return chi(r[0], r[1]); };
+    project<2, double>(prec / 10, x2, f2);
+    for (int dir : {0, 1}) {
+        int a = (dir == 0) ? 1 : 0, b = (dir == 2) ? 1 : 2;
+        std::function<double(const Coord<3> &)> f3 = [&](const Coord<3> &r) { return cz(r[dir]) * chi(r[a], r[b]); };
+        FunctionTree<3, double> ref(mra3);
+        project<3, double>(prec / 10, ref, f3);
+        auto rel = [&](FunctionTree<3, double> &f, double w) {
+            FunctionTree<3, double> d(mra3);
+            add(prec / 10, d, 1.0, f, -w, ref);
+            return std::sqrt(d.getSquareNorm() / (w * w * ref.getSquareNorm()));
+        };
+        FunctionTree<3, double> o(mra3);
+        outer<double>(prec, o, c, x2, dir);
+        FunctionTree<3, double> s(mra3);
+        std::vector<double> w{0.5, 1.5};
+        std::vector<FunctionTree<1, double> *> cv{&c, &c};
+        std::vector<FunctionTree<2, double> *> xv{&x2, &x2};
+        outer_sum<double>(prec, s, w, cv, xv, dir);
+        add_outer<double>(prec, o, 1.0, c, x2, dir); // o = 2 c chi
+        double e_o = rel(o, 2.0), e_s = rel(s, 2.0);
+        INFO("dir " << dir << ": outer + add_outer error " << e_o << ", outer_sum error " << e_s);
+        REQUIRE(e_o < 10.0 * prec);
+        REQUIRE(e_s < 10.0 * prec);
+    }
 }
 
 } // namespace partial_products

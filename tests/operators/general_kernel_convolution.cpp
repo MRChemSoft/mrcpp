@@ -29,9 +29,6 @@
 
 #include "catch2/catch_all.hpp"
 
-// before treebuilders/add.h, which uses FunctionTreeVector without including it
-#include "trees/FunctionTreeVector.h"
-
 #include <cmath>
 #include <functional>
 

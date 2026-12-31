@@ -25,6 +25,8 @@
 
 #pragma once
 
+#include "trees/FunctionTreeVector.h"
+
 namespace mrcpp {
 
 template <int D, typename T>

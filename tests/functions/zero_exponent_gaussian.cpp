@@ -79,15 +79,11 @@ TEST_CASE("Gaussian with a zero exponent", "[zero_exponent_gaussian]") {
         }
         // Same visibility as the Gaussian with the same exponent in all directions
         GaussProbe<D> iso(gamma, c, pos);
-        for (int scale = -6; scale < 12; scale++) {
-            REQUIRE(gauss.isVisibleAtScale(scale, 8) == iso.isVisibleAtScale(scale, 8));
-        }
+        for (int scale = -6; scale < 12; scale++) { REQUIRE(gauss.isVisibleAtScale(scale, 8) == iso.isVisibleAtScale(scale, 8)); }
         // Constant in x and y: visible on every scale
         GaussProbe<D> flat2({0.0, 0.0, gamma}, c, pos);
         GaussProbe<D> iso_z(gamma, c, pos);
-        for (int scale = -6; scale < 12; scale++) {
-            REQUIRE(flat2.isVisibleAtScale(scale, 8) == iso_z.isVisibleAtScale(scale, 8));
-        }
+        for (int scale = -6; scale < 12; scale++) { REQUIRE(flat2.isVisibleAtScale(scale, 8) == iso_z.isVisibleAtScale(scale, 8)); }
         GaussProbe<D> flat3({0.0, 0.0, 0.0}, c, pos);
         REQUIRE(flat3.isVisibleAtScale(-10, 8));
 
@@ -137,8 +133,7 @@ TEST_CASE("Gaussian with a zero exponent", "[zero_exponent_gaussian]") {
         project<D>(prec, tree, gauss);
 
         // Point values, including near the box faces along x
-        for (const auto &r : {Coord<D>{0.0, 0.0, 0.0}, Coord<D>{-7.9, 0.3, -0.6}, Coord<D>{7.9, 1.0, 0.2},
-                              Coord<D>{2.5, -0.8, -1.4}, Coord<D>{-4.1, 2.0, 1.0}}) {
+        for (const auto &r : {Coord<D>{0.0, 0.0, 0.0}, Coord<D>{-7.9, 0.3, -0.6}, Coord<D>{7.9, 1.0, 0.2}, Coord<D>{2.5, -0.8, -1.4}, Coord<D>{-4.1, 2.0, 1.0}}) {
             REQUIRE(tree.evalf(r) == Catch::Approx(ref_val(r)).margin(10.0 * prec));
         }
 

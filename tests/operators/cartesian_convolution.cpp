@@ -25,13 +25,15 @@
 
 #include "catch2/catch_all.hpp"
 
+// before treebuilders/add.h, which uses FunctionTreeVector without including it
+#include "trees/FunctionTreeVector.h"
+
 #include <cmath>
 
 #include "core/InterpolatingBasis.h"
 #include "functions/GaussExp.h"
 #include "functions/GaussFunc.h"
 #include "operators/CartesianConvolution.h"
-#include "trees/FunctionTreeVector.h"
 #include "treebuilders/add.h"
 #include "treebuilders/apply.h"
 #include "treebuilders/grid.h"

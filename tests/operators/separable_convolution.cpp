@@ -25,10 +25,13 @@
 
 #include "catch2/catch_all.hpp"
 
+// before treebuilders/add.h, which uses FunctionTreeVector without including it
+#include "trees/FunctionTreeVector.h"
+
 #include <cmath>
-#include <stdexcept>
 #include <functional>
 #include <memory>
+#include <stdexcept>
 
 #include "core/InterpolatingBasis.h"
 #include "functions/GaussExp.h"
@@ -37,7 +40,6 @@
 #include "operators/PoissonOperator.h"
 #include "operators/SeparableConvolution.h"
 #include "operators/SeparableKernels.h"
-#include "trees/FunctionTreeVector.h"
 #include "treebuilders/add.h"
 #include "treebuilders/apply.h"
 #include "treebuilders/grid.h"
@@ -196,8 +198,10 @@ void applySlater(double mu, int reach) {
     {
         auto kern = slaterTwoTermKernel(mu, t, prec);
         std::unique_ptr<SeparableConvolution<3>> S_ptr;
-        if (reach < 0) S_ptr = std::make_unique<SeparableConvolution<3>>(mra, kern, prec);
-        else S_ptr = std::make_unique<SeparableConvolution<3>>(mra, kern, prec, mra.getRootScale(), reach);
+        if (reach < 0)
+            S_ptr = std::make_unique<SeparableConvolution<3>>(mra, kern, prec);
+        else
+            S_ptr = std::make_unique<SeparableConvolution<3>>(mra, kern, prec, mra.getRootScale(), reach);
         auto &S = *S_ptr;
         REQUIRE(S.size() == 2);
 
@@ -255,8 +259,7 @@ void applySlaterIdentity(double mu, double b, int identity_depth) {
     build_grid(g_ref, g_tree);
     project<3, double>(prec / 10.0, g_ref, ref);
     double err = relDiff(g_tree, g_ref);
-    INFO("mu = " << mu << ", b = " << b << ", f depth " << f_tree.getDepth() << ", x tree depth "
-                 << S.getComponent(0, 0).getDepth() << ", rel err vs analytic = " << err);
+    INFO("mu = " << mu << ", b = " << b << ", f depth " << f_tree.getDepth() << ", x tree depth " << S.getComponent(0, 0).getDepth() << ", rel err vs analytic = " << err);
     REQUIRE(err < 10.0 * prec);
 }
 

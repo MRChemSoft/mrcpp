@@ -46,8 +46,8 @@ namespace mrcpp {
  * direction and term).
  */
 template <int D> struct SeparableTerm {
-    double coef{1.0};                      ///< Coefficient of the term (any sign)
-    std::array<GaussExp<1>, D> factors;    ///< Gaussian-sum factor of each direction
+    double coef{1.0};                   ///< Coefficient of the term (any sign)
+    std::array<GaussExp<1>, D> factors; ///< Gaussian-sum factor of each direction
     /// Exact identity in direction d (factors[d] is then ignored); not all directions
     std::array<bool, D> identity{};
     /** General 1D kernel in direction d: if set, it replaces factors[d]. It is projected
@@ -152,12 +152,7 @@ public:
      * (as for the other ConvolutionOperator classes).
      * @param root Operator root scale
      * @param reach Operator reach in root boxes, as in ConvolutionOperator */
-    SeparableConvolution(const MultiResolutionAnalysis<D> &mra,
-                         const SeparableKernel<D> &kernel,
-                         double prec,
-                         int root,
-                         int reach,
-                         int identity_depth = -1);
+    SeparableConvolution(const MultiResolutionAnalysis<D> &mra, const SeparableKernel<D> &kernel, double prec, int root, int reach, int identity_depth = -1);
 
     /// identity_depth as given to the constructor (-1: default rule)
     int getIdentityDepth() const { return this->identityDepth; }

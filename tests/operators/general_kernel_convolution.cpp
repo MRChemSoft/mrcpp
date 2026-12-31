@@ -29,17 +29,19 @@
 
 #include "catch2/catch_all.hpp"
 
+// before treebuilders/add.h, which uses FunctionTreeVector without including it
+#include "trees/FunctionTreeVector.h"
+
 #include <cmath>
 #include <functional>
 
 #include "core/InterpolatingBasis.h"
 #include "operators/SeparableConvolution.h"
 #include "operators/SeparableKernels.h"
-#include "trees/FunctionTree.h"
-#include "trees/FunctionTreeVector.h"
 #include "treebuilders/add.h"
 #include "treebuilders/apply.h"
 #include "treebuilders/project.h"
+#include "trees/FunctionTree.h"
 
 using namespace mrcpp;
 
@@ -101,8 +103,8 @@ TEST_CASE("General 1D kernel: R(mu) on a Gaussian and on a cusp", "[general_kern
         FunctionTree<1> gg(mra);
         apply(prec, gg, RG, f);
         double e3 = rel_diff_1d(g, gg);
-        INFO("mu = " << mu << ": Gaussian input " << e1 << ", cusp input " << e2 << ", vs Gaussian sum " << e3 << "; kernel tree depth "
-                     << R.getComponent(0, 0).getDepth() << ", Gaussian-sum tree depth " << RG.getComponent(0, 0).getDepth());
+        INFO("mu = " << mu << ": Gaussian input " << e1 << ", cusp input " << e2 << ", vs Gaussian sum " << e3 << "; kernel tree depth " << R.getComponent(0, 0).getDepth()
+                     << ", Gaussian-sum tree depth " << RG.getComponent(0, 0).getDepth());
         REQUIRE(e1 < 10.0 * prec);
         REQUIRE(e2 < 10.0 * prec);
         REQUIRE(e3 < 10.0 * prec);

@@ -25,6 +25,9 @@
 
 #include "catch2/catch_all.hpp"
 
+// before treebuilders/add.h, which uses FunctionTreeVector without including it
+#include "trees/FunctionTreeVector.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -34,7 +37,6 @@
 #include "functions/GaussFunc.h"
 #include "operators/PoissonOperator.h"
 #include "operators/SeparableConvolution.h"
-#include "trees/FunctionTreeVector.h"
 #include "treebuilders/add.h"
 #include "treebuilders/apply.h"
 #include "treebuilders/grid.h"

@@ -25,10 +25,10 @@
 
 #include "MWOperator.h"
 #include "trees/BandWidth.h"
-#include "utils/Printer.h"
-#include "utils/Timer.h"
 #include "trees/MWNode.h"
 #include "trees/TreeIterator.h"
+#include "utils/Printer.h"
+#include "utils/Timer.h"
 
 #include <sstream>
 #include <stdexcept>
@@ -232,10 +232,8 @@ template <int D> template <typename T> void MWOperator<D>::checkIdentityInput(MW
         }
         if (std::sqrt(lost2) > tol * inp_norm) {
             std::ostringstream msg;
-            msg << "Separable term " << i << ": the input has wavelet content in an identity direction down to depth "
-                << deepest << " (scales below the operator root), but identity_depth is " << allowed
-                << " (relative norm of the unresolved part " << std::sqrt(lost2) / inp_norm << " > " << tol
-                << "). Build the operator with identity_depth >= " << deepest + 1 << ".";
+            msg << "Separable term " << i << ": the input has wavelet content in an identity direction down to depth " << deepest << " (scales below the operator root), but identity_depth is "
+                << allowed << " (relative norm of the unresolved part " << std::sqrt(lost2) / inp_norm << " > " << tol << "). Build the operator with identity_depth >= " << deepest + 1 << ".";
             throw std::runtime_error(msg.str());
         }
     }

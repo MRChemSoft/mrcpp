@@ -37,8 +37,7 @@ double ObaraSaika_ab(int power_a, int power_b, double pos_a, double pos_b, doubl
 template <int D> double function_utils::calc_overlap(const GaussFunc<D> &a, const GaussFunc<D> &b) {
     for (int d = 0; d < D; d++) {
         if (a.getExp()[d] + b.getExp()[d] == 0.0) {
-            throw std::runtime_error("function_utils::calc_overlap: both exponents are zero in direction " + std::to_string(d) +
-                                     ", the overlap integral diverges");
+            throw std::runtime_error("function_utils::calc_overlap: both exponents are zero in direction " + std::to_string(d) + ", the overlap integral diverges");
         }
     }
     double S = 1.0;

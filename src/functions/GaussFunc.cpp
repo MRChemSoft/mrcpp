@@ -90,8 +90,7 @@ template <int D> double GaussFunc<D>::evalf1D(double r, int d) const {
 template <int D> double GaussFunc<D>::calcSquareNorm() const {
     for (int d = 0; d < D; d++) {
         if (this->alpha[d] == 0.0) {
-            throw std::runtime_error("GaussFunc::calcSquareNorm: exponent is zero in direction " + std::to_string(d) +
-                                     ", the function is constant there and its L2 norm is infinite");
+            throw std::runtime_error("GaussFunc::calcSquareNorm: exponent is zero in direction " + std::to_string(d) + ", the function is constant there and its L2 norm is infinite");
         }
     }
     double norm = 1.0;

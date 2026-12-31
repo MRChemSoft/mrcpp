@@ -27,8 +27,8 @@
 
 #include <vector>
 
-#include "trees/MultiResolutionAnalysis.h"
 #include "trees/BandWidth.h"
+#include "trees/MultiResolutionAnalysis.h"
 #include "trees/OperatorTree.h"
 #include "utils/Printer.h"
 
@@ -105,9 +105,7 @@ public:
     /** @brief Depth (scales below the operator root) down to which term `i`
      * resolves the input in its identity directions; -1 if it has none.
      */
-    int getIdentityDepth(int i) const {
-        return (static_cast<size_t>(i) < this->identity_depth.size()) ? this->identity_depth[i] : -1;
-    }
+    int getIdentityDepth(int i) const { return (static_cast<size_t>(i) < this->identity_depth.size()) ? this->identity_depth[i] : -1; }
 
     /** @brief Throws std::runtime_error if `inp` has wavelet content in an
      * identity direction of some term at a depth that the term does not resolve.

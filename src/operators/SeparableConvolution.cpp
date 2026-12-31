@@ -218,8 +218,10 @@ template <int D> void SeparableConvolution<D>::initializeSeparable(const Separab
     for (int t = 0; t < M; t++) this->setIdentityDepth(t, id_depths[t]);
     for (int t = 0; t < M; t++)
         for (int d = 0; d < D; d++) {
-            if (trees[t][d] == nullptr) this->assignIdentity(t, d);
-            else this->assign(t, d, trees[t][d]);
+            if (trees[t][d] == nullptr)
+                this->assignIdentity(t, d);
+            else
+                this->assign(t, d, trees[t][d]);
         }
 }
 

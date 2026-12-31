@@ -43,6 +43,19 @@ namespace mrcpp {
  * - Multidimensional Gaussian (GaussFunc<D>):
  *
  * \f$ G(x) = \prod_{d=1}^D g^d(x^d) \f$
+ *
+ * - Zero exponents: \f$ \beta_d = 0 \f$ is allowed in any direction (array
+ *   constructor). The function is then constant in direction d (times its monomial),
+ *   e.g. a polynomial potential written as a GaussExp. Evaluation, projection, grid
+ *   building (the direction has no length scale, so it does not limit visibility)
+ *   and products work as usual; the product of two Gaussians that are both constant
+ *   in direction d is centred at the midpoint of their positions in d. The L2 norm
+ *   (calcSquareNorm) and the overlap of two functions that are both constant in a
+ *   direction diverge and throw std::runtime_error.
+ *
+ * Introduced for the multiwavelet treatment of strong magnetic fields; see
+ * E. Dinvay, "On multiresolution of Hartree-Fock theory in strong magnetic fields",
+ * arXiv:2612.41066 (https://arxiv.org/abs/2612.41066).
  */
 
 template <int D> class GaussFunc : public Gaussian<D> {
@@ -55,6 +68,13 @@ public:
      */
     GaussFunc(double beta, double alpha, const Coord<D> &pos = {}, const std::array<int, D> &pow = {})
             : Gaussian<D>(beta, alpha, pos, pow) {}
+    /** @returns New GaussFunc object with one exponent per direction
+     *  @param[in] beta: Exponents, \f$ e^{-\sum_d \beta_d r_d^2} \f$; \f$ \beta_d = 0 \f$ makes
+     *  the function constant in direction d (see the class description)
+     *  @param[in] alpha: Coefficient
+     *  @param[in] pos: Position
+     *  @param[in] pow: Monomial power
+     */
     GaussFunc(const std::array<double, D> &beta,
               double alpha,
               const Coord<D> &pos = {},

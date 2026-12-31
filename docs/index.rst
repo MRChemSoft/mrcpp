@@ -34,6 +34,7 @@ The code can be found on `GitHub <https://github.com/MRChemSoft/mrcpp>`_.
    mrcpp_api/introduction
    mrcpp_api/mwfunctions
    mrcpp_api/mwoperators
+   mrcpp_api/separable_convolution
    mrcpp_api/gaussians
    mrcpp_api/parallel
    mrcpp_api/printer

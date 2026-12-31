@@ -38,12 +38,16 @@ namespace mrcpp {
 /** @brief One separable term of a D-dimensional kernel:
  * coef * F_0(x_0) * F_1(x_1) * ... * F_{D-1}(x_{D-1})
  *
- * @details Each factor F_d is a GaussExp<1>, a sum of 1D Gaussians, which is
- * projected as a single 1D kernel tree (one tree per direction and term).
+ * @details Each factor F_d is, in order of precedence:
+ * - the exact identity (identity[d] = true),
+ * - a general 1D kernel function (funcs[d] set), projected directly,
+ * - a GaussExp<1> (factors[d]), a sum of 1D Gaussians.
+ * Each non-identity factor is projected as a single 1D kernel tree (one tree per
+ * direction and term).
  */
 template <int D> struct SeparableTerm {
-    double coef{1.0};
-    std::array<GaussExp<1>, D> factors;
+    double coef{1.0};                      ///< Coefficient of the term (any sign)
+    std::array<GaussExp<1>, D> factors;    ///< Gaussian-sum factor of each direction
     /// Exact identity in direction d (factors[d] is then ignored); not all directions
     std::array<bool, D> identity{};
     /** General 1D kernel in direction d: if set, it replaces factors[d]. It is projected
@@ -56,7 +60,13 @@ template <int D> struct SeparableTerm {
     std::array<double, D> widths{};
 };
 
-/// A FunctionTree<1> as a kernel function (zero outside its box); the tree must outlive the operator construction
+/** @brief A FunctionTree<1> as a kernel function, for SeparableTerm::funcs.
+ *
+ * @param tree The kernel as a 1D function tree (on any 1D MRA); evaluated by
+ * FunctionTree::evalf, zero outside its box.
+ * @returns A function that refers to `tree`: the tree must outlive the construction
+ * of the SeparableConvolution that uses it (it is not needed afterwards).
+ */
 std::function<double(double)> kernel_from_tree(const FunctionTree<1> &tree);
 
 /// A separable kernel: K(r) = sum_t coef_t prod_d F_{t,d}(r_d)
@@ -99,8 +109,31 @@ template <int D> using SeparableKernel = std::vector<SeparableTerm<D>>;
  * the identity directions; the T band, and so the operator size, roughly doubles
  * with each extra level.
  *
- * See SeparableKernels.h for builders (Slater function as a Gaussian sum,
- * two-term heat-kernel identity, one Landau level).
+ * General kernels: SeparableTerm::funcs[d] gives the factor of direction d as a
+ * function (or a FunctionTree<1>, see kernel_from_tree), projected directly on the
+ * kernel MRA, with an optional width hint. Use it for kernels that are not
+ * conveniently Gaussian sums, e.g. the cusped e^{-mu|x|}/mu.
+ *
+ * apply() checks the input against identity_depth and throws std::runtime_error
+ * if it has wavelet content in an identity direction that the operator does not
+ * resolve (see MWOperator::checkIdentityInput).
+ *
+ * See SeparableKernels.h for kernel builders (the 1D Slater kernel as a
+ * Gaussian sum or as a function, and with identity directions in 3D).
+ *
+ * Example, a Gaussian along x times the identity along y and z:
+ * @code
+ * SeparableKernel<3> kern(1);
+ * kern[0].factors[0].append(GaussFunc<1>(2.0, 1.0)); // e^{-2 x^2}
+ * kern[0].identity = {false, true, true};
+ * SeparableConvolution<3> S(mra, kern, prec);
+ * FunctionTree<3> g(mra);
+ * apply(prec, g, S, f); // g(x, y, z) = int e^{-2 (x - x')^2} f(x', y, z) dx'
+ * @endcode
+ *
+ * Introduced for the multiwavelet treatment of strong magnetic fields; see
+ * E. Dinvay, "On multiresolution of Hartree-Fock theory in strong magnetic fields",
+ * arXiv:2612.41066 (https://arxiv.org/abs/2612.41066).
  */
 template <int D> class SeparableConvolution final : public ConvolutionOperator<D> {
 public:
@@ -109,7 +142,16 @@ public:
      * T blocks. Must cover the depth of the input function in the identity
      * directions, or the contributions of its finer structure there are lost.
      * Default (< 0): the depth of the deepest non-identity factor of the term. */
+    /** @brief Builds the operator trees of all terms.
+     * @param mra Function MRA
+     * @param kernel The separable terms
+     * @param prec Build precision; the kernel factors are projected to prec/10
+     * @param identity_depth See above */
     SeparableConvolution(const MultiResolutionAnalysis<D> &mra, const SeparableKernel<D> &kernel, double prec, int identity_depth = -1);
+    /** @brief As above, with the operator root scale and reach given explicitly
+     * (as for the other ConvolutionOperator classes).
+     * @param root Operator root scale
+     * @param reach Operator reach in root boxes, as in ConvolutionOperator */
     SeparableConvolution(const MultiResolutionAnalysis<D> &mra,
                          const SeparableKernel<D> &kernel,
                          double prec,

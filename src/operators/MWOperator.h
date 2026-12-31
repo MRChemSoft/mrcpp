@@ -158,7 +158,9 @@ protected:
     void initOperExp(int M);
     void assign(int i, int d, OperatorTree<double> *oper) { this->oper_exp[i][d] = oper; }
     void assign(int i, int d, OperatorTree<ComplexDouble> *oper) { this->oper_exp_cplx[i][d] = oper; }
-    void assignIdentity(int i, int d); ///< real expansions only
+    /// Makes direction d of term i the exact identity (no tree; real expansions only)
+    void assignIdentity(int i, int d);
+    /// Records the identity depth of term i (see getIdentityDepth)
     void setIdentityDepth(int i, int depth) {
         if (this->identity_depth.size() <= static_cast<size_t>(i)) this->identity_depth.resize(i + 1, -1);
         this->identity_depth[i] = depth;

@@ -52,17 +52,52 @@ namespace mrcpp {
  * @param mu Decay rate (> 0)
  * @param prec Relative L1 precision of the truncation
  * @param h Step in u = ln(tau)
+ * @returns A GaussExp<1> for SeparableTerm::factors
+ *
+ * Introduced for the multiwavelet treatment of strong magnetic fields; see
+ * E. Dinvay, "On multiresolution of Hartree-Fock theory in strong magnetic fields",
+ * arXiv:2612.41066 (https://arxiv.org/abs/2612.41066).
  */
 GaussExp<1> slater1d_gauss_exp(double mu, double prec, double h = 0.2);
 
-/** @brief e^{-mu|x|}/mu as a function, the Green's function of (-1/2 d^2/dx^2 + mu^2/2), for a
- * general-kernel factor (SeparableTerm::funcs) with width hint 1/mu. */
+/** @brief e^{-mu|x|}/mu as a function, the Green's function of (-1/2 d^2/dx^2 + mu^2/2).
+ *
+ * @param mu Decay rate (> 0)
+ * @returns The kernel function, for a general-kernel factor (SeparableTerm::funcs);
+ * use the width hint 1/mu.
+ */
 std::function<double(double)> slater1d_function(double mu);
 
-/// One-direction kernel R(mu) = (-1/2 d^2/dx^2 + mu^2/2)^{-1} from slater1d_function (projected directly, no Gaussian sum)
+/** @brief The 1D resolvent R(mu) = (-1/2 d^2/dx^2 + mu^2/2)^{-1} as a one-term kernel.
+ *
+ * @details One term with slater1d_function(mu) as a general factor (width hint 1/mu),
+ * projected directly (no Gaussian sum), so the cusp at 0 is represented exactly to
+ * the projection precision. Example: the solution of (-1/2 u'' + mu^2/2 u) = f,
+ * @code
+ * SeparableConvolution<1> R(mra, slater1d_kernel(mu), prec);
+ * apply(prec, u, R, f);
+ * @endcode
+ * @param mu Decay rate (> 0)
+ *
+ * Introduced for the multiwavelet treatment of strong magnetic fields; see
+ * E. Dinvay, "On multiresolution of Hartree-Fock theory in strong magnetic fields",
+ * arXiv:2612.41066 (https://arxiv.org/abs/2612.41066).
+ */
 SeparableKernel<1> slater1d_kernel(double mu);
 
-/// R_z(mu) (x) I (x) I in 3D with the exact identity in the other directions (dir: the direction of R)
+/** @brief R(mu) in direction `dir` of 3D and the exact identity in the other two.
+ *
+ * @details The kernel of R_dir(mu) (x) I (x) I, i.e. slater1d_kernel(mu) applied along
+ * one axis to every line of a 3D function. See SeparableConvolution for the
+ * identity_depth that the structure of the input in the other directions needs; the
+ * directly projected cusp kernel is deep, so give identity_depth explicitly for speed.
+ * @param mu Decay rate (> 0)
+ * @param dir Direction of R (0, 1 or 2)
+ *
+ * Introduced for the multiwavelet treatment of strong magnetic fields; see
+ * E. Dinvay, "On multiresolution of Hartree-Fock theory in strong magnetic fields",
+ * arXiv:2612.41066 (https://arxiv.org/abs/2612.41066).
+ */
 SeparableKernel<3> slater1d_kernel_3d(double mu, int dir = 2);
 
 } // namespace mrcpp

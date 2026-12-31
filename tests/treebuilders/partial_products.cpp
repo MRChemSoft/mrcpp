@@ -118,10 +118,12 @@ TEST_CASE("partial_dot: separable phi = g(x, y) h(z)", "[partial_products]") {
     std::function<C(const Coord<2> &)> fchi = [&](const Coord<2> &r) { return chi(r[0], r[1]); };
     project<2, C>(prec, x2, fchi);
 
-    C s = quad_ref(mra2, chi, [&](double x, double y, double) { return g(x, y); }, 0.0, 2, prec / 10);
+    C s = quad_ref(
+        mra2, chi, [&](double x, double y, double) { return g(x, y); }, 0.0, 2, prec / 10);
     FunctionTree<1, C> c(mra1);
     partial_dot<C>(c, x2, phi, 2);
-    double err = rel_max_err_1d(c, [&](double z) { return s * h(z); }, -3.0, 3.0);
+    double err = rel_max_err_1d(
+        c, [&](double z) { return s * h(z); }, -3.0, 3.0);
     INFO("separable: max relative error " << err << ", <chi, g> = " << s);
     REQUIRE(err < 1.0e-5);
 }
@@ -177,9 +179,7 @@ TEST_CASE("partial_dot: non-separable phi (H2 model orbital) and unequal depths"
         return C(std::exp(-r1) + std::exp(-r2), 0.0) * std::exp(I * 0.3 * x * z);
     };
     // chi deep (narrow peak) where phi is smooth, plus a broad part: depths differ both ways
-    auto chi_f = [](double x, double y) {
-        return std::exp(-0.4 * (x * x + y * y)) * C(1.0, 0.5 * x) + 0.3 * std::exp(-40.0 * ((x - 1.5) * (x - 1.5) + (y - 1.0) * (y - 1.0)));
-    };
+    auto chi_f = [](double x, double y) { return std::exp(-0.4 * (x * x + y * y)) * C(1.0, 0.5 * x) + 0.3 * std::exp(-40.0 * ((x - 1.5) * (x - 1.5) + (y - 1.0) * (y - 1.0))); };
     FunctionTree<3, C> phi(mra3);
     std::function<C(const Coord<3> &)> fphi = [&](const Coord<3> &r) { return phi_f(r[0], r[1], r[2]); };
     project<3, C>(prec, phi, fphi);
@@ -195,7 +195,8 @@ TEST_CASE("partial_dot: non-separable phi (H2 model orbital) and unequal depths"
             err = std::max(err, std::abs(c.evalf({z0}) - ref));
             mx = std::max(mx, std::abs(ref));
         }
-        INFO("dir " << dir << ": max relative error against 2D quadrature " << err / mx << " (phi nodes " << phi.getNNodes() << ", chi nodes " << x2.getNNodes() << ", c nodes " << c.getNNodes() << ")");
+        INFO("dir " << dir << ": max relative error against 2D quadrature " << err / mx << " (phi nodes " << phi.getNNodes() << ", chi nodes " << x2.getNNodes() << ", c nodes " << c.getNNodes()
+                    << ")");
         REQUIRE(err / mx < 2.0e-5);
     }
 }
@@ -241,7 +242,8 @@ TEST_CASE("outer: c(z) chi_m(x, y) against the 3D projection", "[partial_product
             project<3, C>(prec, ref, f3);
             double rel = std::sqrt(diff_sq(prec / 10, out, ref) / ref.getSquareNorm());
             double nrm = std::sqrt(out.getSquareNorm()), nref = std::sqrt(c.getSquareNorm() * x2.getSquareNorm());
-            INFO("B = " << B << ", m = " << m << ": |out - ref|/|ref| = " << rel << ", |out| = " << nrm << " (|c||chi| = " << nref << "), nodes out " << out.getNNodes() << ", ref " << ref.getNNodes());
+            INFO("B = " << B << ", m = " << m << ": |out - ref|/|ref| = " << rel << ", |out| = " << nrm << " (|c||chi| = " << nref << "), nodes out " << out.getNNodes() << ", ref "
+                        << ref.getNNodes());
             REQUIRE(rel < 10.0 * prec);
             REQUIRE(std::abs(nrm - nref) < 10.0 * prec * nref);
         }
@@ -266,9 +268,7 @@ TEST_CASE("outer_sum and add_outer", "[partial_products]") {
     project<2, C>(prec / 10, x0, h0);
     project<2, C>(prec / 10, x1, h1);
     const C w0(0.5, 0.0), w1(-1.0, 2.0);
-    std::function<C(const Coord<3> &)> f3 = [&](const Coord<3> &r) {
-        return w0 * c0(r[2]) * chi_m(0, B, r[0], r[1]) + w1 * c1(r[2]) * chi_m(2, B, r[0], r[1]);
-    };
+    std::function<C(const Coord<3> &)> f3 = [&](const Coord<3> &r) { return w0 * c0(r[2]) * chi_m(0, B, r[0], r[1]) + w1 * c1(r[2]) * chi_m(2, B, r[0], r[1]); };
     FunctionTree<3, C> ref(mra3);
     project<3, C>(prec, ref, f3);
 
@@ -311,15 +311,11 @@ TEST_CASE("partial_dot: Gaussian product against a 2D Gaussian, closed form, eve
     for (int dir : {0, 1, 2}) {
         int a = (dir == 0) ? 1 : 0, b = (dir == 2) ? 1 : 2;
         double s = 1.0;
-        for (auto [k, pk] : {std::pair<int, double>{a, p}, std::pair<int, double>{b, q}}) {
-            s *= std::sqrt(pi / (e[k] + pk)) * std::exp(-e[k] * pk * sh[k] * sh[k] / (e[k] + pk));
-        }
+        for (auto [k, pk] : {std::pair<int, double>{a, p}, std::pair<int, double>{b, q}}) { s *= std::sqrt(pi / (e[k] + pk)) * std::exp(-e[k] * pk * sh[k] * sh[k] / (e[k] + pk)); }
         FunctionTree<1, double> c(mra1);
         partial_dot<double>(c, x2, phi, dir);
         double err = 0.0;
-        for (double z : {-2.0, -0.5, 0.0, 0.6, 1.0, 2.5}) {
-            err = std::max(err, std::abs(c.evalf({z}) - s * std::exp(-e[dir] * (z - sh[dir]) * (z - sh[dir]))));
-        }
+        for (double z : {-2.0, -0.5, 0.0, 0.6, 1.0, 2.5}) { err = std::max(err, std::abs(c.evalf({z}) - s * std::exp(-e[dir] * (z - sh[dir]) * (z - sh[dir])))); }
         INFO("dir " << dir << ": max error " << err << " (peak " << s << ")");
         REQUIRE(err < 1.0e-6 * s);
     }

@@ -285,7 +285,15 @@ private:
 };
 
 template <typename T>
-void build_outer(double prec, FunctionTree<3, T> &out, const std::vector<T> &coefs, std::vector<FunctionTree<1, T> *> &c, std::vector<FunctionTree<2, T> *> &chi, int dir, int maxIter, bool absPrec, FunctionTree<3, T> *base) {
+void build_outer(double prec,
+                 FunctionTree<3, T> &out,
+                 const std::vector<T> &coefs,
+                 std::vector<FunctionTree<1, T> *> &c,
+                 std::vector<FunctionTree<2, T> *> &chi,
+                 int dir,
+                 int maxIter,
+                 bool absPrec,
+                 FunctionTree<3, T> *base) {
     if (coefs.size() != c.size() or c.size() != chi.size()) MSG_ABORT("outer: coefs, c and chi differ in length");
     auto [a, b] = plane_dirs(dir);
     const auto &mra3 = out.getMRA();
@@ -330,12 +338,11 @@ template <typename T> void add_outer(double prec, FunctionTree<3, T> &out, T coe
     build_outer(prec, out, w, cv, xv, dir, maxIter, absPrec, old.get());
 }
 
-#define PARTIAL_PRODUCTS_INSTANTIATE(T)                                                                                                         \
-    template void partial_dot<T>(std::vector<FunctionTree<1, T> *> &, std::vector<FunctionTree<2, T> *> &, FunctionTree<3, T> &, int);        \
-    template void partial_dot<T>(FunctionTree<1, T> &, FunctionTree<2, T> &, FunctionTree<3, T> &, int);                                      \
-    template void outer_sum<T>(double, FunctionTree<3, T> &, const std::vector<T> &, std::vector<FunctionTree<1, T> *> &,                      \
-                               std::vector<FunctionTree<2, T> *> &, int, int, bool);                                                          \
-    template void outer<T>(double, FunctionTree<3, T> &, FunctionTree<1, T> &, FunctionTree<2, T> &, int, int, bool);                        \
+#define PARTIAL_PRODUCTS_INSTANTIATE(T)                                                                                                                                                                \
+    template void partial_dot<T>(std::vector<FunctionTree<1, T> *> &, std::vector<FunctionTree<2, T> *> &, FunctionTree<3, T> &, int);                                                                 \
+    template void partial_dot<T>(FunctionTree<1, T> &, FunctionTree<2, T> &, FunctionTree<3, T> &, int);                                                                                               \
+    template void outer_sum<T>(double, FunctionTree<3, T> &, const std::vector<T> &, std::vector<FunctionTree<1, T> *> &, std::vector<FunctionTree<2, T> *> &, int, int, bool);                        \
+    template void outer<T>(double, FunctionTree<3, T> &, FunctionTree<1, T> &, FunctionTree<2, T> &, int, int, bool);                                                                                  \
     template void add_outer<T>(double, FunctionTree<3, T> &, T, FunctionTree<1, T> &, FunctionTree<2, T> &, int, int, bool);
 
 PARTIAL_PRODUCTS_INSTANTIATE(double)

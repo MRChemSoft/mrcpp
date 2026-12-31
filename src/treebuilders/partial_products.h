@@ -134,7 +134,6 @@ template <typename T> void outer(double prec, FunctionTree<3, T> &out, FunctionT
  * @param[in] maxIter Maximum number of refinement levels (-1: no limit).
  * @param[in] absPrec Absolute instead of relative precision.
  */
-template <typename T>
-void add_outer(double prec, FunctionTree<3, T> &out, T coef, FunctionTree<1, T> &c, FunctionTree<2, T> &chi, int dir = 2, int maxIter = -1, bool absPrec = false);
+template <typename T> void add_outer(double prec, FunctionTree<3, T> &out, T coef, FunctionTree<1, T> &c, FunctionTree<2, T> &chi, int dir = 2, int maxIter = -1, bool absPrec = false);
 
 } // namespace mrcpp

@@ -27,6 +27,11 @@
 #include "trees/BandWidth.h"
 #include "utils/Printer.h"
 #include "utils/Timer.h"
+#include "trees/MWNode.h"
+#include "trees/TreeIterator.h"
+
+#include <sstream>
+#include <stdexcept>
 
 using namespace Eigen;
 
@@ -63,7 +68,20 @@ template <int D> void MWOperator<D>::initOperExp(int M) {
 
 template <int D> const BandWidth &MWOperator<D>::getBandWidth(int i, int d) const {
     if (iscomplex()) return getComponentCplx(i, d).getBandWidth();
+    if (isIdentity(i, d)) return *this->identity_bw;
     return getComponent(i, d).getBandWidth();
+}
+
+template <int D> void MWOperator<D>::assignIdentity(int i, int d) {
+    if (iscomplex()) MSG_ABORT("Identity directions are only implemented for real operators");
+    if (this->identity_bw == nullptr) {
+        this->identity_bw = std::make_unique<BandWidth>(MaxDepth);
+        for (int n = 0; n < this->identity_bw->getDepth(); n++) {
+            this->identity_bw->setWidth(n, 0, 0); // T
+            this->identity_bw->setWidth(n, 3, 0); // A
+        }
+    }
+    this->oper_exp[i][d] = nullptr;
 }
 
 template <int D> OperatorTree<ComplexDouble> &MWOperator<D>::getComponentCplx(int i, int d) {
@@ -112,7 +130,8 @@ template <int D> int MWOperator<D>::getMaxBandWidth(int depth, int d) const {
 
 template <int D> void MWOperator<D>::clearBandWidths() {
     for (auto &i : this->oper_exp)
-        for (int d = 0; d < D; d++) i[d]->clearBandWidth();
+        for (int d = 0; d < D; d++)
+            if (i[d] != nullptr) i[d]->clearBandWidth();
     for (auto &i : this->oper_exp_cplx)
         for (int d = 0; d < D; d++) i[d]->clearBandWidth();
 }
@@ -123,6 +142,7 @@ template <int D> void MWOperator<D>::calcBandWidths(double prec) {
     auto calc_depth = [&](auto &exp) {
         for (auto &i : exp) {
             for (int d = 0; d < D; d++) {
+                if (i[d] == nullptr) continue; // identity direction
                 auto &oTree = *i[d];
                 oTree.calcBandWidth(prec);
                 const BandWidth &bw = oTree.getBandWidth();
@@ -133,6 +153,7 @@ template <int D> void MWOperator<D>::calcBandWidths(double prec) {
     };
     calc_depth(this->oper_exp);
     calc_depth(this->oper_exp_cplx);
+    if (this->identity_bw != nullptr) maxDepth = std::max(maxDepth, this->identity_bw->getDepth());
 
     this->band_max = std::vector<int>(maxDepth + 1, -1);
     std::array<int, D> none;
@@ -143,8 +164,7 @@ template <int D> void MWOperator<D>::calcBandWidths(double prec) {
     auto fold_widths = [&](const auto &exp) {
         for (const auto &i : exp) {
             for (int d = 0; d < D; d++) {
-                const auto &oTree = *i[d];
-                const BandWidth &bw = oTree.getBandWidth();
+                const BandWidth &bw = (i[d] == nullptr) ? *this->identity_bw : i[d]->getBandWidth();
                 for (int n = 0; n <= bw.getDepth(); n++) { // scale loop
                     for (int j = 0; j < 4; j++) {          // component loop
                         int w = bw.getWidth(n, j);
@@ -182,6 +202,51 @@ template <int D> MultiResolutionAnalysis<2> MWOperator<D>::getOperatorMRA() cons
     auto oper_mra = MultiResolutionAnalysis<2>(oper_box, basis);
     return oper_mra;
 }
+
+template <int D> template <typename T> void MWOperator<D>::checkIdentityInput(MWTree<D, T> &inp, double tol) const {
+    if (this->identity_bw == nullptr) return;
+    double inp_norm = std::sqrt(inp.getSquareNorm());
+    for (size_t i = 0; i < this->oper_exp.size(); i++) {
+        int id_mask = 0;
+        for (int d = 0; d < D; d++)
+            if (isIdentity(i, d)) id_mask |= (1 << d);
+        if (id_mask == 0) continue;
+        int allowed = getIdentityDepth(i);
+        double lost2 = 0.0;
+        int deepest = -1;
+        TreeIterator<D, T> it(inp);
+        while (it.next()) {
+            MWNode<D, T> &node = it.getNode();
+            if (not node.isBranchNode() or node.isGenNode() or not node.hasCoefs()) continue;
+            int depth = node.getScale() - this->oper_root;
+            if (depth < allowed) continue;
+            const T *c = node.getCoefs();
+            int size = node.getKp1_d();
+            double node_lost2 = 0.0;
+            for (int comp = 1; comp < node.getTDim(); comp++) {
+                if ((comp & id_mask) == 0) continue;
+                for (int k = comp * size; k < (comp + 1) * size; k++) node_lost2 += std::norm(c[k]);
+            }
+            if (node_lost2 > 0.0) deepest = std::max(deepest, depth);
+            lost2 += node_lost2;
+        }
+        if (std::sqrt(lost2) > tol * inp_norm) {
+            std::ostringstream msg;
+            msg << "Separable term " << i << ": the input has wavelet content in an identity direction down to depth "
+                << deepest << " (scales below the operator root), but identity_depth is " << allowed
+                << " (relative norm of the unresolved part " << std::sqrt(lost2) / inp_norm << " > " << tol
+                << "). Build the operator with identity_depth >= " << deepest + 1 << ".";
+            throw std::runtime_error(msg.str());
+        }
+    }
+}
+
+template void MWOperator<1>::checkIdentityInput<double>(MWTree<1, double> &, double) const;
+template void MWOperator<2>::checkIdentityInput<double>(MWTree<2, double> &, double) const;
+template void MWOperator<3>::checkIdentityInput<double>(MWTree<3, double> &, double) const;
+template void MWOperator<1>::checkIdentityInput<ComplexDouble>(MWTree<1, ComplexDouble> &, double) const;
+template void MWOperator<2>::checkIdentityInput<ComplexDouble>(MWTree<2, ComplexDouble> &, double) const;
+template void MWOperator<3>::checkIdentityInput<ComplexDouble>(MWTree<3, ComplexDouble> &, double) const;
 
 template class MWOperator<1>;
 template class MWOperator<2>;

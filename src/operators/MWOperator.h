@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "trees/MultiResolutionAnalysis.h"
+#include "trees/BandWidth.h"
 #include "trees/OperatorTree.h"
 #include "utils/Printer.h"
 
@@ -89,6 +90,37 @@ public:
     OperatorTree<ComplexDouble> &getComponentCplx(int i, int d);
     const OperatorTree<ComplexDouble> &getComponentCplx(int i, int d) const;
 
+    /** @brief Whether separable term `i` is the identity in direction `d`.
+     *
+     * @details An identity direction has no operator tree (null in the real
+     * expansion). In the non-standard form its blocks are exact: T and A are the
+     * unit matrix at translation 0 on every scale, B and C vanish. Its band width
+     * is 0 (T, A) and -1 (B, C) at every depth up to MaxDepth.
+     *
+     * @note Inline and unchecked: used in the innermost apply loop. Operators
+     * without identity directions (and complex ones) stop at the first test.
+     */
+    bool isIdentity(int i, int d) const { return this->identity_bw != nullptr and this->oper_exp[i][d] == nullptr; }
+
+    /** @brief Depth (scales below the operator root) down to which term `i`
+     * resolves the input in its identity directions; -1 if it has none.
+     */
+    int getIdentityDepth(int i) const {
+        return (static_cast<size_t>(i) < this->identity_depth.size()) ? this->identity_depth[i] : -1;
+    }
+
+    /** @brief Throws std::runtime_error if `inp` has wavelet content in an
+     * identity direction of some term at a depth that the term does not resolve.
+     *
+     * @details A component of an input node with wavelets in an identity
+     * direction at depth n needs the T blocks of the other factors at depth n.
+     * Below getIdentityDepth(i) they are missing, and the contribution would be
+     * lost silently. The error is raised if the norm of those components exceeds
+     * tol * ||inp||. Called by apply(); no-op for operators without identity
+     * directions.
+     */
+    template <typename T> void checkIdentityInput(MWTree<D, T> &inp, double tol) const;
+
     /** @brief Band width of separable term `i` in direction `d`.
      *
      * @details Reads from whichever expansion is populated, so callers that
@@ -118,12 +150,19 @@ protected:
     std::vector<std::unique_ptr<OperatorTree<ComplexDouble>>> raw_exp_cplx;
     std::vector<int> band_max;
     std::vector<std::array<int, D>> band_max_dir; ///< per depth: largest band width in each direction
+    std::unique_ptr<BandWidth> identity_bw;       ///< band of an identity direction, set by assignIdentity
+    std::vector<int> identity_depth;              ///< per term, see getIdentityDepth
 
     MultiResolutionAnalysis<2> getOperatorMRA() const;
 
     void initOperExp(int M);
     void assign(int i, int d, OperatorTree<double> *oper) { this->oper_exp[i][d] = oper; }
     void assign(int i, int d, OperatorTree<ComplexDouble> *oper) { this->oper_exp_cplx[i][d] = oper; }
+    void assignIdentity(int i, int d); ///< real expansions only
+    void setIdentityDepth(int i, int depth) {
+        if (this->identity_depth.size() <= static_cast<size_t>(i)) this->identity_depth.resize(i + 1, -1);
+        this->identity_depth[i] = depth;
+    }
 };
 
 } // namespace mrcpp

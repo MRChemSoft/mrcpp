@@ -31,6 +31,8 @@
 #include "operators/HelmholtzOperator.h"
 #include "operators/ConvolutionOperator.h"
 #include "operators/CartesianConvolution.h"
+#include "operators/SeparableConvolution.h"
+#include "operators/SeparableKernels.h"
 #include "operators/DerivativeConvolution.h"
 #include "operators/IdentityConvolution.h"
 #include "operators/ABGVOperator.h"

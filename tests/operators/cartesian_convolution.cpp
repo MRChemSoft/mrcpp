@@ -61,7 +61,7 @@ void applyCartesian(int px, int py, int pz) {
     const std::array<int, 3> pw{px, py, pz};
     const Coord<3> r0{0.2, 0.05, -0.1};
 
-    BoundingBox<3> world(-3, {-1, -1, -1}, {2, 2, 2}); // [-16, 16]^3
+    BoundingBox<3> world(-3, {-1, -1, -1}, {2, 2, 2}); // [-8, 8]^3
     MultiResolutionAnalysis<3> mra(world, InterpolatingBasis(order));
 
     GaussExp<1> kernel;

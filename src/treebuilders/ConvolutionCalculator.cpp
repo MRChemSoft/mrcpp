@@ -337,6 +337,13 @@ template <int D, typename T> void ConvolutionCalculator<D, T>::applyOperator(int
         int idx = (a << 1) + b;
         int oIdx = os.getOperIndex(d);
 
+        if (not oper_cplx and this->oper->isIdentity(i, d)) {
+            // Identity direction: T and A are unit blocks at translation 0, B and C vanish
+            if (oTransl != 0 or idx == 1 or idx == 2) { return; }
+            oData[d] = nullptr;
+            oData_cplx[d] = nullptr;
+            continue;
+        }
         if (oper_cplx) {
             auto &oTree = this->oper->getComponentCplx(i, d);
             if (oTree.isOutsideBand(oTransl, o_depth, idx)) { return; }

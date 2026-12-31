@@ -67,16 +67,23 @@ template <int D> void Gaussian<D>::multPureGauss(const Gaussian<D> &lhs, const G
 
     auto newAlpha = std::array<double, D>{};
     auto mju = std::array<double, D>{};
-    for (auto d = 0; d < D; d++) {
-        newAlpha[d] = lhs.alpha[d] + rhs.alpha[d];
-        mju[d] = (lhs.alpha[d] * rhs.alpha[d]) / newAlpha[d];
-    }
     auto newPos = std::array<double, D>{};
     auto relPos = std::array<double, D>{};
+    for (auto d = 0; d < D; d++) {
+        newAlpha[d] = lhs.alpha[d] + rhs.alpha[d];
+        if (newAlpha[d] == 0.0) {
+            // Both factors are constant in this direction, and so is the product. Its centre is
+            // arbitrary: the midpoint is used, and any polynomial factors are re-expanded around it.
+            mju[d] = 0.0;
+            newPos[d] = 0.5 * (lhs.pos[d] + rhs.pos[d]);
+        } else {
+            mju[d] = (lhs.alpha[d] * rhs.alpha[d]) / newAlpha[d];
+            newPos[d] = (lhs.alpha[d] * lhs.pos[d] + rhs.alpha[d] * rhs.pos[d]) / newAlpha[d];
+        }
+    }
 
     double newCoef = 1.0;
     for (int d = 0; d < D; d++) {
-        newPos[d] = (lhs.alpha[d] * lhs.pos[d] + rhs.alpha[d] * rhs.pos[d]) / newAlpha[d];
         relPos[d] = lhs.pos[d] - rhs.pos[d];
         newCoef *= std::exp(-mju[d] * std::pow(relPos[d], 2.0));
     }
@@ -115,6 +122,7 @@ template <int D> bool Gaussian<D>::checkScreen(int n, const int *l) const {
 
 template <int D> bool Gaussian<D>::isVisibleAtScale(int scale, int nQuadPts) const {
     for (auto &alp : this->alpha) {
+        if (alp == 0.0) continue; // constant direction: no length scale, visible at every scale
         double stdDeviation = std::pow(2.0 * alp, -0.5);
         auto visibleScale = static_cast<int>(-std::floor(std::log2(nQuadPts * 0.5 * stdDeviation)));
 

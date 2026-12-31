@@ -59,6 +59,7 @@ private:
 
     OperatorStatistics operStat;
     std::vector<Eigen::MatrixXi *> bandSizes;
+    Eigen::MatrixXi termMaxWidth; ///< (term, depth): largest band width over all directions
     std::function<double(const NodeIndex<D> &idx)> precFunc = [](const NodeIndex<D> &idx) { (void)idx; return 1.0; };
 
     static const int nComp = (1 << D);
@@ -77,7 +78,7 @@ private:
         return (*this->bandSizes[i])(depth, k);
     }
 
-    void calcBandSizeFactor(Eigen::MatrixXi &bs, int depth, const BandWidth &bw);
+    void calcBandSizeFactor(Eigen::MatrixXi &bs, int depth, const std::array<const BandWidth *, D> &bw);
 
     void calcNode(MWNode<D, T> &node) override;
     void postProcess() override {

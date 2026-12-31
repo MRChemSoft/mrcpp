@@ -72,6 +72,7 @@ template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, Co
     if constexpr (std::is_same<T, double>::value) {
         if (oper.iscomplex()) MSG_ABORT("Complex operator on a real function tree: project the input as ComplexDouble first");
     }
+    oper.checkIdentityInput(inp, (prec > 0.0) ? prec : oper.getBuildPrec());
 
     Timer pre_t;
     oper.calcBandWidths(prec);
@@ -227,6 +228,7 @@ template <int D, typename T> void apply_on_unit_cell(bool inside, double prec, F
  *
  */
 template <int D, typename T> void apply(double prec, FunctionTree<D, T> &out, ConvolutionOperator<D> &oper, FunctionTree<D, T> &inp, FunctionTreeVector<D, T> &precTrees, int maxIter, bool absPrec) {
+    oper.checkIdentityInput(inp, (prec > 0.0) ? prec : oper.getBuildPrec());
     Timer pre_t;
     oper.calcBandWidths(prec);
     int maxScale = out.getMRA().getMaxScale();

@@ -70,6 +70,8 @@ template <int D> class IdentityConvolution;
 template <int D> class DerivativeConvolution;
 template <int D> class ConvolutionOperator;
 class CartesianConvolution;
+template <int D> class SeparableConvolution;
+template <int D> struct SeparableTerm;
 class PoissonOperator;
 class HelmholtzOperator;
 template <int D> class DerivativeOperator;

@@ -14,6 +14,8 @@ target_sources(mrcpp
     ${CMAKE_CURRENT_SOURCE_DIR}/PHOperator.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/PoissonKernel.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/PoissonOperator.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/SeparableConvolution.cpp
+    ${CMAKE_CURRENT_SOURCE_DIR}/SeparableKernels.cpp
     ${CMAKE_CURRENT_SOURCE_DIR}/TimeEvolutionOperator.cpp
   )
 
@@ -39,6 +41,8 @@ list(APPEND ${_dirname}_h
   ${CMAKE_CURRENT_SOURCE_DIR}/PHOperator.h
   ${CMAKE_CURRENT_SOURCE_DIR}/PoissonKernel.h
   ${CMAKE_CURRENT_SOURCE_DIR}/PoissonOperator.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/SeparableConvolution.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/SeparableKernels.h
   ${CMAKE_CURRENT_SOURCE_DIR}/TimeEvolutionOperator.h
   )
 

@@ -25,13 +25,15 @@
 
 #include "catch2/catch_all.hpp"
 
+// before treebuilders/add.h, which uses FunctionTreeVector without including it
+#include "trees/FunctionTreeVector.h"
+
 #include <cmath>
 
 #include "core/InterpolatingBasis.h"
 #include "functions/GaussExp.h"
 #include "functions/GaussFunc.h"
 #include "operators/ConvolutionOperator.h"
-#include "trees/FunctionTreeVector.h"
 #include "treebuilders/add.h"
 #include "treebuilders/apply.h"
 #include "treebuilders/grid.h"
@@ -62,7 +64,7 @@ template <int D> void applySignedGaussExp(const std::vector<double> &alpha, cons
         nbox[d] = 2;
         r0[d] = 0.2 - 0.15 * d;
     }
-    BoundingBox<D> world(-3, corner, nbox); // [-16, 16]^D
+    BoundingBox<D> world(-3, corner, nbox); // [-8, 8]^D
     MultiResolutionAnalysis<D> mra(world, InterpolatingBasis(order));
 
     GaussExp<1> kernel;

@@ -37,6 +37,7 @@
 #include "treebuilders/treeMap.h"
 #include "treebuilders/multiply.h"
 #include "treebuilders/add.h"
+#include "treebuilders/partial_products.h"
 
 #include "functions/RepresentableFunction.h"
 #include "functions/AnalyticFunction.h"
